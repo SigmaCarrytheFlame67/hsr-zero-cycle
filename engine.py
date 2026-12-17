@@ -153,13 +153,13 @@ class Battle:
                 target = a.get("target", "self")
                 if target in ("ally", "other"):
                     targets = [
-                        (j, " → " + self.names[j])
+                        (j, " -> " + self.names[j])
                         for j, u in enumerate(s.party)
                         if u.hp > 0 and (target != "other" or j != i)
                     ]
                 elif target in ("boss", "enemy"):
                     targets = [
-                        (j, " → " + (f"add {j}" if j else "boss"))
+                        (j, " -> " + (f"add {j}" if j else "boss"))
                         for j, h in enumerate(s.enemy)
                         if h > 0 and (j == 0 or target == "enemy")
                     ]
@@ -167,7 +167,7 @@ class Battle:
                     targets = [(i, "")]
                 for j, suffix in targets:
                     tag = " [extra]" if s.bonus else ""
-                    yield Choice(i, key, j, f"{self.names[i]} · {key}{suffix}{tag}")
+                    yield Choice(i, key, j, f"{self.names[i]} | {key}{suffix}{tag}")
         if s.active < 0:
             yield Choice(-1, "", -1, "Wait for next event")
 
@@ -181,7 +181,7 @@ class Battle:
             i = s.extras[0]
             yield (
                 1,
-                "Extra turn · " + self.names[i],
+                "Extra turn | " + self.names[i],
                 replace(s, extras=s.extras[1:], active=i, bonus=True),
             )
             return
@@ -202,7 +202,7 @@ class Battle:
             yield from self.enemy_move(replace(s, timers=timers), m)
         else:
             i = times.index(when)
-            yield 1, "Turn · " + self.names[i], replace(s, active=i)
+            yield 1, "Turn | " + self.names[i], replace(s, active=i)
 
     def enemy_move(self, s, m):
         live = [i for i, u in enumerate(s.party) if u.hp]
@@ -218,7 +218,7 @@ class Battle:
                 (
                     weight[i] / sum(weight.values()),
                     [j for j in live if i == j or (m["target"] == "blast" and abs(i - j) == 1)],
-                    " → " + self.names[i],
+                    " -> " + self.names[i],
                 )
                 for i in candidates
             ]
@@ -310,7 +310,7 @@ class Battle:
             label = f"{sum(s.enemy) - sum(enemy):.4f} HP removed"
             if enemy[0] == 0 and (ph.get("objective", "boss") == "boss" or not any(enemy)):
                 t = self.enter(t, s.phase + 1)
-                label += " · phase cleared"
+                label += " | phase cleared"
             yield p, label, t
 
     def branches(self, s, choice):

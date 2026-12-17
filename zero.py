@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 from fractions import Fraction
 from pathlib import Path
 
@@ -60,6 +61,10 @@ def render(result):
 
 
 def main():
+    # Windows pipes can use legacy encodings even when the interactive console
+    # accepts Unicode. Preserve the report and escape any unrepresentable names.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("mode", choices=("gear", "fight"), nargs="?", default="gear")
     ap.add_argument("--team", type=Path, default=HERE / "team.json")
