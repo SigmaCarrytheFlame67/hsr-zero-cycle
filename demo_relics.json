@@ -1,0 +1,40 @@
+{
+  "pieces": [
+    {
+      "id": "head-hp", "slot": "head", "set": "Genius of Brilliant Stars", "main": "hp",
+      "subs": {"speed": [1], "crit_rate": [1, 2], "crit_dmg": [2, 1, 0], "atk_pct": [0, 1]}
+    },
+    {
+      "id": "hands-atk", "slot": "hands", "set": "Musketeer of Wild Wheat", "main": "atk",
+      "subs": {"speed": [0, 2], "crit_rate": [2, 1, 1], "crit_dmg": [1, 0], "defense_pct": [0]}
+    },
+    {
+      "id": "body-cr", "slot": "body", "set": "Hunter of Glacial Forest", "main": "crit_rate",
+      "subs": {"speed": [2], "crit_dmg": [1, 2, 1], "atk_pct": [1, 0], "defense": [1, 0]}
+    },
+    {
+      "id": "body-cd", "slot": "body", "set": "Hunter of Glacial Forest", "main": "crit_dmg",
+      "subs": {"speed": [1], "crit_rate": [2, 2, 0, 1], "atk_pct": [2, 1], "hp": [0, 0]}
+    },
+    {
+      "id": "feet-atk", "slot": "feet", "set": "Thief of Shooting Meteor", "main": "atk_pct",
+      "subs": {"speed": [1, 1], "crit_rate": [0, 0], "crit_dmg": [2, 2, 1], "hp_pct": [2]}
+    },
+    {
+      "id": "feet-spd", "slot": "feet", "set": "Thief of Shooting Meteor", "main": "speed",
+      "subs": {"atk_pct": [1, 1], "crit_rate": [2, 0], "crit_dmg": [0, 2], "effect_res": [2, 0]}
+    },
+    {
+      "id": "sphere-dmg", "slot": "sphere", "set": "Space Sealing Station", "main": "dmg_bonus",
+      "subs": {"speed": [1], "crit_rate": [0, 2], "crit_dmg": [1, 0, 1], "atk": [1, 2]}
+    },
+    {
+      "id": "rope-atk", "slot": "rope", "set": "Inert Salsotto", "main": "atk_pct",
+      "subs": {"speed": [1, 0], "crit_rate": [1, 1], "crit_dmg": [2, 0], "break_effect": [0, 2]}
+    },
+    {
+      "id": "rope-err", "slot": "rope", "set": "Inert Salsotto", "main": "err",
+      "subs": {"atk_pct": [2, 0], "crit_rate": [1, 1, 2], "crit_dmg": [1, 1], "hp_pct": [1]}
+    }
+  ]
+}

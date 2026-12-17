@@ -1,0 +1,29 @@
+{
+  "name": "Relay test team",
+  "notes": "Synthetic max-trace profiles for testing a fixed-investment inventory. Only Striker is missing relics. Cone stats are included in the profiles.",
+  "sp": 2,
+  "units": [
+    {
+      "name": "Striker", "eidolon": 0,
+      "notes": "Fixed S1 assumptions. A two-hit skill and a single-hit ultimate.",
+      "speed": 99, "taunt": 100, "hp": 2300, "atk": 1580, "defense": 900,
+      "energy": 50, "max_energy": 100, "crit_rate": 0.23, "crit_dmg": 0.74,
+      "actions": {
+        "Finisher": {"kind":"ult", "target":"boss", "energy":5, "damage":{"stat":"atk","factor":4.2,"dmg_bonus":0.24}},
+        "Twin strike": {"kind":"skill","target":"enemy","energy":30,"sp":-1,"hits":2,"damage":{"stat":"atk","factor":1.5,"dmg_bonus":0.24}},
+        "Basic": {"kind":"basic","target":"enemy","energy":20,"sp":1,"damage":{"stat":"atk","factor":1,"dmg_bonus":0.24}}
+      },
+      "eidolons": {"1":{"actions":{"Twin strike":{"energy":40}}}}
+    },
+    {
+      "name":"Relay", "eidolon":0, "speed":140, "hp":3200, "taunt":100,
+      "energy":50,"max_energy":100,
+      "actions": {
+        "Pass": {"kind":"ult","target":"other","energy":5,"advance":0.30},
+        "Boost": {"kind":"skill","target":"other","sp":-1,"energy":30,"buff":{"turns":2,"multiplier":1.4}},
+        "Basic": {"kind":"basic","target":"enemy","energy":20,"sp":1,"damage":600}
+      },
+      "eidolons":{"1":{"actions":{"Pass":{"extra":true}}}}
+    }
+  ]
+}

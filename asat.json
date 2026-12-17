@@ -1,0 +1,269 @@
+{
+  "name": "Asat Pramad | Anomaly Arbitration 4.7 | King in Check (normal)",
+  "deadline": 300,
+  "source": "https://www.youtube.com/watch?v=I097o7uXkRw",
+  "unsupported": [
+    "Clock reconstruction only. Unresolved enemy attacks use target none as a marker. All incoming damage is set to zero and some hit energy is unknown.",
+    "Boss faces, add survival and respawns, Meme timing, choice effects, crowd control, toughness and the script beyond the filmed route need encounter logic.",
+    "Himeko charge, action advance, knockdown and the timing of qualifying Elation attack events are not simulated by this stage file.",
+    "Voracity and suppression use separate mechanics. The three phase HP values exclude Voracity. Elemental resistances and encounter damage modifiers need per-target rules."
+  ],
+  "metadata": {
+    "release": "OSPRODWin4.7.0_D17377843_A17211182_L17175930",
+    "data_root": "https://raw.githubusercontent.com/DimbreathBot/TurnBasedGameData/957e082a26122ad5a9f41d7b7746a363c7fcef25",
+    "peak_id": 1104,
+    "stage_id": 30511021,
+    "wave_id": 305110211,
+    "boss_id": 801503006,
+    "face_ids": [
+      801504001,
+      801505001
+    ],
+    "add_id": 801204002,
+    "elite_group": 369,
+    "hard_level_group": 3,
+    "base_hp": 14880,
+    "hp_factors": [
+      0.375,
+      484.69086,
+      6.2
+    ],
+    "phase_multipliers": [
+      1,
+      1.2,
+      1.65
+    ],
+    "weaknesses": [
+      "Fire",
+      "Wind",
+      "Imaginary"
+    ],
+    "other_element_resistance": 0.2,
+    "corruption_4_final_phase_fraction": 0.4,
+    "corruption_source": "https://hsrtierlist.net/anomaly-arbitration/4-7",
+    "delay_tag": 3033025,
+    "opening_hp_loss": 0.5,
+    "selected_buff": 3033095,
+    "assist": {
+      "id": 60061,
+      "initial": 30,
+      "per_attack": 2,
+      "per_add_kill": 0,
+      "delay_to_charge": 8,
+      "assumed_charge_per_av": 0.8
+    }
+  },
+  "phases": [
+    {
+      "name": "Formation",
+      "hp": 16768365,
+      "enemy_level": 100,
+      "speed_scale": 1.32,
+      "film_start": 0,
+      "events": [
+        {
+          "name": "Comedian Ensemble",
+          "id": 801204003,
+          "speed": 167,
+          "target": "aoe",
+          "hit_energy": 5,
+          "damage": 0,
+          "delay": [0.05, 0.1],
+          "film": {"time": "1:01", "remaining": 255},
+          "notes": "One attack event on the observed branch."
+        },
+        {
+          "name": "Mocked Gaze",
+          "id": 801503001,
+          "speed": 140,
+          "target": "single",
+          "hit_energy": 10,
+          "damage": 0,
+          "delay": [0.05, 0.1],
+          "film": {"time": "1:31", "remaining": 246},
+          "notes": "The film shows SW targeted. The target is not fixed."
+        },
+        {
+          "name": "Existential Farce",
+          "id": 801503002,
+          "after": "Mocked Gaze",
+          "at": 0,
+          "target": "aoe",
+          "hit_energy": 10,
+          "damage": 0,
+          "delay": [0.05, 0.1],
+          "film": {"time": "1:32", "remaining": 246}
+        },
+        {
+          "name": "Purple add spawn",
+          "id": 20045,
+          "speed": 115,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "1:46"},
+          "notes": "Only the position between Pearl and Aha is constrained."
+        },
+        {
+          "name": "Attack and Meme setup",
+          "speed": 140,
+          "gauge": 2,
+          "target": "aoe",
+          "hit_energy": 10,
+          "damage": 0,
+          "delay": [0.05, 0.1],
+          "film": {"time": "2:44", "remaining": 192},
+          "notes": "One AoE equivalent inferred from the four delays. Meme effects are omitted."
+        }
+      ]
+    },
+    {
+      "name": "Existence",
+      "hp": 20122038,
+      "enemy_level": 100,
+      "speed_scale": 1.32,
+      "film_start": 125.856,
+      "events": [
+        {
+          "name": "Dice and bonus Instant",
+          "at": 0,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "3:15"},
+          "notes": "Phase-entry marker. Its label is an input, so this check is not independent."
+        },
+        {
+          "name": "Ensemble countdown",
+          "speed": 167,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "4:14", "remaining": 129},
+          "notes": "No incoming hit assumed here. Add survival changes the action."
+        },
+        {
+          "name": "Boss turn",
+          "speed": 140,
+          "target": "single",
+          "hit_energy": 10,
+          "damage": 0,
+          "delay": [0.05, 0.1],
+          "film": {"time": "4:40", "remaining": 121},
+          "notes": "Aha receives a delay in the clip. Hit distribution is unresolved."
+        },
+        {
+          "name": "Purple add spawn",
+          "id": 20045,
+          "speed": 115,
+          "scale": 1.15,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "4:46", "remaining": 117}
+        },
+        {
+          "name": "Stage attack",
+          "id": 20046,
+          "speed": 95,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "5:10", "remaining": 95},
+          "notes": "Clock marker. Player consequences unresolved."
+        },
+        {
+          "name": "Comedian Ensemble",
+          "id": 801204003,
+          "speed": 167,
+          "after": "Purple add spawn",
+          "target": "aoe",
+          "hit_energy": 5,
+          "damage": 0,
+          "delay": [0.05, 0.1],
+          "film": {"time": "5:12", "remaining": 72}
+        }
+      ]
+    },
+    {
+      "name": "Decay",
+      "hp": 27667802,
+      "enemy_level": 100,
+      "speed_scale": 1.32,
+      "film_start": 231.656,
+      "events": [
+        {
+          "name": "Transition combo",
+          "at": 0,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "6:08"},
+          "notes": "Unscored phase-entry marker. Compound attacks are unresolved."
+        },
+        {
+          "name": "Dice turn",
+          "id": 20051,
+          "speed": 140,
+          "gauge": 0.5,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "6:25", "remaining": 42}
+        },
+        {
+          "name": "Face combo",
+          "speed": 140,
+          "scale": 1.35,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "6:53", "remaining": 29},
+          "notes": "Several hits inferred from SW and YG delay. Exact targeting is unresolved."
+        },
+        {
+          "name": "Purple add spawn",
+          "id": 20045,
+          "speed": 115,
+          "scale": 1.3,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "7:04", "remaining": 18}
+        },
+        {
+          "name": "Stage animation",
+          "id": 20046,
+          "speed": 95,
+          "scale": 1.35,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "7:06"},
+          "notes": "Label obscured. Prior queue suggests about 291 AV."
+        },
+        {
+          "name": "Attack and Meme setup",
+          "id": 20050,
+          "speed": 120,
+          "target": "none",
+          "hit_energy": 0,
+          "damage": 0,
+          "delay": [],
+          "film": {"time": "7:11", "remaining": 6},
+          "notes": "Boss action only. The 7:13 assist is conditional and is not scheduled here."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name":"Training boss",
+  "notes":"Synthetic 150 AV benchmark. Hit energy and damage are configured inputs.",
+  "deadline":150,
+  "phases":[{"name":"Test","hp":56000,"enemy_level":95,"resistance":0.1,
+    "events":[{"name":"Strike","speed":200,"target":"single","hit_energy":20,"damage":750,"delay":[0.05,0.10]}]
+  }]
+}

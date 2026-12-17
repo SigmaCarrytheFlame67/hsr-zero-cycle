@@ -1,0 +1,19 @@
+{
+  "name": "Opening Ultimate against three level 73 Antibaryons",
+  "deadline": 68.90279194112945,
+  "source": "https://honkai-star-rail.fandom.com/wiki/Antibaryon",
+  "notes": "A constructed one-action comparison with real enemy stats. Enemy turns occur after this window. No Shock, opening damage or weakness break.",
+  "phases": [
+    {
+      "name": "Full HP, unbroken",
+      "enemy_level": 73,
+      "hp": 6188,
+      "adds": [6188, 6188],
+      "objective": "all",
+      "resistance": 0.2,
+      "broken": false,
+      "metadata": {"monster_id": 8011020, "speed": 91.3, "first_enemy_av": 109.5290251916758},
+      "events": []
+    }
+  ]
+}

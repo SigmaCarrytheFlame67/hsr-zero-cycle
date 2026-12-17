@@ -1,0 +1,14 @@
+{
+  "notes": "Hypothetical substats for a timing comparison. These are not the original relics.",
+  "pieces": [
+    {"id":"head-a","slot":"head","main":"hp","set":"Ever-Glorious Magical Girl","subs":{"speed":[2,2],"crit_rate":[1,2],"crit_dmg":[2,1],"atk_pct":[0,1]}},
+    {"id":"head-b","slot":"head","main":"hp","set":"Ever-Glorious Magical Girl","subs":{"speed":[2,2,0],"crit_rate":[1,2],"crit_dmg":[2],"atk_pct":[0,1]}},
+    {"id":"hands-a","slot":"hands","main":"atk","set":"Ever-Glorious Magical Girl","subs":{"speed":[2,2],"crit_rate":[1,2],"crit_dmg":[2,1],"atk_pct":[0,1]}},
+    {"id":"hands-b","slot":"hands","main":"atk","set":"Ever-Glorious Magical Girl","subs":{"speed":[2,2,0],"crit_rate":[1,2],"crit_dmg":[2],"atk_pct":[0,1]}},
+    {"id":"body-a","slot":"body","main":"crit_rate","set":"Ever-Glorious Magical Girl","subs":{"speed":[2,2],"crit_dmg":[1,1],"hp_pct":[2,1],"atk_pct":[0,1]}},
+    {"id":"feet-a","slot":"feet","main":"speed","set":"Ever-Glorious Magical Girl","subs":{"crit_rate":[2,1],"crit_dmg":[1,1,2],"atk_pct":[1,0],"hp_pct":[1]}},
+    {"id":"sphere-a","slot":"sphere","main":"hp_pct","set":"Punklorde Stage Zero","subs":{"speed":[2,2],"crit_rate":[1,2],"crit_dmg":[2,1],"atk_pct":[0,1]}},
+    {"id":"sphere-b","slot":"sphere","main":"hp_pct","set":"Punklorde Stage Zero","subs":{"speed":[2,2,1],"crit_rate":[1,2],"crit_dmg":[2],"atk_pct":[0,1]}},
+    {"id":"rope-a","slot":"rope","main":"defense_pct","set":"Punklorde Stage Zero","subs":{"speed":[2],"crit_rate":[1,2],"crit_dmg":[2,1,1],"atk_pct":[0,1]}}
+  ]
+}

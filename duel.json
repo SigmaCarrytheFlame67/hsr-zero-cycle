@@ -1,0 +1,35 @@
+{
+  "name": "Serval E0 with Data Bank S5, first Ultimate only",
+  "source": "https://www.prydwen.gg/star-rail/characters/serval",
+  "notes": "Both at level 80, all traces, 100 starting Energy, no technique. Use only with duel_stage.json. The search ends before the first regular turn.",
+  "opening_only": true,
+  "sp": 3,
+  "max_sp": 5,
+  "units": [
+    {
+      "name": "Serval",
+      "source": "https://www.prydwen.gg/star-rail/light-cones/data-bank",
+      "level": 80,
+      "eidolon": 0,
+      "speed": 104,
+      "hp": 1658.16,
+      "atk": 1023.12,
+      "defense": 639.45,
+      "taunt": 75,
+      "energy": 100,
+      "max_energy": 100,
+      "crit_rate": 0.237,
+      "crit_dmg": 0.5,
+      "actions": {
+        "Here Comes the Mechanical Fever": {
+          "kind": "ult",
+          "target": "aoe",
+          "cost": 100,
+          "hits": 1,
+          "energy": 5,
+          "damage": {"stat": "atk", "factor": 1.8, "dmg_bonus": 0.56}
+        }
+      }
+    }
+  ]
+}

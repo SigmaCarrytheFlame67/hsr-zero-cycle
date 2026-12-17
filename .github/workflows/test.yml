@@ -1,0 +1,19 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -v
+      - run: python zero.py gear --seconds 60 --policy --out report.json
+      - run: python craft.py -o generated.json
+      - run: python zero.py gear --team duel.json --stage duel_stage.json --bases duel_bases.json --relics generated.json
