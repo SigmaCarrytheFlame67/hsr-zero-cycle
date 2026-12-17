@@ -9,6 +9,7 @@ from itertools import product
 from math import isfinite
 from time import monotonic
 
+import catalog
 import rolls
 from engine import run
 from planner import Unsupported, odds, prob
@@ -90,17 +91,20 @@ def build(unit, base, combo, pieces, pool):
     }
 
 
-def assignments(orders, stop=lambda: False):
+def assignments(orders, stop=lambda: False, *, groups=None):
+    groups = groups or {name: [slots] for name, slots in orders.items()}
+
     def choose(names, used, so_far):
         if not names:
             yield so_far
             return
         name = names[0]
-        slots = [[k for k in group if k not in used] for group in orders[name]]
-        for picks in product(*slots):
-            if stop():
-                return
-            yield from choose(names[1:], used.union(picks), {**so_far, name: picks})
+        for family in groups[name]:
+            slots = [[k for k in group if k not in used] for group in family]
+            for picks in product(*slots):
+                if stop():
+                    return
+                yield from choose(names[1:], used.union(picks), {**so_far, name: picks})
 
     yield from choose(list(orders), set(), {})
 
@@ -144,6 +148,8 @@ def optimize(
                 "Use a stat-based damage formula or a support action",
             )
     pieces, orders = inventory(bases, pool)
+    filters = {u["name"]: u["gear_profile"] for u in profiles if "gear_profile" in u}
+    families = catalog.families(orders, pieces, filters) if filters else None
     best, low, upper, checked, totalstates = None, 0, 0, 0, 0
     rejected = set()
     limits = set()
@@ -155,7 +161,7 @@ def optimize(
             return True
         return False
 
-    for plan in assignments(orders, expired):
+    for plan in assignments(orders, expired, groups=families):
         if checked >= max_builds:
             limits.add("builds")
             break

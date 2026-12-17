@@ -6,6 +6,8 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
+import buffs
+import settings
 from engine import run
 from relics import optimize
 from stages import _unique
@@ -66,6 +68,7 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__)
+    settings.add_arguments(ap)
     ap.add_argument("mode", choices=("gear", "fight"), nargs="?", default="gear")
     ap.add_argument("--team", type=Path, default=HERE / "team.json")
     ap.add_argument("--stage", type=Path, default=HERE / "stage.json")
@@ -95,7 +98,8 @@ def main():
         ap.error("Use a separate output file")
     options = dict(nodes=args.nodes, seconds=args.seconds, policy=args.policy)
     try:
-        team, stage = read(args.team), read(args.stage)
+        team, stage = settings.configure(read(args.team), read(args.stage), args)
+        buffs.select(stage)
         if args.mode == "gear":
             bases, pool = read(args.bases), read(args.relics)
             result = optimize(
@@ -115,7 +119,10 @@ def main():
                 result["pieces"] = [p for p in pool["pieces"] if p["id"] in ids]
         else:
             result = run(team, stage, mode="any" if args.first else "best", **options)
-        result.update(team=team.get("name"), stage=stage["name"])
+        result.update(
+            team=team.get("name"), stage=stage["name"], settings=settings.summary(team, stage)
+        )
+        print("Settings", json.dumps(result["settings"], ensure_ascii=False))
     except (ValueError, KeyError, TypeError, OSError, AttributeError, OverflowError) as e:
         result = dict(status="UNSUPPORTED", reason=str(e))
     render(result)

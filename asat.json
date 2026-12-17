@@ -68,8 +68,14 @@
           "target": "aoe",
           "hit_energy": 5,
           "damage": 0,
-          "delay": [0.05, 0.1],
-          "film": {"time": "1:01", "remaining": 255},
+          "delay": [
+            0.05,
+            0.1
+          ],
+          "film": {
+            "time": "1:01",
+            "remaining": 255
+          },
           "notes": "One attack event on the observed branch."
         },
         {
@@ -79,8 +85,14 @@
           "target": "single",
           "hit_energy": 10,
           "damage": 0,
-          "delay": [0.05, 0.1],
-          "film": {"time": "1:31", "remaining": 246},
+          "delay": [
+            0.05,
+            0.1
+          ],
+          "film": {
+            "time": "1:31",
+            "remaining": 246
+          },
           "notes": "The film shows SW targeted. The target is not fixed."
         },
         {
@@ -91,8 +103,14 @@
           "target": "aoe",
           "hit_energy": 10,
           "damage": 0,
-          "delay": [0.05, 0.1],
-          "film": {"time": "1:32", "remaining": 246}
+          "delay": [
+            0.05,
+            0.1
+          ],
+          "film": {
+            "time": "1:32",
+            "remaining": 246
+          }
         },
         {
           "name": "Purple add spawn",
@@ -102,7 +120,9 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "1:46"},
+          "film": {
+            "time": "1:46"
+          },
           "notes": "Only the position between Pearl and Aha is constrained."
         },
         {
@@ -112,8 +132,14 @@
           "target": "aoe",
           "hit_energy": 10,
           "damage": 0,
-          "delay": [0.05, 0.1],
-          "film": {"time": "2:44", "remaining": 192},
+          "delay": [
+            0.05,
+            0.1
+          ],
+          "film": {
+            "time": "2:44",
+            "remaining": 192
+          },
           "notes": "One AoE equivalent inferred from the four delays. Meme effects are omitted."
         }
       ]
@@ -132,7 +158,9 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "3:15"},
+          "film": {
+            "time": "3:15"
+          },
           "notes": "Phase-entry marker. Its label is an input, so this check is not independent."
         },
         {
@@ -142,7 +170,10 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "4:14", "remaining": 129},
+          "film": {
+            "time": "4:14",
+            "remaining": 129
+          },
           "notes": "No incoming hit assumed here. Add survival changes the action."
         },
         {
@@ -151,8 +182,14 @@
           "target": "single",
           "hit_energy": 10,
           "damage": 0,
-          "delay": [0.05, 0.1],
-          "film": {"time": "4:40", "remaining": 121},
+          "delay": [
+            0.05,
+            0.1
+          ],
+          "film": {
+            "time": "4:40",
+            "remaining": 121
+          },
           "notes": "Aha receives a delay in the clip. Hit distribution is unresolved."
         },
         {
@@ -164,7 +201,10 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "4:46", "remaining": 117}
+          "film": {
+            "time": "4:46",
+            "remaining": 117
+          }
         },
         {
           "name": "Stage attack",
@@ -174,7 +214,10 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "5:10", "remaining": 95},
+          "film": {
+            "time": "5:10",
+            "remaining": 95
+          },
           "notes": "Clock marker. Player consequences unresolved."
         },
         {
@@ -185,8 +228,14 @@
           "target": "aoe",
           "hit_energy": 5,
           "damage": 0,
-          "delay": [0.05, 0.1],
-          "film": {"time": "5:12", "remaining": 72}
+          "delay": [
+            0.05,
+            0.1
+          ],
+          "film": {
+            "time": "5:12",
+            "remaining": 72
+          }
         }
       ]
     },
@@ -204,7 +253,9 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "6:08"},
+          "film": {
+            "time": "6:08"
+          },
           "notes": "Unscored phase-entry marker. Compound attacks are unresolved."
         },
         {
@@ -216,7 +267,10 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "6:25", "remaining": 42}
+          "film": {
+            "time": "6:25",
+            "remaining": 42
+          }
         },
         {
           "name": "Face combo",
@@ -226,7 +280,10 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "6:53", "remaining": 29},
+          "film": {
+            "time": "6:53",
+            "remaining": 29
+          },
           "notes": "Several hits inferred from SW and YG delay. Exact targeting is unresolved."
         },
         {
@@ -238,7 +295,10 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "7:04", "remaining": 18}
+          "film": {
+            "time": "7:04",
+            "remaining": 18
+          }
         },
         {
           "name": "Stage animation",
@@ -249,7 +309,9 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "7:06"},
+          "film": {
+            "time": "7:06"
+          },
           "notes": "Label obscured. Prior queue suggests about 291 AV."
         },
         {
@@ -260,10 +322,33 @@
           "hit_energy": 0,
           "damage": 0,
           "delay": [],
-          "film": {"time": "7:11", "remaining": 6},
+          "film": {
+            "time": "7:11",
+            "remaining": 6
+          },
           "notes": "Boss action only. The 7:13 assist is conditional and is not scheduled here."
         }
       ]
+    }
+  ],
+  "buffs": [
+    {
+      "id": "3033095",
+      "name": "Supreme Joy",
+      "notes": "Each character's first Ultimate grants 30 Punchline. Elation allies' attacks give Mechatron Swordomain 2% fixed Energy.",
+      "unsupported": "Needs per-character first Ultimate tracking, Punchline and assist charge."
+    },
+    {
+      "id": "3033074",
+      "name": "Finale's Kiss",
+      "notes": "The first ally turn restores 25% Energy to all allies once. Skill and Ultimate DMG increase by 40%.",
+      "unsupported": "Needs the first allied turn trigger, unit-specific energy rules and damage tags."
+    },
+    {
+      "id": "3033008",
+      "name": "Hammer and Anvil",
+      "notes": "A shield or heal received from another ally grants 25% damage reduction and 20% all-type RES PEN for two turns.",
+      "unsupported": "Needs shield and heal triggers with individual two-turn timers."
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "name": "Training boss with selectable buffs",
+  "notes": "Synthetic test. Choose one buff explicitly.",
+  "deadline": 150,
+  "buffs": [
+    {"id": "plain", "name": "No bonus", "speed": 0},
+    {"id": "pace", "name": "Fast start", "speed": 12, "sp": 1},
+    {"id": "force", "name": "Critical boost", "crit_dmg": 0.20, "crit_rate": 0.10}
+  ],
+  "phases": [
+    {
+      "name": "Test", "hp": 56000, "enemy_level": 95, "resistance": 0.1,
+      "events": [
+        {"name": "Strike", "speed": 200, "target": "single", "hit_energy": 20,
+         "damage": 750, "delay": [0.05, 0.10]}
+      ]
+    }
+  ]
+}

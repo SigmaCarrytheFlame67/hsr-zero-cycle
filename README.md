@@ -11,15 +11,18 @@ No packages, account access or game installation required.
 ```sh
 git clone https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle.git
 cd hsr-zero-cycle
+python party.py --interactive --out report.json
 python zero.py gear --first
-python zero.py gear --policy --out report.json
+python zero.py gear --policy --out training.local.json
 python hos_gear.py
 ```
 
-Use `py -3.12` on Windows if needed. The first command after setup seeks a single success. The second searches the training inventory for the highest clear probability. The third ranks Silver Wolf's hypothetical relics for an opening.
+Use `py -3.12` on Windows if needed. **Start with [the four-character search](PARTY.md)** to choose account passives and a King buff, then compare ten permitted combinations from the [relic catalog](catalog.json). The other commands find a first training win, optimize the training clear probability and rank individual Silver Wolf builds.
 
 | What you want to check | Command or guide |
 |---|---|
+| Four-character set search with Supreme Joy | `python party.py --buff 3033095` · [fixed investments](hos_team.json) |
+| Choose global passives and a training buff | `python zero.py gear --stage training_buff.json --interactive` · [buff rules](BUFFS.md) |
 | Search a fixed team against a 150 AV training boss | `python zero.py gear` |
 | Generate legal candidate pieces without an inventory | `python craft.py -o generated.json` then `python zero.py gear --relics generated.json` · [generator](CRAFT.md) |
 | Require a minimum clear probability | `python zero.py gear --min-rate 0.4` |

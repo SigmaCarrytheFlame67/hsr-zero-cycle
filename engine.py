@@ -8,10 +8,12 @@ from itertools import product
 from math import inf
 from typing import NamedTuple
 
+import buffs
 import damage
+import settings
 import stages
 from planner import Limit, Unsupported, solve
-from profiles import need, prepare
+from profiles import allowed, checknum, need, prepare
 
 EPS = 1e-9
 
@@ -21,6 +23,10 @@ class Unit(NamedTuple):
     gauge: float
     energy: float
     buffs: tuple = ()  # source key, remaining natural turns, flat speed, damage multiplier
+    shield: float = 0
+    cocoon: int = 0
+    cc: bool = False
+    firewall: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +40,9 @@ class State:
     active: int = -1
     extras: tuple = ()
     bonus: bool = False
+    cocoon_used: bool = False
+    firewall_used: bool = False
+    instant_gauge: float = 10000
 
 
 class Choice(NamedTuple):
@@ -47,7 +56,9 @@ class Choice(NamedTuple):
 
 
 def tick(u):
-    return u._replace(buffs=tuple((k, n - 1, v, m) for k, n, v, m in u.buffs if n > 1))
+    return u._replace(
+        firewall=False, buffs=tuple((k, n - 1, v, m) for k, n, v, m in u.buffs if n > 1)
+    )
 
 
 def gauge(x):
@@ -63,9 +74,24 @@ class Battle:
         stages.validate(stage)
         if stage.get("unsupported"):
             raise Unsupported(" | ".join(stage["unsupported"]))
+        team = buffs.apply(team, stage)
         self.u = prepare(team)
+        self.flags = settings.effective(team)
         self.team, self.stage = team, stage
         self.names = [u["name"] for u in self.u]
+        self.instant = team.get("instant")
+        if self.instant is not None:
+            allowed(self.instant, "participants aha_base energy damage", "Aha Instant")
+            users = self.instant.get("participants")
+            need(
+                isinstance(users, list)
+                and users
+                and len(set(users)) == len(users)
+                and set(users) <= set(self.names),
+                "Supply distinct Elation participants",
+            )
+            checknum(self.instant, "energy damage")
+            checknum(self.instant, "aha_base", 1)
         self.deadline = stage["deadline"]
         self.phases = stage["phases"]
         self.clocks = [stages.events(p) for p in self.phases]
@@ -77,6 +103,8 @@ class Battle:
         if k == len(self.phases):
             return replace(s, phase=k, timers=(), enemy=())
         ph = self.phases[k]
+        if ph.get("new_wave"):
+            s = replace(s, firewall_used=False)
         return replace(
             s,
             phase=k,
@@ -102,6 +130,22 @@ class Battle:
     def speed(self, i, u):
         return self.u[i]["speed"] + sum(v for _, _, v, _ in u.buffs)
 
+    def instant_speed(self, s):
+        if self.instant is None:
+            return 0
+        speeds = sorted(
+            (
+                self.speed(i, u)
+                for i, u in enumerate(s.party)
+                if u.hp and self.names[i] in self.instant["participants"]
+            ),
+            reverse=True,
+        )
+        if not speeds:
+            return 0
+        base = self.instant.get("aha_base", 94) if self.flags["aha"] else 80
+        return base + sum(x * w for x, w in zip(speeds, (0.2, 0.1, 0.05, 0.025)))
+
     def witness_order(self, s):
         """Visit favorable but legal outcomes first when only looking for a witness."""
         return (
@@ -122,12 +166,20 @@ class Battle:
             "enemy_hp": list(map(r, s.enemy)),
             "sp": s.sp,
             "extra": s.bonus,
+            "instant_speed": r(self.instant_speed(s)),
+            "instant_gauge": r(s.instant_gauge) if self.instant else None,
+            "cocoon_used": s.cocoon_used,
+            "firewall_used": s.firewall_used,
             "active": None if s.active < 0 else self.names[s.active],
             "queued": [self.names[i] for i in s.extras],
             "timers": [None if t == inf else r(t) for t in s.timers],
             "party": {
                 self.names[i]: dict(
                     hp=r(u.hp),
+                    shield=r(u.shield),
+                    cocoon=u.cocoon,
+                    cc=u.cc,
+                    firewall=u.firewall,
                     energy=r(u.energy),
                     speed=r(self.speed(i, u)),
                     gauge=r(u.gauge),
@@ -139,7 +191,7 @@ class Battle:
 
     def choices(self, s):
         for i, profile in enumerate(self.u):
-            if s.party[i].hp <= 0:
+            if s.party[i].hp <= 0 or s.party[i].cc:
                 continue
             for key, a in profile["actions"].items():
                 ult = a["kind"] == "ult"
@@ -186,7 +238,9 @@ class Battle:
             )
             return
         times = [s.av + u.gauge / self.speed(i, u) if u.hp else inf for i, u in enumerate(s.party)]
-        when = min(*times, *s.timers, self.deadline)
+        rate = self.instant_speed(s)
+        instant = s.av + s.instant_gauge / rate if rate else inf
+        when = min(*times, *s.timers, self.deadline, instant)
         if when >= self.deadline:
             yield 1, "Deadline", replace(s, av=self.deadline)
             return
@@ -194,14 +248,49 @@ class Battle:
             u._replace(gauge=gauge(u.gauge - (when - s.av) * self.speed(i, u)))
             for i, u in enumerate(s.party)
         )
-        s = replace(s, av=when, party=party)
+        s = replace(
+            s, av=when, party=party, instant_gauge=gauge(s.instant_gauge - rate * (when - s.av))
+        )
         if when in s.timers:
             e = s.timers.index(when)
             _, interval, m = self.clocks[s.phase][e]
             timers = modify(s.timers, e, when + interval if interval else inf)
             yield from self.enemy_move(replace(s, timers=timers), m)
+        elif when == instant:
+            # Optional fixed-packet profile. Complex Elation teams need custom hooks.
+            party = tuple(
+                self.charge(u, i, self.instant.get("energy", 0))
+                if u.hp and self.names[i] in self.instant["participants"]
+                else u
+                for i, u in enumerate(s.party)
+            )
+            hp = tuple(max(0, h - self.instant.get("damage", 0)) for h in s.enemy)
+            t = replace(s, party=party, instant_gauge=10000, enemy=hp)
+            if not any(hp) or (
+                not hp[0] and self.phases[s.phase].get("objective", "boss") == "boss"
+            ):
+                t = self.enter(t, s.phase + 1)
+            yield 1, "Aha Instant", t
         else:
             i = times.index(when)
+            u = s.party[i]
+            if u.cocoon == 1:
+                yield (
+                    1,
+                    "Mooncocoon expired | " + self.names[i],
+                    replace(s, party=modify(s.party, i, u._replace(hp=0, cocoon=0))),
+                )
+                return
+            if u.cocoon:
+                u = u._replace(cocoon=u.cocoon - 1)
+                s = replace(s, party=modify(s.party, i, u))
+            if u.cc:
+                yield (
+                    1,
+                    "Controlled | " + self.names[i],
+                    replace(s, party=modify(s.party, i, tick(u)._replace(cc=False, gauge=10000))),
+                )
+                return
             yield 1, "Turn | " + self.names[i], replace(s, active=i)
 
     def enemy_move(self, s, m):
@@ -229,18 +318,45 @@ class Battle:
             for ds in product(m["delay"], repeat=len(group)):
                 party = list(s.party)
                 hit = []
+                rescue = self.flags.get("castorice") and not s.cocoon_used
+                lethal = False
+                controlled = False
                 for i, d in zip(group, ds):
                     u = party[i]
+                    hp = max(0, u.hp - max(0, m["damage"] - u.shield))
+                    if hp == 0 and rescue:
+                        lethal = True
+                        hp = 1
+                        u = u._replace(cocoon=2)
+                    elif hp == 0:
+                        u = u._replace(cocoon=0)
+                    if m.get("cc") and not u.firewall and hp:
+                        controlled = True
+                        u = u._replace(cc=True)
                     party[i] = self.charge(
-                        u._replace(hp=max(0, u.hp - m["damage"]), gauge=u.gauge + 10000 * d),
+                        u._replace(
+                            hp=hp, shield=max(0, u.shield - m["damage"]), gauge=u.gauge + 10000 * d
+                        ),
                         i,
                         m["hit_energy"],
                     )
                     hit.append(f"{self.names[i]} +{d:.2%}")
+                if lethal and rescue:
+                    hit.append("Mooncocoon")
+                firewall = s.firewall_used
+                if self.flags.get("sw") and controlled and not firewall:
+                    firewall = True
+                    hit.append("Firewall")
+                    party = [u._replace(cc=False, firewall=True) if u.hp else u for u in party]
                 yield (
                     p / count,
                     m["name"] + label + " (" + ", ".join(hit) + ")",
-                    replace(s, party=tuple(party)),
+                    replace(
+                        s,
+                        party=tuple(party),
+                        cocoon_used=s.cocoon_used or lethal,
+                        firewall_used=firewall,
+                    ),
                 )
 
     def strike(self, s, i, a, j):
@@ -352,6 +468,8 @@ class Battle:
                     u = u._replace(
                         gauge=gauge(g - 10000 * a.get("advance", 0)),
                         hp=min(self.u[n]["hp"], u.hp + a.get("heal", 0)),
+                        shield=max(u.shield, a.get("shield", 0)),
+                        cocoon=0 if a.get("heal", 0) > 0 or a.get("shield", 0) > 0 else u.cocoon,
                     )
                     if a.get("extra"):
                         extras.append(n)

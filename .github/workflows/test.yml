@@ -14,6 +14,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -v
+      - run: python party.py --buff 3033095 --out opener.local.json
       - run: python zero.py gear --seconds 60 --policy --out report.json
       - run: python craft.py -o generated.json
       - run: python zero.py gear --team duel.json --stage duel_stage.json --bases duel_bases.json --relics generated.json

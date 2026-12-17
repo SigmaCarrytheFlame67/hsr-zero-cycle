@@ -1,0 +1,115 @@
+{
+  "version": "4.7",
+  "source": "https://github.com/Mar-7th/StarRailRes/tree/03907e798b46f9eb109a1f882055cdf49ce3d374/index_new/en",
+  "caverns": {
+    "magical_girl": {
+      "id": 129,
+      "name": "Ever-Glorious Magical Girl"
+    },
+    "diviner": {
+      "id": 130,
+      "name": "Diviner of Distant Reach",
+      "speed_pct": 0.06
+    },
+    "dreamlit": {
+      "id": 133,
+      "name": "Dreamlit Actor",
+      "speed_pct": 0.06
+    },
+    "eagle": {
+      "id": 110,
+      "name": "Eagle of Twilight Line",
+      "ult_advance": 0.25
+    }
+  },
+  "planars": {
+    "punklorde": {
+      "id": 325,
+      "name": "Punklorde Stage Zero"
+    },
+    "joy": {
+      "id": 329,
+      "name": "God's Moment of Joy",
+      "speed_pct": 0.06,
+      "entry_advance": 0.4,
+      "requires_elation": 0.4
+    },
+    "vonwacq": {
+      "id": 308,
+      "name": "Sprightly Vonwacq",
+      "err": 0.05,
+      "entry_advance": 0.4,
+      "requires_speed": 120
+    },
+    "keel": {
+      "id": 310,
+      "name": "Broken Keel"
+    },
+    "lushaka": {
+      "id": 317,
+      "name": "Lushaka, the Sunken Seas",
+      "err": 0.05
+    },
+    "converging": {
+      "id": 326,
+      "name": "City of Converging Stars"
+    },
+    "penacony": {
+      "id": 312,
+      "name": "Penacony, Land of the Dreams",
+      "err": 0.05
+    }
+  },
+  "groups": {
+    "support": [
+      "vonwacq",
+      "keel",
+      "lushaka",
+      "converging",
+      "penacony"
+    ]
+  },
+  "characters": {
+    "sw999": {
+      "id": 1506,
+      "name": "Silver Wolf Lv.999",
+      "caverns": [
+        "magical_girl"
+      ],
+      "planars": [
+        "punklorde"
+      ]
+    },
+    "yao_guang": {
+      "id": 1502,
+      "name": "Yao Guang",
+      "caverns": [
+        "diviner"
+      ],
+      "planars": [
+        "lushaka"
+      ]
+    },
+    "pearl": {
+      "id": 1503,
+      "name": "Pearl",
+      "caverns": [
+        "dreamlit",
+        "eagle"
+      ],
+      "planars": [
+        "@support"
+      ]
+    },
+    "aha": {
+      "id": 1511,
+      "name": "Aeon Aha",
+      "caverns": [
+        "dreamlit"
+      ],
+      "planars": [
+        "joy"
+      ]
+    }
+  }
+}

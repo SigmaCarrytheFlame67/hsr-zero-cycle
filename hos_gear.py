@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+import catalog
 from hos import Build, search
 from relics import assignments, inventory
 from zero import read
@@ -14,16 +15,14 @@ def rank(pool, build=Build(), limit=100):
     pieces, slots = inventory({"SW": dict(hp=1, atk=1, defense=1, speed=110)}, pool)
     cache = {}
     rows = []
-    for j, plan in enumerate(assignments(slots)):
+    groups = catalog.families(slots, pieces, {"SW": "sw999"})
+    for j, plan in enumerate(assignments(slots, groups=groups)):
         if j >= limit:
             raise ValueError("Build budget reached. Narrow the inventory or raise --limit")
         keys = plan["SW"]
         bonus = Counter()
-        for i, key in enumerate(keys):
+        for key in keys:
             piece, stats = pieces[key]
-            expect = "Ever-Glorious Magical Girl" if i < 4 else "Punklorde Stage Zero"
-            if piece["set"] != expect:
-                raise ValueError(f"Timing profile requires {expect} in {piece['slot']}")
             bonus.update(stats)
         speed = round(110 + 9 + 12 + bonus["speed"], 6)
         b = replace(build, speed=(speed, *build.speed[1:]))

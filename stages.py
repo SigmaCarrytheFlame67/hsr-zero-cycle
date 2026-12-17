@@ -9,8 +9,19 @@ import json
 import math
 from pathlib import Path
 
-_STAGE = {"name", "phases", "deadline", "unsupported", "notes", "source", "metadata"}
+_STAGE = {
+    "name",
+    "phases",
+    "deadline",
+    "unsupported",
+    "notes",
+    "source",
+    "metadata",
+    "buffs",
+    "selected_buff",
+}
 _PHASE = {
+    "new_wave",
     "name",
     "hp",
     "enemy_level",
@@ -30,6 +41,7 @@ _PHASE = {
 }
 _TIMING = {"at", "after", "repeat", "speed", "scale", "gauge", "repeat_gauge"}
 _MOVE = {
+    "cc",
     "name",
     "id",
     "lock",
@@ -111,6 +123,8 @@ def _move(raw, path):
     energy = _number(raw.get("hit_energy"), path + ".hit_energy")
     damage = _number(raw.get("damage"), path + ".damage")
     delay = [_number(d, path + ".delay[]") for d in _array(raw.get("delay"), path + ".delay")]
+    if "cc" in raw and (type(raw["cc"]) is not bool or target == "none"):
+        raise ValueError("cc must be a boolean on an attack")
     if target == "none" and (energy or damage or any(delay)):
         raise ValueError(f"{path} is a clock marker and cannot apply hit effects")
     if "film" in raw:
@@ -170,6 +184,8 @@ def validate(stage):
     for i, phase in enumerate(phases):
         p = f"phases[{i}]"
         _fields(phase, _PHASE, p)
+        if "new_wave" in phase and type(phase["new_wave"]) is not bool:
+            raise ValueError("new_wave must be a boolean")
         _number(phase.get("hp"), p + ".hp", positive=True)
         if "name" in phase:
             _word(phase["name"], p + ".name")

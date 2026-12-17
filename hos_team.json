@@ -1,0 +1,48 @@
+{
+  "name": "4.7 HoS opener, fixed investment",
+  "level": 80,
+  "passives": {"castorice":false, "sw":true, "aha":true},
+  "traces": "max",
+  "cone_level": 80,
+  "entry_speed": 12,
+  "units": [
+    {
+      "profile": "sw999",
+      "eidolon": 0,
+      "cone": "Today's Good Luck",
+      "cone_id": 21065,
+      "superimposition": 5,
+      "base_speed": 110,
+      "trace_speed": 9
+    },
+    {
+      "profile": "yao_guang",
+      "eidolon": 0,
+      "cone": "When She Decided to See",
+      "cone_id": 23054,
+      "superimposition": 1,
+      "base_speed": 101,
+      "trace_speed": 9,
+      "cone_speed_pct": 0.18
+    },
+    {
+      "profile": "pearl",
+      "eidolon": 0,
+      "cone": "Colors for Tomorrow",
+      "cone_id": 23055,
+      "superimposition": 1,
+      "base_speed": 99,
+      "trace_speed": 9
+    },
+    {
+      "profile": "aha",
+      "eidolon": 0,
+      "cone": "Upon the First Echo of \"Aha\"",
+      "cone_id": 23065,
+      "superimposition": 1,
+      "base_speed": 94,
+      "trace_speed": 5,
+      "cone_base_speed": 12
+    }
+  ]
+}

@@ -43,7 +43,12 @@ def checknum(d, keys, low=0, high=math.inf):
 
 
 def prepare(team):
-    allowed(team, "name notes source sp max_sp units unsupported opening_only", "team")
+    allowed(
+        team, "name notes source sp max_sp units unsupported opening_only passives instant", "team"
+    )
+    flags = team.get("passives", {})
+    allowed(flags, "castorice sw aha", "passives")
+    need(all(type(flag) == bool for flag in flags.values()), "Passive switches must be booleans")
     need(type(team.get("opening_only", False)) == bool, "opening_only must be boolean")
     if team.get("unsupported"):
         raise Unsupported(str(team["unsupported"]))
@@ -65,7 +70,7 @@ def prepare(team):
             raise Unsupported(str(u["unsupported"]))
         allowed(
             u,
-            "name speed hp taunt max_energy energy err advance actions atk defense crit_rate crit_dmg level notes source unsupported",
+            "name speed hp taunt max_energy energy err advance actions atk defense crit_rate crit_dmg level notes source unsupported gear_profile character_id",
             "unit",
         )
         need(
@@ -83,7 +88,7 @@ def prepare(team):
         for name, a in u["actions"].items():
             allowed(
                 a,
-                "kind target hits damage crit_rate crit_dmg sp energy fixed cost advance extra buff gift other_advance heal remove_delay notes",
+                "kind target hits damage crit_rate crit_dmg sp energy fixed cost advance extra buff gift other_advance heal shield remove_delay notes",
                 name,
             )
             kind, target = a.get("kind"), a.get("target", "self")
@@ -92,7 +97,7 @@ def prepare(team):
                 target in ("self", "ally", "other", "all", "boss", "enemy", "aoe", "bounce"),
                 f"Check target in {name}",
             )
-            checknum(a, "energy fixed cost crit_dmg gift heal")
+            checknum(a, "energy fixed cost crit_dmg gift heal shield")
             checknum(a, "crit_rate advance other_advance", 0, 1)
             need(
                 type(a.get("hits", 1)) == int and 1 <= a.get("hits", 1) <= 500,
