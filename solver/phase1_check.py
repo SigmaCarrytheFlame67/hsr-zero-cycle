@@ -5,7 +5,8 @@ Each of Evanescia's phase-1 Ults is predicted hit by hit and compared with the v
     python phase1_check.py --md   also writes PHASE1_CHECK.md
 
 Per hit: base x (1 + CRIT DMG) x DEF x RES x (1 + DMG taken) x DMG reduction x Toughness x bonus
-  regular hit: base = ATK x coefficient, bonus = 1 + 50% (Go Banana: Ult hits)
+  regular hit: base = ATK x coefficient, bonus = 1 + 50% (Go Banana: Ult hits). ATK is the 3206 panel, which
+               already includes her ATK% orb and ATK% boots (user), so relics add no DMG%.
   Elation hit: base = 7535.107 x coefficient, bonus = (1 + Elation) x Punchline x 1.15 (Aha E1 merrymake);
                Elation DMG takes no DMG Boost
 Every hit crits: in-combat CRIT Rate is 100.3%.
