@@ -1,0 +1,6 @@
+('clock', 1, 2, 0) AV 45.363818 clear rate 0.7133333333333334 best rule acc 1.0 [((('Punchline Analysis', 'Aha'), 0.1),), ((('Punchline Analysis', 'YG'), 0.05),)]
+('clock', 1, 0, 0) AV 54.112554 clear rate 0.3333333333333333 best rule acc 0.86 [((('Existential Farce', 'YG'), 0.1), (('gaze',), 'Pearl')), ((('Existential Farce', 'YG'), 0.1), (('gaze',), 'SW'))]
+('choice', 'dice instant', 2, 0, 0, ()) AV 113.352054 clear rate 0.7666666666666667 best rule acc 1.0 [((('Die backlash', 'Aha'), 0.1),), ((('Die backlash', 'YG'), 0.05),)]
+('enter', 2, 0) AV 145.388663 clear rate 0.45 best rule acc 0.82 [((("Nihility's Joy", 'Aha'), 0.05), (('Board-Clearing Ball Game', 'Aha'), 0.1)), ((("Nihility's Joy", 'YG'), 0.05), (('Board-Clearing Ball Game', 'Aha'), 0.05))]
+('choice', 'dice instant', 3, 1, 0, ()) AV 172.44494 clear rate 0.5133333333333333 best rule acc 1.0 [((('Die backlash', 'Aha'), 0.05),)]
+('clock', 3, 0, 0) AV 185.472036 clear rate 0.82 best rule acc 0.82 always/never

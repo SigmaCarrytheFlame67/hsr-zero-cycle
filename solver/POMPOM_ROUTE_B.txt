@@ -1,0 +1,51 @@
+# Route B (Pearl's first Ult on YG), damage x4.0 calibration
+== Phase 1 ==
+  Evanescia technique (Physical 100% ATK, +20 CB); YG technique Skill (+3 Punchline); Pearl technique
+  Aha Instant (Aha technique, 20 Punchline)
+    [calibrated] Evanescia Energy 221; adds Quantum 8/16, Fire 8/16
+  Evanescia extra turn (Pearl technique): +30 CB, +60 Punchline
+    Punchline reached 40: Aha Wishpower 7/8, team CRIT DMG +40%
+  Evanescia Skill (in extra turn)
+    Quantum add killed -> Pommy extra turn
+    Pommy Enhanced Basic: 292,835 True
+  Boss: Soulmend Shears on YG (+10 Energy), then High-Temp Sterilization: 2 Antibac
+  Evanescia Ult (7 bounces, x1.0 multiplier, Energy left 69)
+    Fire add killed -> Pommy extra turn
+    Pommy Enhanced Basic: 292,835 True, Antibac 1 left
+    Aesthetic Firewall: Pearl +90 Energy (180/180)
+    [after Eva] boss 81.2% (phase 1), Antibac 1, Pommy 73/80, Eva 76 En / 139 CB / Fox 210, YG 146, Pearl 180, Aha 7/8 | Quantum dead, Fire dead
+  Pearl Ult -> YG (Dreamlit +16% Elation, team CRIT DMG +12%, 30% advance)
+  YG extra turn (Pearl Ult): +30 CB, +60 Punchline; Basic ATK (blast)
+    Pommy Enhanced Basic: 292,835 True, Antibac 0 left
+    Steam Wash ends: 1,935,799 True; boss Weakness Broken -> Ruinous Embers
+  Master Fox follow-up (+E1 Elation Skill)
+  Master Fox follow-up (+E1 Elation Skill)
+    [after Pearl>YG] boss 39.3% (phase 1), Antibac 0, Pommy 56/80, Eva 480 En / 239 CB / Fox 93, YG 180, Pearl 180, Aha 8/8 | Quantum dead, Fire dead
+  Evanescia Ult (9 bounces, x1.0 multiplier, Energy left 240)
+
+== Phase 2 (overflow lost) ==
+  Boss: AoE on the team (+10 Energy each, +2 Punchline), 4 Antibac
+    [after Eva] boss 100.0% (phase 2), Antibac 4, Pommy 58/80, Eva 261 En / 260 CB / Fox 114, YG 180, Pearl 180, Aha 8/8 | Physical 0/16 1.43M, Fire 0/16 1.43M, Quantum 0/16 1.21M, Imaginary 0/16 1.21M
+  Aha Ult: Faces of Elation (Path ascends)
+  Aha natural turn (gauge reached 0): Aha Instant with the Punchline pool
+  Aha Instant (Aha turn, 30 Punchline)
+    Fire add killed -> Pommy extra turn
+    Pommy Enhanced Basic: 174,221 True, Antibac 3 left
+    Quantum add killed -> Pommy extra turn
+    Pommy Enhanced Basic: 174,221 True, Antibac 2 left
+    Imaginary add killed -> Pommy extra turn
+    Pommy Enhanced Basic: 174,221 True, Antibac 1 left
+    [after Aha] boss 94.9% (phase 2), Antibac 1, Pommy 61/80, Eva 373 En / 342 CB / Fox 226, YG 180, Pearl 180, Aha 1/8 | Physical 8/16 0.08M, Fire dead, Quantum dead, Imaginary dead
+  YG Ult: +5 Punchline, RES PEN +20%
+    Aesthetic Firewall: Pearl +90 Energy (180/180)
+  Aha Instant (YG Ult, 40 Punchline)
+    Physical add killed -> Pommy extra turn
+    Pommy Enhanced Basic: 174,221 True, Antibac 0 left
+    Steam Wash ends: 1,935,799 True; boss Weakness Broken -> Ruinous Embers
+  Master Fox follow-up (+E1 Elation Skill)
+  Master Fox follow-up (+E1 Elation Skill)
+    [after YG] boss 20.8% (phase 2), Antibac 0, Pommy 76/80, Eva 676 En / 516 CB / Fox 49, YG 180, Pearl 180, Aha 9/8 | Physical dead, Fire dead, Quantum dead, Imaginary dead
+  Aha Ult: Faces of Elation (Path ascends)
+    [after Aha] boss 0.0% (phase 2), Antibac 0, Pommy 76/80, Eva 676 En / 516 CB / Fox 49, YG 180, Pearl 180, Aha 1/8 | Physical dead, Fire dead, Quantum dead, Imaginary dead
+
+RESULT: CLEAR

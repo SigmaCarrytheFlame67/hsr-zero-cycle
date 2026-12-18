@@ -1,0 +1,63 @@
+{
+  "source": "https://github.com/Mar-7th/StarRailRes/tree/03907e798b46f9eb109a1f882055cdf49ce3d374/index_new/en",
+  "commit": "03907e798b46f9eb109a1f882055cdf49ce3d374",
+  "game_version": "4.7",
+  "files": {
+    "character_promotions.json": {
+      "sha256": "af02a02d849a887ac59c5fadcd84d1c52d7d0a4779f912c5e726a36a825392f5",
+      "bytes": 388948
+    },
+    "character_ranks.json": {
+      "sha256": "b15891f171bcd1240e88f512264d7ecdc13ef157b6881c2b0927c578aed568fd",
+      "bytes": 296255
+    },
+    "character_skill_trees.json": {
+      "sha256": "5e8cf818720d209c5e760e704635d4f8d95cb17db23e79c45db1e582e410fbbf",
+      "bytes": 2549380
+    },
+    "character_skills.json": {
+      "sha256": "076b4182f7c21b00c5aaf69eec3c71c6b386fd41a3e3ae5ed086c944b74cf8cd",
+      "bytes": 871117
+    },
+    "characters.json": {
+      "sha256": "1f11ad2f0a0bdcbe5c313154acf2ed3bd52217d311660820a668de060372ad3d",
+      "bytes": 106594
+    },
+    "elements.json": {
+      "sha256": "709997e7219d05d2631e5ec86127979ce193da087b40535a876d1b73231e3fcf",
+      "bytes": 2182
+    },
+    "light_cone_promotions.json": {
+      "sha256": "95c13a3399b800950740d2907cf5f98cfdbb3a5b49f868f258b90c8d77a0465c",
+      "bytes": 415915
+    },
+    "light_cone_ranks.json": {
+      "sha256": "1539e308f38cb03491859ddb48ba79e856d47f1e477d7ad1801b2611506e9b33",
+      "bytes": 154755
+    },
+    "light_cones.json": {
+      "sha256": "0e5998f2d95dfec3ea1fe0a1ef2e00f6205d44b234711b836426523dc3cba3dc",
+      "bytes": 150000
+    },
+    "paths.json": {
+      "sha256": "69b0e46042b35029d90c76e7c2ace0bdcc1b75e2c3f86197563e59ad996586df",
+      "bytes": 3203
+    },
+    "properties.json": {
+      "sha256": "8ef2071404eb114c75194eb53ca9791ed9a657b0d3ac56d73cd64f40e8e58d1f",
+      "bytes": 15706
+    },
+    "relic_main_affixes.json": {
+      "sha256": "34fdbb0976a7127476e950e366ef516dedab9ab961cb95a7b6f5cc5b5988300d",
+      "bytes": 20398
+    },
+    "relic_sets.json": {
+      "sha256": "5811aae968bd34cc96338e6ea27afc9f33bce4f7d4a8f1184b71dd3c81df26ee",
+      "bytes": 31260
+    },
+    "relic_sub_affixes.json": {
+      "sha256": "798632175d21c91a67de30121b2825d90a0954a1354fa2cd908c01d9667f43fc",
+      "bytes": 10208
+    }
+  }
+}

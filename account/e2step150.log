@@ -1,0 +1,1 @@
+{"status": "MODEL_CLEAR", "search_seconds": 1.992365, "verify_seconds": 0.035114, "states": 3706, "seed": 1, "elapsed_av": 199.36319718928414, "phase": 4, "remaining": 0, "initial_pearl": "YG", "ultimates": [3, 2, 3, 3], "ebas": 15, "scheduled_instants": 4, "transitions": [[100.65368979651178, 2], [136.231884057971, 3], [199.36319718928414, 4]]}
