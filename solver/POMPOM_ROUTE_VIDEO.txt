@@ -34,7 +34,7 @@
   Evanescia Ult (9 bounces, x1.0 multiplier, Energy left 6)
     Boss Weakness Broken (eva_ult) -> Ruinous Embers: every Ult ready
   Master Fox follow-up (+E1 Elation Skill)
-    [after Eva] boss 27.8% (phase 1), Antibac 0, Pommy 61/80, Eva 480 En / 491 CB / Fox 189, YG 180, Pearl 180, Aha 8/8 | Quantum dead, Fire dead
+    [after Eva] boss 0.5% (phase 1), Antibac 0, Pommy 61/80, Eva 480 En / 491 CB / Fox 189, YG 180, Pearl 180, Aha 8/8 | Quantum dead, Fire dead
     Overflow bank refunded: +42 Energy (282)
   Evanescia Ult (9 bounces, x1.0 multiplier, Energy left 282)
 
@@ -45,53 +45,49 @@
     Aha's ascension: Evanescia's 648 CB -> +100 Energy before ERR (480)
   Aha Ult: Faces of Elation (Path ascends)
     [after Aha] boss 100.0% (phase 2), Antibac 4, Pommy 63/80, Eva 480 En / 648 CB / Fox 195, YG 180, Pearl 180, Aha 0/8 | Physical 4/16 2.08M, Fire 4/16 1.98M, Quantum 4/16 1.71M, Imaginary 4/16 1.65M
-  Aha natural turn (gauge reached 0): Aha Instant with the Punchline pool
-  Aha Instant (Aha turn, 35 Punchline)
-  Master Fox follow-up (+E1 Elation Skill)
-    [after Aha turn] boss 99.9% (phase 2), Antibac 4, Pommy 66/80, Eva 480 En / 776 CB / Fox 123, YG 180, Pearl 180, Aha 1/8 | Physical 12/16 2.05M, Fire 12/16 1.74M, Quantum 12/16 1.50M, Imaginary 12/16 1.41M
+  Aha natural turn: Skill on Evanescia (Emanator), follow-up 62.5% AoE, pool 35 kept
+    [after Aha turn] boss 100.0% (phase 2), Antibac 4, Pommy 63/80, Eva 480 En / 648 CB / Fox 195, YG 180, Pearl 180, Aha 1/8 | Physical 6/16 2.07M, Fire 6/16 1.97M, Quantum 6/16 1.71M, Imaginary 6/16 1.64M
   Evanescia natural turn (gauge reached 0)
   Evanescia Skill (natural turn)
-    [after Eva turn] boss 99.9% (phase 2), Antibac 4, Pommy 76/80, Eva 480 En / 818 CB / Fox 165, YG 180, Pearl 180, Aha 1/8 | Physical 14/16 2.05M, Fire 14/16 1.72M, Quantum 14/16 1.48M, Imaginary 14/16 1.39M
+    Punchline reached 40: Aha Wishpower 2/8, team CRIT DMG +40%
+    [after Eva turn] boss 100.0% (phase 2), Antibac 4, Pommy 73/80, Eva 480 En / 690 CB / Fox 237, YG 180, Pearl 180, Aha 2/8 | Physical 8/16 2.07M, Fire 8/16 1.95M, Quantum 8/16 1.70M, Imaginary 8/16 1.62M
   YG Ult: +5 Punchline, RES PEN +20%
   Aha Instant (YG Ult, 40 Punchline)
+    Pommy Enhanced Basic: 174,221 True, Antibac 3 left
+  Master Fox follow-up (+E1 Elation Skill)
     Physical add: forcefield down (Dispersal, -30% HP)
     Fire add: forcefield down (Dispersal, -30% HP)
     Quantum add: forcefield down (Dispersal, -30% HP)
     Imaginary add: forcefield down (Dispersal, -30% HP)
-    Pommy Enhanced Basic: 174,221 True, Antibac 3 left
+    [after YG] boss 99.1% (phase 2), Antibac 3, Pommy 8/80, Eva 480 En / 828 CB / Fox 179, YG 36, Pearl 180, Aha 3/8 | Physical 16/16 1.37M, Fire 16/16 1.04M, Quantum 16/16 0.91M, Imaginary 16/16 0.81M
+  Pearl Ult -> Eva (Dreamlit +16% Elation, team CRIT DMG +12%, 30% advance)
+  Evanescia extra turn (Pearl Ult): +30 CB, +60 Punchline
+  Evanescia Skill (in extra turn)
+  Master Fox follow-up (+E1 Elation Skill)
     Fire add killed -> Pommy free extra turn (Enhanced Basic)
     Pommy Enhanced Basic: 174,221 True, Antibac 2 left
     Quantum add killed -> Pommy free extra turn (Enhanced Basic)
     Pommy Enhanced Basic: 174,221 True, Antibac 1 left
     Imaginary add killed -> Pommy free extra turn (Enhanced Basic)
     Pommy Enhanced Basic: 174,221 True, Antibac 0 left
-    Steam Wash ends: 1,935,799 True (boss not broken yet)
-  Master Fox follow-up (+E1 Elation Skill)
-    [after YG] boss 74.1% (phase 2), Antibac 0, Pommy 11/80, Eva 480 En / 956 CB / Fox 107, YG 36, Pearl 180, Aha 2/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
-  Pearl Ult -> Eva (Dreamlit +16% Elation, team CRIT DMG +12%, 30% advance)
-  Evanescia extra turn (Pearl Ult): +30 CB, +60 Punchline
-    Punchline reached 40: Aha Wishpower 3/8, team CRIT DMG +40%
-  Evanescia Skill (in extra turn)
-    Pommy Enhanced Basic: 174,221 True
-    [after Pearl>Eva] boss 71.9% (phase 2), Antibac 0, Pommy 1/80, Eva 480 En / 1013 CB / Fox 209, YG 36, Pearl 6, Aha 3/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
+    Steam Wash ends: 2,322,959 True (boss not broken yet)
+    [after Pearl>Eva] boss 84.7% (phase 2), Antibac 0, Pommy 78/80, Eva 480 En / 921 CB / Fox 83, YG 36, Pearl 6, Aha 3/8 | Physical 16/16 1.37M, Fire dead, Quantum dead, Imaginary dead
     Overflow bank refunded: +240 Energy (480)
   Evanescia Ult (7 bounces, x2.5 multiplier, Energy left 480)
   Master Fox follow-up (+E1 Elation Skill)
-  Master Fox follow-up (+E1 Elation Skill)
     Aesthetic Firewall: Pearl +90 Energy (96/180)
-    [after Eva] boss 43.4% (phase 2), Antibac 0, Pommy 1/80, Eva 480 En / 1093 CB / Fox 60, YG 36, Pearl 96, Aha 3/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
-    Overflow bank refunded: +91 Energy (331)
-  Evanescia Ult (7 bounces, x1.0 multiplier, Energy left 331)
-    [after Eva] boss 37.1% (phase 2), Antibac 0, Pommy 1/80, Eva 338 En / 1100 CB / Fox 158, YG 36, Pearl 96, Aha 3/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
-  Evanescia Ult (7 bounces, x1.0 multiplier, Energy left 98)
-    Boss Weakness Broken (eva_ult) -> Ruinous Embers: every Ult ready
-  Master Fox follow-up (+E1 Elation Skill)
-    [after Eva] boss 8.9% (phase 2), Antibac 0, Pommy 1/80, Eva 480 En / 1143 CB / Fox 207, YG 180, Pearl 180, Aha 8/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
+    [after Eva] boss 66.8% (phase 2), Antibac 0, Pommy 78/80, Eva 480 En / 964 CB / Fox 132, YG 36, Pearl 96, Aha 3/8 | Physical 16/16 1.37M, Fire dead, Quantum dead, Imaginary dead
+    Overflow bank refunded: +49 Energy (289)
+  Evanescia Ult (7 bounces, x1.0 multiplier, Energy left 289)
+    [after Eva] boss 61.6% (phase 2), Antibac 0, Pommy 78/80, Eva 296 En / 971 CB / Fox 188, YG 36, Pearl 96, Aha 3/8 | Physical 16/16 1.37M, Fire dead, Quantum dead, Imaginary dead
+  Evanescia Ult (7 bounces, x1.0 multiplier, Energy left 56)
+    [after Eva] boss 56.4% (phase 2), Antibac 0, Pommy 78/80, Eva 63 En / 979 CB / Fox 195, YG 36, Pearl 96, Aha 3/8 | Physical 16/16 1.37M, Fire dead, Quantum dead, Imaginary dead
   Evanescia natural turn (gauge reached 0)
   Evanescia Skill (natural turn)
-    [after Eva turn] boss 4.3% (phase 2), Antibac 0, Pommy 11/80, Eva 480 En / 1185 CB / Fox 249, YG 180, Pearl 180, Aha 8/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
-    Overflow bank refunded: +84 Energy (324)
-  Evanescia Ult (7 bounces, x1.0 multiplier, Energy left 324)
-    [after Eva] boss 0.0% (phase 2), Antibac 0, Pommy 11/80, Eva 331 En / 1192 CB / Fox 341, YG 180, Pearl 180, Aha 8/8 | Physical 16/16 0.24M, Fire dead, Quantum dead, Imaginary dead
-RESULT: CLEAR
-[('Eva', 1, False, '0.3%'), ('Aha', 1, False, '20.9%'), ('Eva', 1, False, '11.7%'), ('Eva', 1, True, '29.9%'), ('Eva', 1, True, '27.8%'), ('Aha', 2, False, '0.0%'), ('Eva', 2, False, '28.4%'), ('Eva', 2, False, '6.3%'), ('Eva', 2, True, '28.2%'), ('Eva', 2, True, '4.3%')]
+    Pommy Enhanced Basic: 174,221 True
+    Boss Weakness Broken (pommy) -> Ruinous Embers: every Ult ready
+  Master Fox follow-up (+E1 Elation Skill)
+  Master Fox follow-up (+E1 Elation Skill)
+    [after Eva turn] boss 0.0% (phase 2), Antibac 0, Pommy 8/80, Eva 480 En / 1093 CB / Fox 81, YG 180, Pearl 180, Aha 8/8 | Physical 16/16 1.37M, Fire dead, Quantum dead, Imaginary dead
+RESULT: cleared before step 17 (Eva)
+[('Eva', 1, False, '0.3%'), ('Aha', 1, False, '20.9%'), ('Eva', 1, False, '11.7%'), ('Eva', 1, True, '57.3%'), ('Eva', 1, True, '0.5%'), ('Aha', 2, False, '0.0%'), ('Eva', 2, False, '21.6%'), ('Eva', 2, False, '6.2%'), ('Eva', 2, False, '6.2%')]
