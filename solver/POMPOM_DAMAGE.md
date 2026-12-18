@@ -1,8 +1,13 @@
 # King Pom-Pom 0-AV clear: damage — measured hits and the unfitted model
 
-Status: **the unfitted damage model does not reproduce the video yet.** This file records the exact
-hit-by-hit damage read from the in-game damage counter, every input confirmed from game data, and the
-two factors that are still unexplained. No value in the model below was fitted to the video.
+Status (2026-12-18): **the buff/debuff simulation `damage_sim.py` reproduces phase 1.** It is anchored only on
+Evanescia's fixed stats at phase-1 Ult 3, and its results are in [POMPOM_DAMAGE_SIM.md](POMPOM_DAMAGE_SIM.md):
+- Phase-1 Ult 4 total: 0.9996 of the counter.
+- Phase-1 Ult 4 extra hit: 1.0000.
+- Phase-1 Ult 2 bounce: 0.995.
+
+Phase 2 needs two rules the wiki doesn't state. With both, phase-2 Ult 3 lands within 1–2% and the finisher kills.
+See section 6. Sections 3–4 below are the older single-constant analysis, kept for the record.
 
 ## 1. Exact per-hit damage from the video (top-right "总伤害" counter, read at 30 fps)
 
@@ -129,3 +134,56 @@ The model uses Evanescia at 3206 ATK and 70.3% / 277.1% panel stats. In combat:
   Pommy and Steam Wash are now in POMPOM_DAMAGE_TRANSCRIPT.md.
 - **Phase-2 bounce targets.**
 - **Toughness and break timing:** the break needs the unknown affix rules above.
+
+## 6. Buff/debuff simulation (2026-12-18)
+
+`damage_sim.py` replays the fight as events: debuffs applied, boss and Evanescia turns that tick them, Steam Wash,
+break and phase change. At each Ult it builds every damage bucket from the live state.
+
+**The ×3.75 is explained.** It is Apocalyptic Shadow's Steadfast Safeguard (−50% DMG taken until the break), then
+Safeguard Breach (+100% DMG taken while broken, added to the vulnerability bucket), plus Toughness. See
+[reference/APOCALYPTIC_SHADOW.md](reference/APOCALYPTIC_SHADOW.md).
+
+Checks that need no anchoring of the changing parts:
+
+| Check | Predicted | Counter |
+|---|---:|---:|
+| Ult 3 → Ult 4, direct part, ×2.5 removed | ×3.7762 | ×3.7770 |
+| Ult 3 → Ult 4, extra hit (Elation, vuln +88% → +188%) | ×3.40426 | ×3.40431 |
+| Ult 3 → Ult 4, Elation part: Punchline from CB 638 → 1,105 | ×1.1023 | ×1.1017 |
+
+Rules this pins down:
+- **Elation DMG taken at phase-1 Ults 2–4 is +88%:**
+  - Woe's Whisper 16%;
+  - signature cone 15%;
+  - Fox 12%;
+  - Ruinous Embers 15%;
+  - Mushy 10% from **each** of the three wearers.
+  One shared Mushy +10% would make the extra hit ×3.545.
+- **Direct DMG taken is +43%:** Woe's Whisper, the cone and Fox.
+- **The extra hit is an Elation hit.** The ×2.5 boost and Evanescia's CB don't affect it, but the Emanator's
+  Elation does. Yao Guang's Great Boon fits best.
+
+Phase 2, three scenarios (all in POMPOM_DAMAGE_SIM.md):
+
+1. **As written** (each CB gain lasts 2 of Evanescia's turns):
+   - phase-2 Ult 3 bounce ×1.63 off, but its extra hit only ×1.19 off;
+   - the finisher does not kill.
+2. **CB kept** (CB/Party Trick held while ascended does not expire):
+   - bounce and extra hit are off by the same ×1.18–1.24, so the leftover is a common factor, not CB.
+3. **CB kept + Yao Guang's 0:49 RES PEN not active at phase-1 Ults 2–4:**
+   - phase-2 Ult 3 bounce 1.012, extra hit 1.020;
+   - the add bounce at 2:34 is 1.063 (add stats assumed equal to the boss's);
+   - the build-only Elation constant comes within 1.5% of the anchored one;
+   - phase-2 Ult 4 predicts 14.45M against 13.47M needed, so it **kills**.
+   - **Why that RES PEN would be gone is not known**, so scenario 3 is a hypothesis the counter points to, not a
+     data rule.
+
+Still open:
+- the extra hit's identity;
+- Evanescia's direct-hit DMG Boost: the build-only K_D is ×2.0 short in scenario 3, which needs about +100% DMG%,
+  while the orb is 38.88%;
+- the add's own DEF/RES;
+- P2 Ult 2's 296,375 step;
+- P1 Ult 1 (boss immune).
+
