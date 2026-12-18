@@ -40,10 +40,10 @@ The route has no RNG apart from where bounce hits land. The model uses the expec
 
 | Unit | HP | ATK | DEF | SPD | CRIT Rate | CRIT DMG | Set / Planar | Light Cone |
 |---|---|---|---|---|---|---|---|---|
-| Evanescia E1 | 2821 | 3206 | 1020 | 111 | 70.3% | 277.1% | Punklorde | Until the Flowers Bloom Again S1 |
-| Yao Guang E1 | 3217 | 1868 | 1111 | 177 | 84.2% | 92.7% | Vonwacq | Mushy S5 |
-| Aha E2 | 2897 | 1708 | 946 | 138 | 78.8% | 181.2% | Eagle + Vonwacq (USER) | Mushy S5 |
-| Pearl E0 | 2923 | 1452 | 3071 | 166 | 5.0% | 77.2% | Broken Keel | Mushy S5 |
+| Evanescia E1 | 2821 | 3206 | 1020 | 111 | 70.3% | 277.1% | Eagle of Twilight Line 4 + Punklorde Stage Zero 2 | Until the Flowers Bloom Again S1 |
+| Yao Guang E1 | 3217 | 1868 | 1111 | 177 | 84.2% | 92.7% | Diviner of Distant Reach 4 + Sprightly Vonwacq 2 | Mushy S5 |
+| Aha E2 | 2897 | 1708 | 946 | 138 | 78.8% | 181.2% | Eagle of Twilight Line 4 + Sprightly Vonwacq 2 | Mushy S5 |
+| Pearl E0 | 2923 | 1452 | 3071 | 166 | 5.0% | 77.2% | Dreamlit Actor 4 + Broken Keel 2 | Mushy S5 |
 
 - **Energy Regeneration Rate** (ER ropes on everyone except Aha, per the USER): Evanescia 140.2%, YG 124.4%, Pearl 119.4%.
 - **Aha's opening advance:** 40% (Vonwacq), not 70%.
