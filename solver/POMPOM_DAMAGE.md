@@ -159,31 +159,39 @@ Rules this pins down:
   - Fox 12%;
   - Ruinous Embers 15%;
   - Mushy 10% from **each** of the three wearers.
-  One shared Mushy +10% would make the extra hit ×3.545.
+  One shared Mushy +10% would make the extra hit ×3.545. The community reports that Mushy stacks across wearers
+  agree.
 - **Direct DMG taken is +43%:** Woe's Whisper, the cone and Fox.
-- **The extra hit is an Elation hit.** The ×2.5 boost and Evanescia's CB don't affect it, but the Emanator's
-  Elation does. Yao Guang's Great Boon fits best.
+- **The extra hit is Yao Guang's Great Boon.**
+  - It is 1 hit of 20% Elation DMG on a random target that was hit, after every ally attack.
+  - The ×2.5 boost doesn't touch it.
+  - Its Punchline comes from **Yao Guang's** CB, which `transcript.py` doesn't track. So phase-2 extra-hit residuals
+    say nothing about Evanescia's CB.
 
-Phase 2, three scenarios (all in POMPOM_DAMAGE_SIM.md):
+### Phase 2 (updated after checking the rules)
 
-1. **As written** (each CB gain lasts 2 of Evanescia's turns):
-   - phase-2 Ult 3 bounce ×1.63 off, but its extra hit only ×1.19 off;
-   - the finisher does not kill.
-2. **CB kept** (CB/Party Trick held while ascended does not expire):
-   - bounce and extra hit are off by the same ×1.18–1.24, so the leftover is a common factor, not CB.
-3. **CB kept + Yao Guang's 0:49 RES PEN not active at phase-1 Ults 2–4:**
-   - phase-2 Ult 3 bounce 1.012, extra hit 1.020;
-   - the add bounce at 2:34 is 1.063 (add stats assumed equal to the boss's);
-   - the build-only Elation constant comes within 1.5% of the anchored one;
-   - phase-2 Ult 4 predicts 14.45M against 13.47M needed, so it **kills**.
-   - **Why that RES PEN would be gone is not known**, so scenario 3 is a hypothesis the counter points to, not a
-     data rule.
+- **Yao Guang's Ult RES PEN** ticks on the holder's own turns. The game-data modifier has no special countdown setting.
+  So it is up at phase-1 Ults 2–4 as well as in phase 2.
+- **CB and Party Trick expire** after 2 of the holder's turns (wiki).
+
+Under those documented rules ("as written"):
+- the phase-2 Ult 3 bounce is predicted 101,600 against 165,175 measured (×1.63 short);
+- the finisher does **not** kill (10.26M against 13.47M).
+
+**A real phase-2 factor is missing.** Even at Evanescia's Punchline ceiling of 6.0, which no CB rule can exceed,
+the bounce would be 156,659, still ×1.054 short. Candidates:
+- the phase-2 boss's own RES or DEF;
+- a stage or corrosion effect;
+- a phase-2 CB tally in `transcript.py` that is too low.
+
+The two other scenarios in POMPOM_DAMAGE_SIM.md ("CB kept"; "CB kept, no P1 RES PEN") are now marked as
+**contradicted diagnostics**. The third still lands phase-2 Ult 3 within 2%, but its RES PEN premise conflicts
+with the game data.
 
 Still open:
-- the extra hit's identity;
-- Evanescia's direct-hit DMG Boost: the build-only K_D is ×2.0 short in scenario 3, which needs about +100% DMG%,
-  while the orb is 38.88%;
-- the add's own DEF/RES;
+- the missing phase-2 factor;
+- Yao Guang's CB, for the extra hit;
+- Evanescia's direct-hit DMG Boost: the build-only K_D is ×1.7 short;
+- the Daybreak Squadron adds' DEF and RES;
 - P2 Ult 2's 296,375 step;
 - P1 Ult 1 (boss immune).
-

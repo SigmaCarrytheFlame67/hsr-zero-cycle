@@ -37,3 +37,12 @@ The exit hit (10% of Max HP when the last stack goes) agrees with the data and t
   identical bounces. The Daybreak Squadron adds' DEF and RES are still unknown.
 - **Not covered:** the overview stops before Yao Guang (whose turns tick her Ult's RES PEN; Great Boon text), Mushy
   stacking, and Party Trick expiry. Those still decide `damage_sim.py`'s phase-2 scenarios.
+
+## Second AI answer (2026-12-18): Yao Guang, Mushy, Party Trick
+
+| Claim | Check |
+|---|---|
+| Yao Guang's Ult RES PEN (3 turns) ticks on each recipient's own turns, not on Yao Guang's. | **Agrees with game data:** `G_MAvatar_YaoGuang_00_Skill03_AllDamageTypePenetrate` has no special countdown setting. |
+| Great Boon, level 10: while Yao Guang holds CB, after an ally attacks, 1 hit of 20% Elation DMG of that ally's Type on 1 random target hit. +1 hit if the attack spent Skill Points (the answer cites Icy Veins for up to 3 total). Uses Yao Guang's Elation if the attacker's is lower. Does not count as an attack. | Matches the reference text and the 0.2 in `character_skills.json` (150204). It is the extra hit in every Evanescia Ult. |
+| Mushy Shroomy's Adventures' debuff stacks across wearers (no "does not stack" clause). | Agrees with the counter: phase-1 extra hit ×3.40426 predicted, ×3.40431 measured. |
+| Party Trick is CB while ascended, and each gain still lasts 2 turns on its own timer. | Not checked in game data. Matches the wiki's CB rule. |
