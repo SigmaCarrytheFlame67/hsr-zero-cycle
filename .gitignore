@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 # Game data dumps (97 MB; TextMapEN.json is over GitHub's 50 MB warning size). Re-download from TurnBasedGameData.
 solver/data/turnbased/
+solver/data/dimbreath/
