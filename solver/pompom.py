@@ -52,9 +52,10 @@ ASSUME = {
 
 EVA, YG, PEARL, AHA = "Eva", "YG", "Pearl", "Aha"
 ERR = {EVA: 1.402, YG: 1.244, PEARL: 1.194}           # rope 19.44% + sig 20.8% / Vonwacq 5%
-BASE_CD = {EVA: 2.771 + 0.32, YG: 0.927, AHA: 1.812}    # OBS WR panels (Eva + Punklorde 4pc in battle)
-EVA_ATK, EVA_PHYS = 3206, 0.388                            # OBS WR panel: ATK 3206, CR 70.3%, CD 277.1%
-SPD = {EVA: 111, AHA: 138, YG: 177, PEARL: 166}         # user's record-run speeds (before battle)
+import builds as _b                                     # before-battle builds (user, matches the WR panels)
+BASE_CD = {EVA: _b.EVA["crit_dmg"] + _b.PUNKLORDE_CD, YG: _b.YG["crit_dmg"], AHA: _b.AHA["crit_dmg"]}
+EVA_ATK, EVA_PHYS = _b.EVA["atk"], 0.388
+SPD = {EVA: _b.EVA["spd"], AHA: _b.AHA["spd"], YG: _b.YG["spd"], PEARL: _b.PEARL["spd"]}
 YG_EL = 0.10 + 0.30 + min(200, SPD[YG] - 120) * 0.01 + 0.20   # own Elation (trace, SPD trace, Mushy)
 AHA_EL = (1.50 if SPD[AHA] >= 150 else 1.20 if SPD[AHA] >= 125 else 0) + 0.20  # SPD trace, Mushy
 

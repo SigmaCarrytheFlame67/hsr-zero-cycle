@@ -6,8 +6,8 @@ Evanescia's fixed stats at phase-1 Ult 3, and its results are in [POMPOM_DAMAGE_
 - Phase-1 Ult 4 extra hit: 1.0000.
 - Phase-1 Ult 2 bounce: 0.995.
 
-Phase 2 needs two rules the wiki doesn't state. With both, phase-2 Ult 3 lands within 1–2% and the finisher kills.
-See section 6. Sections 3–4 below are the older single-constant analysis, kept for the record.
+Phase 2 is still short under the documented rules, even with Pearl's Dreamlit Actor and Yao Guang's Diviner
+added (section 6). Builds come from `builds.py`. Sections 3–4 below are the older single-constant analysis, kept for the record.
 
 ## 1. Exact per-hit damage from the video (top-right "总伤害" counter, read at 30 fps)
 
@@ -174,19 +174,36 @@ Rules this pins down:
   So it is up at phase-1 Ults 2–4 as well as in phase 2.
 - **CB and Party Trick expire** after 2 of the holder's turns (wiki).
 
-Under those documented rules ("as written"):
-- the phase-2 Ult 3 bounce is predicted 101,600 against 165,175 measured (×1.63 short);
-- the finisher does **not** kill (10.26M against 13.47M).
+**Update (2026-12-18, builds and relic sets).** The builds now come from `builds.py`, with the user's before-battle
+stats. Two relic sets read from the video's relic pages are now in the sim:
+- **Dreamlit Actor (Pearl):**
+  - +12% CRIT DMG for the team from 0:35.
+  - +16% Elation to the target of Pearl's Ult. That's Yao Guang in phase 1, which raises Evanescia's Elation through
+    Yao Guang's zone. It's Evanescia herself in phase 2, from 2:08.
+- **Diviner of Distant Reach (Yao Guang):** +10% Elation for every ally.
+- **Broken Keel:** its +10% CRIT DMG is on (the user says Pearl has 30% Effect RES).
+- **Punklorde:** its CRIT DMG is read as 32% at 80% Elation, not 20% + 32%.
 
-**A real phase-2 factor is missing.** Even at Evanescia's Punchline ceiling of 6.0, which no CB rule can exceed,
-the bounce would be 156,659, still ×1.054 short. Candidates:
+So Evanescia has 371.1% CRIT DMG in combat and 210.8% Elation before Emanator and Dreamlit.
+
+Two measurements were also corrected from the video's last frames:
+- the boss bar before the finisher reads 55% (12,776,279 HP), not 58%;
+- the finisher's counter reaches 12,973,435 at the kill.
+
+Under the documented rules ("as written"):
+- the phase-2 Ult 3 bounce is predicted 105,515 against 165,175 measured (×1.57 short);
+- the finisher does **not** kill (10.65M against 12.78M).
+
+**A phase-2 factor is still missing, now a small one.** Even at Evanescia's Punchline ceiling of 6.0, which no CB
+rule can exceed, the bounce would be 163,077: ×1.013 short (it was ×1.054 before Dreamlit and Diviner). So nearly
+all of the remaining gap is in how much Certified Banger Evanescia holds in phase 2. Candidates:
 - the phase-2 boss's own RES or DEF;
 - a stage or corrosion effect;
 - a phase-2 CB tally in `transcript.py` that is too low.
 
 The two other scenarios in POMPOM_DAMAGE_SIM.md ("CB kept"; "CB kept, no P1 RES PEN") are now marked as
-**contradicted diagnostics**. The third still lands phase-2 Ult 3 within 2%, but its RES PEN premise conflicts
-with the game data.
+**contradicted diagnostics**. The third matched phase-2 Ult 3 within 2% before Dreamlit and Diviner were added. It now
+overshoots (0.97), so that match was a coincidence.
 
 Still open:
 - the missing phase-2 factor;
