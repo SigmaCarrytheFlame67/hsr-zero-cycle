@@ -34,7 +34,7 @@ import transcript
 from damage_transcript import AOE, BOUNCE, BOOST, ULTS, bounces
 
 from damage_transcript import HP2
-P2_NEED = 0.58 * HP2                            # boss bar read just before phase-2 Ult 4
+P2_NEED = 0.55 * HP2                            # boss bar read just before phase-2 Ult 4
 E80 = 7535.107                                  # ElationBasicLevelDamage, level 80
 
 
@@ -343,7 +343,7 @@ def markdown():
         p1 = predict("Phase 1 Ult 4", sc=exp)["lone_total"]
         p2 = predict("Phase 2 Ult 4", sc=exp)["lone_total"]
         out += ["", f"- Phase-1 Ult 4 total: predicted {p1:,.0f}, counter 11,115,260 (x{11_115_260 / p1:.4f}).",
-                f"- Phase-2 Ult 4 total on a lone boss: predicted {p2:,.0f}; the boss had {P2_NEED:,.0f} left (58%), "
+                f"- Phase-2 Ult 4 total on a lone boss: predicted {p2:,.0f}; the boss had {P2_NEED:,.0f} left (55%), "
                 f"so it {'kills' if p2 >= P2_NEED else 'does NOT kill'}.",
                 f"- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: {ceiling_bounce('Phase 2 Ult 3', exp):,.0f} "
                 f"against 165,175 measured: a factor of x{165_175 / ceiling_bounce('Phase 2 Ult 3', exp):.3f} is still missing.",

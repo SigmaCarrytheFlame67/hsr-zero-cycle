@@ -26,7 +26,7 @@ Every rule as documented. Each CB gain lasts 2 of Evanescia's turns (wiki; Party
 | 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +20% | 483.9 | 4.3424 | 1,015,851 |  |  | 172,449 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
-- Phase-2 Ult 4 total on a lone boss: predicted 10,255,600; the boss had 13,473,167 left (58%), so it does NOT kill.
+- Phase-2 Ult 4 total on a lone boss: predicted 10,255,600; the boss had 12,776,279 left (55%), so it does NOT kill.
 - Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 156,659 against 165,175 measured: a factor of x1.054 is still missing.
 - Build-only constants against the anchored ones: direct K_D 8,366 vs 14,355 (x1.716); Elation K_L 25,690 vs 22,361 (x0.870).
 
@@ -46,7 +46,7 @@ Diagnostic, CONTRADICTED by the wiki: CB/Party Trick never expires. It shows how
 | 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +20% | 1,832.1 | 5.4209 | 1,231,759 |  |  | 172,449 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
-- Phase-2 Ult 4 total on a lone boss: predicted 12,383,838; the boss had 13,473,167 left (58%), so it does NOT kill.
+- Phase-2 Ult 4 total on a lone boss: predicted 12,383,838; the boss had 12,776,279 left (55%), so it does NOT kill.
 - Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 156,659 against 165,175 measured: a factor of x1.054 is still missing.
 - Build-only constants against the anchored ones: direct K_D 8,366 vs 14,355 (x1.716); Elation K_L 25,690 vs 22,361 (x0.870).
 
@@ -66,7 +66,7 @@ Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Gua
 | 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +20% | 1,832.1 | 5.4209 | 1,437,052 |  |  | 201,190 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
-- Phase-2 Ult 4 total on a lone boss: predicted 14,447,811; the boss had 13,473,167 left (58%), so it kills.
+- Phase-2 Ult 4 total on a lone boss: predicted 14,447,811; the boss had 12,776,279 left (55%), so it kills.
 - Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 182,768 against 165,175 measured: a factor of x0.904 is still missing.
 - Build-only constants against the anchored ones: direct K_D 8,366 vs 16,747 (x2.002); Elation K_L 25,690 vs 26,087 (x1.015).
 

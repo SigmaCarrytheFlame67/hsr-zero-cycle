@@ -66,7 +66,7 @@ ULTS = [
     ("2:54", "2:58.2", "Phase 2 Ult 3", 1, False, False, [1_046_751, 1_211_926, 1_377_101, 1_542_276, 1_767_749],
      165_175, 60_298, "Last step = bounce + extra"),
     ("3:09", "-", "Phase 2 Ult 4", 1, True, True, [],
-     None, None, "Not shown: the battle ends on this Ult (boss at 58%)"),
+     None, None, "Counter 9,046,235 (bar 16%) -> 12,973,435 at the kill ~3:17; bar read 55% before the Ult"),
 ]
 OTHER = [
     ("1:05-1:10", "Phase-1 Steam Wash exit, True DMG", 1_935_799, f"10% Max HP = {int(HP1 * 0.1):,} (data)"),
@@ -99,7 +99,7 @@ def table():
 
 def hp_ledger():
     p1_before = 0.63 * HP1                       # HP bar read just before phase-1 Ult 4
-    p2_before = 0.58 * HP2                       # HP bar read just before phase-2 Ult 4
+    p2_before = 0.55 * HP2                       # HP bar read just before phase-2 Ult 4
     p2_pred = predict(1, True, True)[3]
     return [
         ("Phase 1 HP", HP1, ""),
@@ -107,7 +107,7 @@ def hp_ledger():
         ("After phase-1 Ult 4 (measured 11,115,260)", p1_before - 11_115_260,
          f"{(p1_before - 11_115_260) / HP1:.1%} left; the video shows about 5%, and Aha's Ult finishes it"),
         ("Phase 2 HP (x1.2)", HP2, ""),
-        ("Before phase-2 Ult 4 (bar 58%)", p2_before, ""),
+        ("Before phase-2 Ult 4 (bar 55%)", p2_before, ""),
         ("Phase-2 Ult 4 needed", p2_before,
          f"anchored prediction {p2_pred:,.0f}: {'kills' if p2_pred >= p2_before else 'does NOT kill'}"),
     ]

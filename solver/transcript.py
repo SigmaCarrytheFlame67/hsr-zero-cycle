@@ -128,7 +128,7 @@ def run():
     b, back = s.ult();     row("2:54", "Evanescia Ult 3", s, None, "displayed 1,767,749 near 2:58")
     s.echo("2.5"); s.gain(30); row("3:01", "Evanescia natural Skill (Pearl 30% + 3 Eagle advances)", s)
     s.refill();            row("3:03-3:04", "Pommy breaks the boss -> Ruinous Embers", s)
-    b, back = s.ult();     row("3:09", f"Evanescia Ult 4: 58% -> 0, clear", s)
+    b, back = s.ult();     row("3:09", f"Evanescia Ult 4: 55% -> 0, clear (counter 12,973,435)", s)
     return s
 
 if __name__ == "__main__":

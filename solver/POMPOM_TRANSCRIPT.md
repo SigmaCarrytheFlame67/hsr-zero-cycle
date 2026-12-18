@@ -44,4 +44,4 @@ ERR 1.4023940078 · Ults cast 8/8 · ✓ = prediction within 1.5 points of the r
 | 2:54 | Evanescia Ult 3 | 98.168 | 55.64 |  | 0.000 | 1444.30 | 387.65 | displayed 1,767,749 near 2:58 |
 | 3:01 | Evanescia natural Skill (Pearl 30% + 3 Eagle advances) | 143.745 | 74.64 |  | 0.000 | 1488.87 | 432.22 |  |
 | 3:03-3:04 | Pommy breaks the boss -> Ruinous Embers | 480.000 | 174.64 |  | 0.000 | 1825.13 | 288.47 |  |
-| 3:09 | Evanescia Ult 4: 58% -> 0, clear [x2.5: 480 Party Trick boost] | 247.012 | 177.56 |  | 0.000 | 1832.14 | 295.49 |  |
+| 3:09 | Evanescia Ult 4: 55% -> 0, clear (counter 12,973,435) [x2.5: 480 Party Trick boost] | 247.012 | 177.56 |  | 0.000 | 1832.14 | 295.49 |  |
