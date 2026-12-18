@@ -1,0 +1,1211 @@
+{
+  "clears": 12,
+  "worlds": 200,
+  "rate": 0.06,
+  "ci95": [
+    0.0347,
+    0.1019
+  ],
+  "rows": [
+    {
+      "salt": 1001,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1002,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1003,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1004,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1005,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1006,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1007,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1008,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1009,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1010,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1011,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1012,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1013,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1014,
+      "status": "blocked",
+      "av": 195.5096,
+      "phase": 3
+    },
+    {
+      "salt": 1015,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1016,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1017,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1018,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1019,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1020,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1021,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1022,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1023,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1024,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1025,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1026,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1027,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1028,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1029,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1030,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1031,
+      "status": "blocked",
+      "av": 194.4819,
+      "phase": 3
+    },
+    {
+      "salt": 1032,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1033,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1034,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1035,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1036,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1037,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1038,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1039,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1040,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1041,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1042,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1043,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1044,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1045,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1046,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1047,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1048,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1049,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1050,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1051,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1052,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1053,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1054,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1055,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1056,
+      "status": "blocked",
+      "av": 66.6667,
+      "phase": 1
+    },
+    {
+      "salt": 1057,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1058,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1059,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1060,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1061,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1062,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1063,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1064,
+      "status": "blocked",
+      "av": 163.9758,
+      "phase": 3
+    },
+    {
+      "salt": 1065,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1066,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1067,
+      "status": "unfinished",
+      "av": 196.0626,
+      "phase": 3
+    },
+    {
+      "salt": 1068,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1069,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1070,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1071,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1072,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1073,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1074,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1075,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1076,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1077,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1078,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1079,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1080,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1081,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1082,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1083,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1084,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1085,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1086,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1087,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1088,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1089,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1090,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1091,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1092,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1093,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1094,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1095,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1096,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1097,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1098,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1099,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1100,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1101,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1102,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1103,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1104,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1105,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1106,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1107,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1108,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1109,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1110,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1111,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1112,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1113,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1114,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1115,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1116,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1117,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1118,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1119,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1120,
+      "status": "blocked",
+      "av": 66.6667,
+      "phase": 1
+    },
+    {
+      "salt": 1121,
+      "status": "blocked",
+      "av": 100.6537,
+      "phase": 2
+    },
+    {
+      "salt": 1122,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1123,
+      "status": "blocked",
+      "av": 199.6681,
+      "phase": 3
+    },
+    {
+      "salt": 1124,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1125,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1126,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1127,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1128,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1129,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1130,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1131,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1132,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1133,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1134,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1135,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1136,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1137,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1138,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1139,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1140,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1141,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1142,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1143,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1144,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1145,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1146,
+      "status": "blocked",
+      "av": 66.6667,
+      "phase": 1
+    },
+    {
+      "salt": 1147,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1148,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1149,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1150,
+      "status": "blocked",
+      "av": 163.9758,
+      "phase": 3
+    },
+    {
+      "salt": 1151,
+      "status": "blocked",
+      "av": 192.3562,
+      "phase": 3
+    },
+    {
+      "salt": 1152,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1153,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1154,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1155,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1156,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1157,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1158,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1159,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1160,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1161,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1162,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1163,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1164,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1165,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1166,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1167,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1168,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1169,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1170,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1171,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1172,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1173,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1174,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1175,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1176,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1177,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1178,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1179,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1180,
+      "status": "unfinished",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1181,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1182,
+      "status": "blocked",
+      "av": 179.7427,
+      "phase": 3
+    },
+    {
+      "salt": 1183,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1184,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1185,
+      "status": "blocked",
+      "av": 185.472,
+      "phase": 3
+    },
+    {
+      "salt": 1186,
+      "status": "blocked",
+      "av": 63.7681,
+      "phase": 1
+    },
+    {
+      "salt": 1187,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1188,
+      "status": "blocked",
+      "av": 170.2825,
+      "phase": 3
+    },
+    {
+      "salt": 1189,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1190,
+      "status": "blocked",
+      "av": 195.5096,
+      "phase": 3
+    },
+    {
+      "salt": 1191,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1192,
+      "status": "blocked",
+      "av": 182.8961,
+      "phase": 3
+    },
+    {
+      "salt": 1193,
+      "status": "blocked",
+      "av": 190.1236,
+      "phase": 3
+    },
+    {
+      "salt": 1194,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1195,
+      "status": "clear",
+      "av": 190.1236,
+      "phase": 4
+    },
+    {
+      "salt": 1196,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    },
+    {
+      "salt": 1197,
+      "status": "blocked",
+      "av": 167.1292,
+      "phase": 3
+    },
+    {
+      "salt": 1198,
+      "status": "blocked",
+      "av": 66.6667,
+      "phase": 1
+    },
+    {
+      "salt": 1199,
+      "status": "blocked",
+      "av": 176.5893,
+      "phase": 3
+    },
+    {
+      "salt": 1200,
+      "status": "blocked",
+      "av": 105.8761,
+      "phase": 2
+    }
+  ]
+}

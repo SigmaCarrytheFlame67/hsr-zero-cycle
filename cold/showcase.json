@@ -1,0 +1,88 @@
+{
+  "name": "4.7 AA normal King | HoS account reconstruction",
+  "source": "https://www.youtube.com/watch?v=I097o7uXkRw&t=510s",
+  "stage": 30511021,
+  "buff": 3033095,
+  "deadline": 300,
+  "level": 80,
+  "cone_level": 80,
+  "traces": "max",
+  "passives": {
+    "castorice": false,
+    "sw": true,
+    "aha": true
+  },
+  "event": {
+    "hp": 600,
+    "atk": 300,
+    "defense": 240,
+    "speed": 12,
+    "crit_dmg": 0.3
+  },
+  "units": [
+    {
+      "name": "Silver Wolf Lv.999",
+      "character_id": 1506,
+      "eidolon": 0,
+      "cone": "Today's Good Luck",
+      "superimposition": 5,
+      "hp": 2861,
+      "atk": 1291,
+      "defense": 1267,
+      "speed": 173,
+      "crit_rate": 0.793,
+      "crit_dmg": 2.435,
+      "err": 1,
+      "cavern": "Ever-Glorious Magical Girl",
+      "planar": "Punklorde Stage Zero"
+    },
+    {
+      "name": "Yao Guang",
+      "character_id": 1502,
+      "eidolon": 0,
+      "cone": "When She Decided to See",
+      "superimposition": 1,
+      "hp": 4089,
+      "atk": 1566,
+      "defense": 1305,
+      "speed": 199,
+      "crit_rate": 0.768,
+      "crit_dmg": 1.122,
+      "err": 1.364394015,
+      "cavern": "Diviner of Distant Reach",
+      "planar": "Lushaka, the Sunken Seas"
+    },
+    {
+      "name": "Pearl",
+      "character_id": 1503,
+      "eidolon": 0,
+      "cone": "Colors for Tomorrow",
+      "superimposition": 1,
+      "hp": 3729,
+      "atk": 1501,
+      "defense": 3789,
+      "speed": 160,
+      "crit_rate": 0.173,
+      "crit_dmg": 0.674,
+      "err": 1.194394015,
+      "cavern": "Dreamlit Actor",
+      "planar": "City of Converging Stars"
+    },
+    {
+      "name": "Aeon Aha",
+      "character_id": 1511,
+      "eidolon": 0,
+      "cone": "Upon the First Echo of \"Aha\"",
+      "superimposition": 1,
+      "hp": 5034,
+      "atk": 1755,
+      "defense": 1203,
+      "speed": 160,
+      "crit_rate": 0.834,
+      "crit_dmg": 1.916,
+      "err": 1,
+      "cavern": "Dreamlit Actor",
+      "planar": "God's Moment of Joy"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{"status": "MODEL_CLEAR", "search_seconds": 8.408036, "verify_seconds": 0.098971, "states": 3623, "seed": 1, "elapsed_av": 190.12363628230003, "phase": 4, "remaining": 0, "initial_pearl": "YG", "ultimates": [3, 2, 2, 3], "ebas": 15, "scheduled_instants": 4, "transitions": [[113.35205356679806, 2], [145.3886630394059, 3], [190.12363628230003, 4]]}
+   0.000 P1 Opening techniques              75859987 | Y133.6 P 96.0 W 1 M  41 SP4 |   621362 Phase 1, 16768365 HP Comediologists +4
+  18.920 P1 Turn Aha                        75859987 | Y133.6 P 96.0 W 1 M  41 SP4 |        0 
+  18.920 P1 Aha skill -> SW                 75826644 | Y133.6 P 96.0 W 2 M  41 SP4 |   179713 
+  45.364 P1 Enemy event                     75826644 | Y139.8 P101.9 W 2 M  41 SP4 |        0 Comedian Ensemble Punchline Analysis | SW 165 HP, +5% delay, +0.00 E, YG 182 HP, +5% delay, +6.22 E, Pearl 115 HP, +5% delay, +5.97 E, Aha 190 HP, +10% delay, +0.00 E
+  51.270 P1 Turn SW                         75826644 | Y139.8 P101.9 W 3 M  41 SP4 |        0 
+  51.270 P1 SW basic -> boss                75734142 | Y139.8 P101.9 W 3 M  41 SP5 |    92502 
+  54.113 P1 Enemy event                     75734142 | Y152.2 P125.8 W 3 M  41 SP5 |        0 Asat Mocked Gaze | Pearl 201 HP, +10% delay, +11.94 E Existential Farce | SW 207 HP, +5% delay, +0.00 E, YG 228 HP, +10% delay, +12.44 E, Pearl 144 HP, +10% delay, +11.94 E, Aha 238 HP, +10% delay, +0.00 E
+  55.919 P1 Scheduled Instant               75643639 | Y158.4 P131.8 W 4 M  56 SP5 |   476428 
+  59.641 P1 Turn YG                         75643639 | Y158.4 P131.8 W 4 M  56 SP5 |        0 
+  59.641 P1 YG basic -> boss                75633865 | Y180.0 P131.8 W 4 M  59 SP5 |    10571 
+  59.641 P1 YG ult                          75633865 | Y  6.2 P180.0 W 4 M  94 SP5 |        0 
+  59.641 P1 Pearl ult -> SW                 75633865 | Y  6.2 P  6.0 W 5 M 124 SP5 |        0 
+  59.641 P1 SW ult                          75633865 | Y  6.2 P 96.0 W 5 M 194 SP5 |        0 
+  59.641 P1 Bonus Instant 20                74929327 | Y 12.4 P101.9 W 6 M 214 SP5 |  2762629 
+  59.641 P1 Extra turn SW                   74929327 | Y 12.4 P101.9 W 7 M 274 SP5 |        0 
+  59.641 P1 SW eba (extra)                  74178253 | Y 12.4 P101.9 W 7 M 277 SP5 |  2744426 Sword Punchline bean Sword
+  59.641 P1 Extra turn SW (e2)              74178253 | Y 12.4 P101.9 W 8 M 277 SP5 |        0 
+  59.641 P1 SW eba (extra)                  73059463 | Y 12.4 P101.9 W 8 M 280 SP5 |  2166190 Kill credit SW +5 Sword Punchline bean Kill credit SW +5 Kill credit SW +5 Kill credit SW +5 Sword
+  59.641 P1 Aha ult                         72435667 | Y 12.4 P101.9 W 0 M 300 SP5 |   623796 
+  59.641 P1 Extra turn SW (e2)              72435667 | Y 12.4 P101.9 W 1 M 300 SP5 |        0 
+  59.641 P1 SW eba (extra)                  69960864 | Y 12.4 P101.9 W 1 M 306 SP5 |  2474803 Punchline bean Sword Punchline bean
+  59.641 P1 Turn SW                         69960864 | Y 12.4 P101.9 W 2 M 306 SP5 |        0 
+  59.641 P1 SW eba                          67405905 | Y 12.4 P101.9 W 2 M 309 SP5 |  2554959 Sword Sword Punchline bean
+  65.876 P1 Enemy event                     67405905 | Y 12.4 P101.9 W 2 M 309 SP5 |        0 Take the Stage Comediologists +4
+  72.464 P1 Turn Pearl                      67405905 | Y 12.4 P101.9 W 2 M 309 SP5 |        0 
+  72.464 P1 Pearl eba                       67244950 | Y 12.4 P137.8 W 3 M 309 SP5 |   831957 
+  94.601 P1 Turn Aha                        67244950 | Y 12.4 P137.8 W 3 M 309 SP5 |        0 
+  94.601 P1 Aha skill -> SW                 67019313 | Y 12.4 P137.8 W 4 M 309 SP5 |  1014371 Sword
+ 100.654 P1 Scheduled Instant               65300852 | Y 18.7 P143.7 W 5 M 397 SP5 |  6040884 Kill credit SW +5 Kill credit Aha +5 Kill credit Aha +5
+ 100.654 P1 Extra turn SW (e2)              65300852 | Y 18.7 P143.7 W 6 M 397 SP5 |        0 
+ 100.654 P1 SW eba (extra)                  60814898 | Y 18.7 P143.7 W 6 M 403 SP5 |  4852194 Kill credit SW +5 Punchline bean Sword Punchline bean
+ 108.225 P1 Enemy event                     60814898 | Y 31.1 P155.7 W 6 M 403 SP5 |        0 Asat Existential Farce | SW 0 HP, +10% delay, +0.00 E, YG 0 HP, +10% delay, +12.44 E, Pearl 0 HP, +5% delay, +11.94 E, Aha 0 HP, +10% delay, +0.00 E Meme Setup
+ 113.352 P1 Turn SW                         60814898 | Y 31.1 P155.7 W 7 M 403 SP5 |        0 
+ 113.352 P2 SW eba                          59196520 | Y 31.1 P155.7 W 7 M 403 SP5 |  1618378 Sword Phase 2, 18109834 HP Comediologists +4
+ 113.352 P2 dice instant                    59196520 | Y 31.1 P155.7 W 7 M 403 SP5 |        0 dice instant Die backlash | SW 0 HP, +10% delay, +0.00 E, YG 0 HP, +5% delay, +0.00 E, Pearl 0 HP, +10% delay, +0.00 E, Aha 0 HP, +10% delay, +0.00 E SW global Firewall
+ 113.352 P2 SW EBA continuation             58440645 | Y 31.1 P155.7 W 7 M  81 SP5 |  3527175 Punchline bean Sword
+ 113.352 P2 SW ult                          58440645 | Y 31.1 P155.7 W 8 M 121 SP5 |        0 
+ 113.352 P2 Aha ult                         57891192 | Y 31.1 P155.7 W 0 M 121 SP5 |  2483602 
+ 113.352 P2 Bonus Instant 20                56787890 | Y 43.6 P161.7 W 1 M 145 SP5 |  2546253 Kill credit YG +5 Kill credit SW +5 Kill credit SW +5 Kill credit SW +5
+ 113.352 P2 Extra turn SW (e2)              56787890 | Y 43.6 P161.7 W 2 M 145 SP5 |        0 
+ 113.352 P2 SW eba (extra)                  52925525 | Y 43.6 P161.7 W 2 M 151 SP5 |  3862365 Punchline bean Sword Punchline bean
+ 118.235 P2 Turn SW                         52925525 | Y 43.6 P161.7 W 3 M 151 SP5 |        0 
+ 118.235 P2 SW eba                          48929291 | Y 43.6 P161.7 W 3 M 154 SP5 |  3996234 Sword Punchline bean Sword
+ 119.282 P2 Turn YG                         48929291 | Y 43.6 P161.7 W 3 M 154 SP5 |        0 
+ 119.282 P2 YG skill                        48398426 | Y 80.9 P161.7 W 3 M 157 SP5 |   530864 SP bomb
+ 139.130 P2 Turn Pearl                      48398426 | Y 80.9 P161.7 W 3 M 157 SP5 |        0 
+ 139.130 P2 Pearl eba                       48116466 | Y 80.9 P180.0 W 4 M 157 SP5 |   281960 
+ 139.130 P2 Pearl ult -> SW                 48116466 | Y 80.9 P  6.0 W 4 M 157 SP5 |        0 
+ 139.130 P2 Extra turn SW                   48116466 | Y 80.9 P  6.0 W 5 M 223 SP5 |        0 
+ 139.130 P2 SW eba (extra)                  43519059 | Y 80.9 P  6.0 W 5 M 226 SP5 |  4597408 Sword Punchline bean Sword
+ 145.389 P3 Scheduled Instant               41086686 | Y112.0 P 35.8 W 6 M 285 SP5 |  2432373 Phase 3, 24901022 HP Comediologists +4 Nihility's Joy | SW 0 HP, +5% delay, +0.00 E, YG 0 HP, +5% delay, +12.44 E, Pearl 0 HP, +5% delay, +11.94 E, Aha 0 HP, +5% delay, +0.00 E Board-Clearing Ball Game | SW 59 HP, +5% delay, +0.00 E, YG 430 HP, +5% delay, +12.44 E, Pearl 271 HP, +10% delay, +11.94 E, Aha 449 HP, +10% delay, +0.00 E
+ 145.389 P3 Extra turn SW (e2)              41086686 | Y112.0 P 35.8 W 7 M 285 SP5 |        0 
+ 145.389 P3 SW eba (extra)                  39617404 | Y112.0 P 35.8 W 7 M 291 SP5 |  5079173 Punchline bean Sword Punchline bean
+ 157.297 P3 Turn SW                         39617404 | Y112.0 P 35.8 W 8 M 291 SP5 |        0 
+ 157.297 P3 Aha ult                         38816346 | Y112.0 P 35.8 W 0 M 291 SP5 |  3022207 Kill credit Aha +5 Kill credit Aha +5 Kill credit Aha +5 Kill credit Aha +5
+ 157.297 P3 SW eba                          32713866 | Y112.0 P 35.8 W 0 M  58 SP5 |  5249445 Sword Punchline bean Sword
+ 172.445 P3 Enemy event                     32713866 | Y112.0 P 35.8 W 0 M  58 SP5 |        0 Gambit
+ 172.445 P3 dice instant                    32713866 | Y112.0 P 35.8 W 0 M  58 SP5 |        0 dice instant Die backlash | SW 0 HP, +5% delay, +0.00 E, YG 0 HP, +5% delay, +0.00 E, Pearl 0 HP, +5% delay, +0.00 E, Aha 45 HP, +5% delay, +0.00 E
+ 172.445 P3 Bonus Instant 20                32268272 | Y118.2 P 41.8 W 1 M  97 SP5 |   383307 
+ 172.445 P3 SW ult                          32268272 | Y118.2 P131.8 W 1 M 137 SP5 |        0 
+ 172.445 P3 Extra turn SW (e2)              32268272 | Y118.2 P131.8 W 2 M 137 SP5 |        0 
+ 172.445 P3 SW eba (extra)                  27406996 | Y118.2 P131.8 W 3 M 143 SP5 |  4181743 Punchline bean Sword Punchline bean
+ 172.445 P3 Turn SW                         27406996 | Y118.2 P131.8 W 4 M 143 SP5 |        0 
+ 172.445 P3 SW eba                          22606253 | Y118.2 P131.8 W 4 M 146 SP5 |  4129671 Sword Punchline bean Sword
+ 178.923 P3 Turn YG                         22606253 | Y118.2 P131.8 W 4 M 146 SP5 |        0 
+ 178.923 P3 YG basic -> boss                22553047 | Y155.5 P131.8 W 4 M 149 SP5 |    45768 
+ 182.896 P3 Turn Aha                        22553047 | Y155.5 P131.8 W 4 M 149 SP5 |        0 
+ 182.896 P3 Aha skill -> YG                 21780660 | Y155.5 P131.8 W 5 M 152 SP5 |   664418 Punchline bean
+ 185.472 P3 Enemy event                     21780660 | Y180.0 P155.7 W 5 M 152 SP5 |        0 Asat Triple Contempt | SW 413 HP, +5% delay, +0.00 E, YG 456 HP, +10% delay, +12.44 E, Pearl 288 HP, +5% delay, +11.94 E, Aha 476 HP, +10% delay, +0.00 E Board-Clearing Ball Game | SW 390 HP, +10% delay, +0.00 E, YG 301 HP, +10% delay, +12.01 E, Pearl 271 HP, +5% delay, +11.94 E, Aha 449 HP, +5% delay, +0.00 E CC Pearl
+ 185.472 P3 YG ult                          21780660 | Y 18.2 P155.7 W 5 M 167 SP5 |        0 
+ 185.472 P3 Bonus Instant 20                19442277 | Y 24.4 P161.7 W 6 M 191 SP5 |  2011513 
+ 190.124 P3 Scheduled Instant               15981227 | Y 30.7 P167.6 W 7 M 250 SP5 |  2977248 
+ 190.124 P3 Extra turn SW (e2)              15981227 | Y 30.7 P167.6 W 7 M 250 SP5 |        0 
+ 190.124 P3 SW eba (extra)                  12139248 | Y 30.7 P167.6 W 7 M 253 SP5 |  3304928 Sword Punchline bean Voracity refill 1, 12139248 HP
+ 190.124 P3 SW EBA continuation              7326209 | Y 30.7 P167.6 W 7 M 253 SP5 |  1721287 Sword Void Slash, all three faces exposed Party advanced
+ 190.124 P3 Turn SW                          7326209 | Y 30.7 P167.6 W 7 M 253 SP5 |        0 
+ 190.124 P3 SW eba                           5511433 | Y 30.7 P167.6 W 7 M 256 SP5 |  3708990 Punchline bean Sword Voracity refill 2, 5511433 HP
+ 190.124 P4 SW EBA continuation                    0 | Y 30.7 P167.6 W 7 M 259 SP5 |  2755717 Punchline bean Asat defeated
