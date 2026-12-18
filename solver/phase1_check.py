@@ -44,7 +44,7 @@ def per_coef(label, target):
     common = (1 + cd) * res * red * tough
     reg = B.EVA["atk"] * common * defm(ign) * (1 + st["vuln_all"] + breach) * (1 + B.GO_BANANA_DMG)
     ela = (S.E80 * common * defm(ign + 0.20) * (1 + st["vuln_all"] + st["vuln_el"] + breach)
-           * (1 + el) * S.punchline(max(st["cb"], 240)) * 1.15)
+           * (1 + el) * S.punchline(max(st["cb"], S.CB_FLOOR)) * 1.15)
     return reg, ela
 
 
