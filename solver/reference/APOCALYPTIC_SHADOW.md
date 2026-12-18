@@ -9,8 +9,13 @@ tables are left out.
 
 - Two-phase versions of bosses and Echo of War enemies. Each node uses its own team. Difficulties 1/2/3/4 have
   enemies at Level 60/70/80/90.
-- Each node takes one of three "Finality's Axiom" buffs (for the King Pom-Pom node in 4.7 these include Magic Time,
-  the Elation buff).
+- Each node takes one of three "Finality's Axiom" buffs. The King Pom-Pom node in 4.7 offers (user, 2026-12-18):
+  - **Teaching and Learning Go Banana in Peel Demon City's Collapse** (MazeBuff 3111096): all allies' Skill DMG and
+    Ult DMG dealt +50%; gain 10 Punchline whenever an Ult is used. The game script gives the +50% as attacker DMG
+    Boost on BPSkill and Ultra attack types only. **This is the one the record run uses.**
+  - **Punchline obtained Magic Time:** at battle start, all allies' Elation +10%/20%/30%/60% for 1/2/3/4 Elation
+    characters in the team.
+  - **Empire of Wealth:** when the character in slot 1 uses an Elation Skill, merrymake 20% and gain 10 Punchline.
 - **Scoring:** Action Value is counted directly, up to 2,000 per node.
   - Up to 1,000 points per boss phase come from the percentage of HP depleted.
   - If the boss dies, the unused AV is converted to points, for a maximum of 4,000 per node.
@@ -46,6 +51,9 @@ phase-1 Ult 3 → Ult 4 (direct hits, v = 0.43) as ×3.7762; the counter shows �
 - **Damage-type buffs:** most versions also make enemies take more of certain damage types, all fight long.
 - **King Pom-Pom node, 4.7 (MazeBuff 3110018):** on the break, dispel CC and activate every Ult. Enemies take
   **+25% Skill DMG** and **+15% Elation DMG**, unconditionally.
+  - Game script (MStrongChallengeEX_Environment_StageAbility_BOSS_018): it is put on every enemy when it enters
+    battle, and adds to the vulnerability (DMG taken) bucket. The +25% only counts hits whose attack type is BPSkill
+    (Skill), not Ultimate, Basic or follow-up hits. The +15% counts ElationDamage hits.
 
 ## Boss Traits
 

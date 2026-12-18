@@ -276,6 +276,16 @@ def ceiling_bounce(label, sc=AS_WRITTEN):
     return boost * (BOUNCE[0] * p["D"] + BOUNCE[1] * p["L"] * 6.0 / p["f"]["punch"])
 
 
+def cb_needed(label, measured_bounce, sc=AS_WRITTEN):
+    """Certified Banger Evanescia would have to hold for the bounce to hit `measured_bounce`, all else as modelled.
+    The bounce is linear in the Punchline multiplier: bounce = a + b * punch."""
+    p = predict(label, sc=sc)
+    boost = BOOST if MEASURED[label][5] else 1.0
+    a, b = boost * BOUNCE[0] * p["D"], boost * BOUNCE[1] * p["L"] / p["f"]["punch"]
+    x = ((measured_bounce - a) / b - 1) / 5           # = CB / (CB + 240)
+    return float("inf") if x >= 1 else 240 * x / (1 - x)
+
+
 def table(sc=AS_WRITTEN):
     rows = []
     for u in ULTS:
@@ -297,7 +307,7 @@ def absolute_check(sc=AS_WRITTEN):
     st = ults(sc)[ANCHOR][1]
     defd = 1000 / (1000 + 1100 * (1 - st["def_ignore"]))
     defe = 1000 / (1000 + 1100 * (1 - st["def_ignore"] - 0.20))       # + Yao Guang E1 for Elation
-    kd_build = atk * (1 + cd) * defd
+    kd_build = atk * (1 + cd) * defd * (1 + builds.GO_BANANA_DMG)       # Go Banana: Ult hits +50% DMG Boost
     kl_build = E80 * (1 + cd) * 1.15 * defe                             # Aha E1 merrymake 15%
     kd, kl, _ = anchors(sc)
     return kd_build, kd, kl_build, kl
@@ -349,7 +359,9 @@ def markdown():
                 f"- Phase-2 Ult 4 total on a lone boss: predicted {p2:,.0f}; the boss had {P2_NEED:,.0f} left (55%), "
                 f"so it {'kills' if p2 >= P2_NEED else 'does NOT kill'}.",
                 f"- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: {ceiling_bounce('Phase 2 Ult 3', exp):,.0f} "
-                f"against 165,175 measured: a factor of x{165_175 / ceiling_bounce('Phase 2 Ult 3', exp):.3f} is still missing.",
+                f"against 165,175 measured (measured / ceiling x{165_175 / ceiling_bounce('Phase 2 Ult 3', exp):.3f}). "
+                f"Matching it through CB alone would need {cb_needed('Phase 2 Ult 3', 165_175, exp):,.0f} CB held "
+                f"(this scenario has {ults(exp)['Phase 2 Ult 3'][1]['cb']:,.0f}).",
                 f"- Build-only constants against the anchored ones: direct K_D {kdb:,.0f} vs {kd:,.0f} (x{kd / kdb:.3f}); "
                 f"Elation K_L {klb:,.0f} vs {kl:,.0f} (x{kl / klb:.3f}).", ""]
     out += ["## Effects active at each Ult (as written)", ""]
@@ -358,8 +370,8 @@ def markdown():
                    f"{'; Steam Wash (Lasting Antibac) on' if st['steam'] else ''}")
     out += ["", f"Build used (builds.py): ATK {builds.EVA['atk']}, in-combat CRIT DMG {builds.eva_crit_dmg():.1%}, "
             f"Elation before Emanator/Dreamlit {EL_BASE:.2%}; boss DEF 1100, DEF ignore 24% "
-            "(+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, no DMG% at all. K_D above 1 is DMG Boost the build "
-            "does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.", "",
+            "(+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, Go Banana +50% DMG Boost on Ult hits, no orb. "
+            "K_D above 1 is DMG Boost the build does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.", "",
             "## Effect sources", ""]
     out += [f"- `{n}`: {v[4]}" for n, v in EFFECTS.items()]
     out += ["- Steadfast Safeguard: -50% DMG taken until Weakness Break, back at the phase change (wiki; `AllDamageReduce`).",

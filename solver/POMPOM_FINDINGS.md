@@ -1,6 +1,7 @@
 # King Pom-Pom 0-AV clear: findings
 
-**Fight:** 4.7 Apocalyptic Shadow, The Long-Suffering Conductor (King Pom-Pom), Difficulty IV, buff Magic Time (Elation).
+**Fight:** 4.7 Apocalyptic Shadow, The Long-Suffering Conductor (King Pom-Pom), Difficulty IV, buff "Teaching and Learning Go Banana in Peel"
+(MazeBuff 3111096: Skill and Ult DMG +50%, +10 Punchline whenever an Ult is used). Not Magic Time.
 **Team:** Evanescia E1S1, Aha E2 + Mushy S5, Yao Guang E1 + Mushy S5, Pearl E0 + Mushy S5.
 **Goal:** every action at 0.0 AV.
 **Reference run:** 小风-QAQ's record clear, Bilibili BV1ThsT6aE5P (AV counter stays at 2000 the whole fight).
@@ -23,7 +24,18 @@ Each fact is tagged by where it came from:
 
 ## 1. Result
 
-The record run's exact action order clears in the simulator. That holds in all **54** settings tried:
+**Update 2026-12-18: this no longer holds.** The results below came from a model that wrongly used Magic Time
+(+60% Elation) as the stage buff. The real buff is Go Banana in Peel, and its +10 Punchline per Ult fills Pommy's
+charge sooner:
+- Pommy now acts right after Evanescia's first Ult (0:30), not at 0:47 as in the video.
+- So the boss breaks one Ult early in phase 1, and the video's phase-2 order runs out of Energy at its 15th Ult.
+
+The fitted knobs below (Toughness points, add HP, the opening Punchline counts) were tuned under the wrong buff and
+need redoing. The Energy transcript (`transcript.py`) and the damage simulation don't use Punchline, so they are
+unaffected.
+
+Earlier result, under Magic Time: the record run's exact action order cleared in the simulator in all **54** settings
+tried:
 
 | Setting | Values tried |
 |---|---|

@@ -33,12 +33,12 @@ class Phase1(unittest.TestCase):
 
 
 class Phase2(unittest.TestCase):
-    def test_documented_rules_cannot_reach_phase2_ult3_even_at_the_punchline_ceiling(self):
-        # With Evanescia's Punchline at 6.0 (any CB rule at all), a phase-2 factor is still missing:
-        # x1.054 before Dreamlit/Diviner, x1.013 with them.
-        gap = 165_175 / S.ceiling_bounce("Phase 2 Ult 3", AS_WRITTEN)
-        self.assertGreater(gap, 1.0)
-        self.assertLess(gap, 1.02)
+    def test_phase2_ult3_needs_an_unrealistic_cb_under_every_scenario(self):
+        # With the real stage buff (Go Banana, not Magic Time) the 6.0 Punchline ceiling just clears the measured
+        # bounce, but only with ~11,900 CB held. Even "CB kept" (nothing expires) holds ~1,444.
+        for sc in (AS_WRITTEN, S.SCENARIOS["CB kept"]):
+            need = S.cb_needed("Phase 2 Ult 3", 165_175, sc)
+            self.assertGreater(need, 5 * S.ults(sc)["Phase 2 Ult 3"][1]["cb"])
 
     def test_dreamlit_on_evanescia_only_in_phase2(self):
         for label, (t, st) in S.ults().items():
@@ -46,6 +46,7 @@ class Phase2(unittest.TestCase):
 
     def test_build_numbers_drive_the_sim(self):
         import builds
+        self.assertFalse(hasattr(builds, "MAGIC_TIME_EL"))       # the run used Go Banana, not Magic Time
         self.assertAlmostEqual(builds.eva_crit_dmg(), 2.771 + 0.32 + 0.40 + 0.10 + 0.12)
         self.assertAlmostEqual(S.EL_BASE, builds.eva_elation())
 

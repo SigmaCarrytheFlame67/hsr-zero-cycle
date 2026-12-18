@@ -1,4 +1,5 @@
-"""Deterministic 0.0 AV ledger for 4.7 Apocalyptic Shadow, King Pom-Pom (Difficulty IV), Magic Time.
+"""Deterministic 0.0 AV ledger for 4.7 Apocalyptic Shadow, King Pom-Pom (Difficulty IV), buff "Teaching and Learning Go Banana in Peel"
+(MazeBuff 3111096: Skill/Ult DMG +50%, +10 Punchline per Ult). Not Magic Time.
 
 Team: Evanescia E1S1, Yao Guang E1 + Mushy S5, Aha E2 + Mushy S5, Pearl E0 + Mushy S5.
 Every action happens at 0.0 AV: techniques, Instants, Ultimates, extra turns, follow-ups, Pommy,
@@ -65,6 +66,7 @@ class Sim:
         self.a, self.v = a, verbose
         self.log, self.phase = [], 1
         self.boss = MAXHP
+        self.in_ult = False
         self.adds = {}
         self.stacks = 0
         self.broken = False
@@ -164,7 +166,7 @@ class Sim:
         if target != "boss" and self.adds[target]["disp"]:
             vul += 0.30
         respen = 0.20 * self.buff["respen"] + (0.20 if who == EVA else 0.0)
-        team_el = 0.60 + 0.20 * (YG_EL + 0.70) + 0.10 * self.buff["diviner"]
+        team_el = 0.20 * (YG_EL + 0.10) + 0.10 * self.buff["diviner"]   # YG zone; Diviner (no Magic Time)
         if kind == "elation":
             vul += 0.10 * self.buff["mushy"] + 0.15            # Ruinous Embers: Elation DMG taken
             own = {EVA: 0.26 + 0.2 * cd, YG: YG_EL, AHA: AHA_EL}.get(who, 0.0)
@@ -175,7 +177,8 @@ class Sim:
                            reduction=min(dr, 1), elation=own + team_el, punchline=points, merrymake=0.15)
         else:
             vul += 0.25 if skill else 0.0                       # Ruinous Embers: Skill DMG taken
-            d = hit_damage(coef * EVA_ATK, enemy_level=90, crit=True, crit_dmg=cd, dmg_bonus=EVA_PHYS,
+            go_banana = _b.GO_BANANA_DMG if (skill or self.in_ult) else 0.0  # Skill/Ult hits only
+            d = hit_damage(coef * EVA_ATK, enemy_level=90, crit=True, crit_dmg=cd, dmg_bonus=EVA_PHYS + go_banana,
                            resistance=res, res_pen=respen, vulnerability=vul, broken=self.broken,
                            reduction=min(dr, 1), def_ignore=0.24 if self.ascend else 0)
         if who in self.pearl_proc and kind == "elation" and tag.endswith("main"):
@@ -357,9 +360,12 @@ class Sim:
         if self.ascend and self.party >= 480:
             mult, self.party = 2.5, self.party - 480                  # Aha E2: +150% per 480 Party Trick
         self.say(f"  Evanescia Ult ({bounces} bounces, x{mult} multiplier, Energy left {self.energy[EVA]:.0f})")
+        self.punch(_b.GO_BANANA_PUNCHLINE)                            # stage buff: +10 Punchline per Ult
+        self.in_ult = True
         self.attack(EVA, [(1.6 * mult, "ordinary", "all", 0, False), (1.2 * mult, "ordinary", ("bounce", bounces), 0, False),
                           (0.24 * mult, "elation", "all", max(480, self.cb[EVA]), False),
                           (0.28 * mult, "elation", ("bounce", bounces), max(480, self.cb[EVA]), False)], True)
+        self.in_ult = False
         self.gain_energy(EVA, 5)
         self.toughness("eva_ult")
         self.gauge[EVA] -= 0.25                                       # Eagle
@@ -377,6 +383,7 @@ class Sim:
         self.energy[PEARL] = 0
         self.say(f"  Pearl Ult -> {target} (Dreamlit +16% Elation, team CRIT DMG +12%, 30% advance)")
         self.gain_energy(PEARL, 5)
+        self.punch(_b.GO_BANANA_PUNCHLINE)
         self.gain_cb(PEARL, 20)
         self.buff["dream"] = True
         self.dream_target = target
@@ -421,7 +428,7 @@ class Sim:
         self.energy[YG] = 0
         self.say("  YG Ult: +5 Punchline, RES PEN +20%")
         self.buff["respen"] = True
-        self.punch(5)
+        self.punch(5 + _b.GO_BANANA_PUNCHLINE)
         self.gain_energy(YG, 12 if not self.ascend else 30, fixed=True)
         self.firewall_check(YG)
         if self.ascend:
@@ -442,6 +449,7 @@ class Sim:
             self.gain_energy(EVA, base)
             self.say(f"    Aha's ascension: Evanescia's {self.cb[EVA]:.0f} CB -> +{base:.0f} Energy before ERR ({self.energy[EVA]:.0f})")
         self.say("  Aha Ult: Faces of Elation (Path ascends)")
+        self.punch(_b.GO_BANANA_PUNCHLINE)
         self.attack(AHA, [(2.0, "elation", "all", self.cb[AHA], False), (0.6, "elation", ("bounce", 5), self.cb[AHA], False)],
                     True, element="Quantum")
         self.gauge[AHA] -= 0.20 + 0.25
