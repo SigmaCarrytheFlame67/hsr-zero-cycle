@@ -194,3 +194,20 @@ Pommy acts about 7 times in phase 2: 2:33, 2:41, 2:45, ~2:47, 2:52, 2:59 and 3:0
 2. Does the overflow refund count toward Master Fox's 240? The run clears either way.
 3. What is Evanescia's exact Energy just before her first Ult (0:30)?
 4. What are the exact Toughness values after Steam Wash ends? They are FIT at 3 and 4.5 points.
+
+---
+
+## 8. Update: corrections from the replay checkpoints (second assistant's notes)
+
+Applied to `pompom.py`:
+
+- **Boss Max HP is 19,357,998,** not 19,357,990. floor(19,357,998 × 0.10) = 1,935,799 gives the phase-1 Steam Wash value exactly.
+- **The phase-2 bar is 1.2× (23,229,597).** Its Steam Wash end is floor(1.2 × 19,357,998 × 0.10) = **2,322,959**, matching the video. The model had used the phase-1 HP for phase 2.
+- **Aha's phase-2 natural turn (about 1:55) is her Skill on Evanescia, not an Instant.** The Punchline pool is kept (103 on screen). The Skill gives +1 Wishpower and re-arms the 40-Punchline bonus.
+- **Pommy now acts as soon as Charge reaches 80 after a natural turn.** Before, it could sit at 88/80.
+- **Post-break damage multiplier is now ×7.5.** It is fitted to Evanescia's Ult that displays **11,115,260** (1:31): the model's first post-break Ult deals 11.08M, which is 57.3% of the bar. That matches the user's "about 58%".
+- **Result:** the video's order clears in all 18 settings tried (forcefield reduction × add HP × refund-to-Fox). In every one, the phase-2 boss dies one step before the final Evanescia Ult.
+
+Still different from the video:
+- **Phase-1 break:** the model still breaks the boss on the Ult at the 1:18 position, one step before the video's Pommy break (1:23). So the 57% Ult lands at the 1:18 position, not 1:31.
+- **Opening Energy:** the other notes say that **without unconfirmed extra Master Fox attacks, the Energy doesn't add up** (94.3 short at the third phase-2 Ult). My model covers that with the ascension CB → Energy hypothesis (section 4), which the notes don't consider. Both remain unconfirmed.

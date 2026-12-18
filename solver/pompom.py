@@ -17,7 +17,8 @@ import json
 
 from damage import hit_damage
 
-MAXHP = 19_357_990            # DATA/OBS: one HP bar; the fight has two bars
+MAXHP = 19_357_998            # OBS: floor(19,357,998 x 0.10) = 1,935,799 (phase-1 Steam Wash end)
+P2_HP = 1.2                   # OBS: phase-2 Steam Wash end 2,322,959 = floor(1.2 x MAXHP x 0.10)
 ADD_HP = {"Quantum": 1_211_000, "Fire": 1_430_000, "Physical": 1_430_000, "Imaginary": 1_211_000}
 
 ASSUME = {
@@ -33,14 +34,15 @@ ASSUME = {
     "dispersal_hp_loss": 0.30,         # DATA params [0.3, 0.6, 2, 0.3]
     "yg_ult_after_basic_p1": False,    # old hack (YG Ult ahead of Fox); the WR video shows Fox/Pommy resolve first
     "dmg_scale": 1.0,                  # OBS (WR video): pre-break damage matches the formula (Aha Instant 2.75M, boss 99%->96%)
-    "broken_scale": 3.0,               # fit: the video's exact order clears for 2.25-4.0; 3.0 is mid-band
+    "broken_scale": 7.5,               # fit: first post-break Eva Ult = 11.08M vs 11,115,260 displayed (replay 1:31)
     "add_hp_scale": 1.5,               # OBS fit: at 1.5 both phase-1 adds survive YG's Instant (video); 1.0 kills them
     # DATA (MonsterSkillConfig 501402408/409): 1 Charge per Punchline gained; Enhanced Basic at 80, consumes 80,
     # overflow carries (several in a row). A Daybreak Squadron kill grants an immediate free Enhanced Basic.
     "eva_energy_scale": 1.0,           # leftover fit knob; ascension Energy closed the gap, so it stays 1.0
     "ascend_eva_energy": 100,          # HYPOTHESIS: on ascension her held CB is re-gained as Party Trick; Talent turns it into
                                        # Energy capped at 100 per instance (x ERR). Fits the WR HUD 139% -> 197% (+139.2)
-    "overflow_feeds_fox": True,        # does the post-Ult overflow refund count toward Master Fox's 240? (not stated)
+    "overflow_feeds_fox": True,
+    "aha_turn_skill": True,            # OBS: Aha's phase-2 natural turn is her Skill on Evanescia, not an Instant        # does the post-Ult overflow refund count toward Master Fox's 240? (not stated)
     # OBS (WR video): Steam Wash ending is NOT the break. Afterwards the boss's Toughness must still be depleted.
     # Points per post-exit event; break when the phase's threshold is reached. Phase 1: Ult, Ult, Pommy -> break.
     # Phase 2: Pommy, Ult, Pommy, Eva Skill, Pommy -> break.
@@ -258,8 +260,8 @@ class Sim:
             self.stacks -= 1
             self.say(f"    Pommy Enhanced Basic: {self.a['pommy_true'][self.phase]:,} True, Antibac {self.stacks} left")
             if self.stacks == 0:
-                self.deal("boss", self.a["exit_true"] * MAXHP, "Steam Wash exit")
-                self.say(f"    Steam Wash ends: {self.a['exit_true'] * MAXHP:,.0f} True (boss not broken yet)")
+                self.deal("boss", int(self.a["exit_true"] * self.mhp()), "Steam Wash exit")
+                self.say(f"    Steam Wash ends: {int(self.a['exit_true'] * self.mhp()):,} True (boss not broken yet)")
                 self.exited = True
         else:
             self.say(f"    Pommy Enhanced Basic: {self.a['pommy_true'][self.phase]:,} True")
@@ -455,7 +457,14 @@ class Sim:
         self.natural(EVA)
 
     def natural(self, who):
-        if who == AHA:
+        if who == AHA and self.a["aha_turn_skill"]:
+            # OBS (replay checkpoints, 1:49-2:02): playable Aha uses Skill on Evanescia; Punchline pool 103 is kept.
+            self.say(f"  Aha natural turn: Skill on Evanescia (Emanator), follow-up 62.5% AoE, pool {self.pool} kept")
+            self.attack(AHA, [(0.625, "elation", "all", self.pool, False)], True, element="Quantum")
+            self.wish += 1                                            # KIT: +1 Wishpower for Skill
+            self.threshold_used = False                               # KIT: 40-Punchline bonus re-arms after Aha's turn
+            self.after_damage()
+        elif who == AHA:
             self.say("  Aha natural turn (gauge reached 0): Aha Instant with the Punchline pool")
             n, self.pool, self.threshold_used = self.pool, 0, False
             self.instant(n, "Aha turn")
@@ -464,6 +473,7 @@ class Sim:
         else:
             self.say("  Evanescia natural turn (gauge reached 0)")
             self.eva_skill("natural turn")
+            self.after_damage()                                       # Pommy acts as soon as Charge reaches 80
 
     def boss_turn(self, phase):
         if phase == 1:
@@ -477,9 +487,12 @@ class Sim:
             self.punch(self.a["phase2_boss_aoe_punchline"])
             self.stacks = 4
 
+    def mhp(self):
+        return MAXHP * (P2_HP if self.phase == 2 else 1.0)
+
     def phase2(self):
         self.say(f"\n== Phase 2 (overflow lost) ==")
-        self.phase, self.boss, self.broken, self.exited, self.tough = 2, MAXHP, False, False, 0.0
+        self.phase, self.boss, self.broken, self.exited, self.tough = 2, MAXHP * P2_HP, False, False, 0.0
         self.adds = {k: dict(hp=ADD_HP[k] * self.a["add_hp_scale"], ff=True, disp=False, tally=0, dead=False)
                      for k in ("Physical", "Fire", "Quantum", "Imaginary")}
         self.boss_turn(2)
@@ -505,7 +518,7 @@ class Sim:
     def status(self, label):
         adds = ", ".join(f"{k} {'dead' if h['dead'] else str(int(h['tally'])) + '/16 ' + format(max(0, h['hp']) / 1e6, '.2f') + 'M'}"
                          for k, h in self.adds.items())
-        self.say(f"    [{label}] boss {max(0, self.boss) / MAXHP:.1%} (phase {self.phase}), Antibac {self.stacks}, "
+        self.say(f"    [{label}] boss {max(0, self.boss) / self.mhp():.1%} (phase {self.phase}), Antibac {self.stacks}, "
                  f"Pommy {self.pommy:.0f}/80, Eva {self.energy[EVA]:.0f} En / {self.cb[EVA]:.0f} CB / Fox {self.fox_acc:.0f}, "
                  f"YG {self.energy[YG]:.0f}, Pearl {self.energy[PEARL]:.0f}, Aha {self.wish}/8 | {adds}")
 
