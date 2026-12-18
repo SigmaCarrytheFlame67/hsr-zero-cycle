@@ -64,8 +64,8 @@ The full Ult-by-Ult comparison is in [POMPOM_DAMAGE_TRANSCRIPT.md](POMPOM_DAMAGE
 | Boss RES | Physical 0 (only Ice/Lightning/Wind 60%); weak to Physical/Fire/Quantum/Imaginary | MonsterConfig 501402404 |
 | Steam Wash | Lasting Antibac −44%/stack ×2 (phase 1), −22%/stack ×4 (phase 2); exit hit 10% Max HP | MonsterSkillConfig 501402403 |
 | Elation base, level 80 | **7535.107** | ElationBasicLevelDamage |
-| Magic Time | +60% Elation (4 Elation characters) | MazeBuff 3111094 |
-| Ruinous Embers | +25% Skill DMG taken, +15% Elation DMG taken | MazeBuff 3110018 |
+| Stage buff: Go Banana in Peel (the run's choice, not Magic Time) | Skill and Ult hits +50% DMG Boost (BPSkill/Ultra attack types); +10 Punchline per Ult | MazeBuff 3111096, StrongChallengeEX_Talent_StageAbility_096 |
+| Ruinous Embers | +25% DMG taken on BPSkill (Skill) hits only, +15% on ElationDamage hits; all enemies, whole fight | MazeBuff 3110018, MStrongChallengeEX_Environment_StageAbility_BOSS_018 |
 | Evanescia traces | CRIT Rate +30%; bounces +1/+2/+4 at ≥3/2/1 enemies; 50% CB conversion; Fox Vulnerability 12% for 3 turns | AvatarSkillTreeConfig 1505101–103 |
 | Evanescia E1 | All-Type RES PEN 20% | AvatarRankConfig 150501 |
 | Ascension (Aha E2) | Evanescia ignores 24% DEF; next Ult ×2.5 per 480 Party Trick | character_skills 150529 |
@@ -84,7 +84,7 @@ The full Ult-by-Ult comparison is in [POMPOM_DAMAGE_TRANSCRIPT.md](POMPOM_DAMAGE
 The model uses Evanescia at 3206 ATK and 70.3% / 277.1% panel stats. In combat:
 - **CRIT Rate:** 100.3%.
 - **CRIT DMG:** 379.1% (panel + Punklorde 52% + Aha 40% + Broken Keel 10%).
-- **Elation:** 197.2% (traces 18% + Punklorde 8% + 20% of CRIT DMG + Magic Time 60% + YG zone 20% × YG's 177%).
+- **Elation:** 197.2% (traces 18% + Punklorde 8% + 20% of CRIT DMG + Magic Time 60% + YG zone 20% × YG's 177%). *Superseded: the run used Go Banana in Peel, not Magic Time; see section 6.*
 - **Vulnerability:** 43% on direct hits, 68% on Elation hits.
 - **RES PEN:** 40%.
 - **Toughness multiplier:** 0.9 when unbroken.
@@ -184,19 +184,21 @@ stats. Two relic sets read from the video's relic pages are now in the sim:
 - **Broken Keel:** its +10% CRIT DMG is on (the user says Pearl has 30% Effect RES).
 - **Punklorde:** its CRIT DMG is read as 32% at 80% Elation, not 20% + 32%.
 
-So Evanescia has 371.1% CRIT DMG in combat and 210.8% Elation before Emanator and Dreamlit.
+So Evanescia has 371.1% CRIT DMG in combat and 138.8% Elation before Emanator and Dreamlit. (It was 210.8% while the
+model wrongly gave every ally Magic Time's +60% Elation. The run used Go Banana in Peel, whose +50% DMG Boost on Ult hits
+doesn't apply to Elation DMG.)
 
 Two measurements were also corrected from the video's last frames:
 - the boss bar before the finisher reads 55% (12,776,279 HP), not 58%;
 - the finisher's counter reaches 12,973,435 at the kill.
 
 Under the documented rules ("as written"):
-- the phase-2 Ult 3 bounce is predicted 105,515 against 165,175 measured (×1.57 short);
-- the finisher does **not** kill (10.65M against 12.78M).
+- the phase-2 Ult 3 bounce is predicted 108,331 against 165,175 measured (×1.52 short);
+- the finisher does **not** kill (10.94M against 12.78M).
 
-**A phase-2 factor is still missing, now a small one.** Even at Evanescia's Punchline ceiling of 6.0, which no CB
-rule can exceed, the bounce would be 163,077: ×1.013 short (it was ×1.054 before Dreamlit and Diviner). So nearly
-all of the remaining gap is in how much Certified Banger Evanescia holds in phase 2. Candidates:
+**A phase-2 factor is still missing.** At Evanescia's Punchline ceiling of 6.0 the bounce would be 167,694, just above
+the measurement, but reaching 165,175 through Certified Banger alone would mean holding about 11,800 CB. As written
+she holds 273, and even "CB kept" (nothing expires) gives 1,444. So CB can't be the whole answer. Candidates:
 - the phase-2 boss's own RES or DEF;
 - a stage or corrosion effect;
 - a phase-2 CB tally in `transcript.py` that is too low.

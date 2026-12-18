@@ -45,7 +45,11 @@ DREAMLIT_EL = 0.16       # Dreamlit Actor (Pearl): the ally her Ult targets gets
                          # Phase 1 target: Yao Guang (0:35). It ticks on her turns, and after her 0:40 extra turn
                          # she takes none, so it stays up all fight. Phase 2 target: Evanescia (damage_sim "dreamlit").
 DIVINER_EL = 0.10        # Diviner of Distant Reach (Yao Guang): all allies Elation +10% (on her first Elation Skill)
-MAGIC_TIME_EL = 0.60     # Apocalyptic Shadow buff Magic Time
+# Apocalyptic Shadow buff chosen in the record run: "Teaching and Learning Go Banana in Peel" (MazeBuff 3111096,
+# StrongChallengeEX_Talent_StageAbility_096). It is NOT Magic Time (+60% Elation), which the model used before.
+GO_BANANA_DMG = 0.50     # Attacker DMG Boost on BPSkill and Ultra attack types (Elation-type hits don't qualify,
+                         # and Elation DMG ignores DMG Boost anyway)
+GO_BANANA_PUNCHLINE = 10 # Punchline gained whenever any ally uses an Ult
 MUSHY_EL = 0.20          # Mushy Shroomy's Adventures S5: wearer's Elation +20%
 
 
@@ -56,11 +60,11 @@ def eva_crit_dmg():
 
 def yg_elation():
     """Yao Guang's Elation in combat from 0:35 on: trace 10%, SPD trace 30% + 1% per SPD over 120, Mushy,
-    Magic Time, Diviner, and Dreamlit from Pearl's phase-1 Ult."""
-    return 0.10 + 0.30 + (min(200, YG["spd"]) - 120) * 0.01 + MUSHY_EL + MAGIC_TIME_EL + DIVINER_EL + DREAMLIT_EL
+    Diviner, and Dreamlit from Pearl's phase-1 Ult."""
+    return 0.10 + 0.30 + (min(200, YG["spd"]) - 120) * 0.01 + MUSHY_EL + DIVINER_EL + DREAMLIT_EL
 
 
 def eva_elation():
     """Evanescia's Elation before Aha's Emanator: traces 18%, Punklorde 8%, 20% of her CRIT DMG,
-    Magic Time, Yao Guang's zone (20% of Yao Guang's Elation), Diviner."""
-    return 0.18 + 0.08 + 0.20 * eva_crit_dmg() + MAGIC_TIME_EL + 0.20 * yg_elation() + DIVINER_EL
+    Yao Guang's zone (20% of Yao Guang's Elation), Diviner."""
+    return 0.18 + 0.08 + 0.20 * eva_crit_dmg() + 0.20 * yg_elation() + DIVINER_EL

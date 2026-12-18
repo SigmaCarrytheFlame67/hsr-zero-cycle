@@ -1,6 +1,6 @@
 # King Pom-Pom 0-AV clear: action list to check against the video
 
-Record run: 小风-QAQ, Bilibili BV1ThsT6aE5P. 4.7 Apocalyptic Shadow, King Pom-Pom, Difficulty IV, buff Magic Time.
+Record run: 小风-QAQ, Bilibili BV1ThsT6aE5P. 4.7 Apocalyptic Shadow, King Pom-Pom, Difficulty IV, buff "Teaching and Learning Go Banana in Peel" (Skill/Ult DMG +50%, +10 Punchline per Ult).
 Every action happens at 0.0 AV: the AV counter reads 2000 for the whole fight.
 
 **How to use this list.**
