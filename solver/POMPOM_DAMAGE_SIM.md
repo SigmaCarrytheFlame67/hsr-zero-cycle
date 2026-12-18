@@ -20,15 +20,15 @@ Every rule as documented. Each CB gain lasts 2 of Evanescia's turns (wiki; Party
 | 1:12 Phase 1 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 617.4 | 4.6004 | 116,912 | 116,366 | 0.9953 | 47,463 | 47,463 | 1.0000 |
 | 1:18 Phase 1 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 638.4 | 4.6339 | 117,650 | 117,650 | 1.0000 | 47,463 | 47,463 | 1.0000 |
 | 1:31 Phase 1 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +0% | 1,105.0 | 5.1078 | 1,104,613 | 1,104,164 | 0.9996 | 161,576 | 161,579 | 1.0000 |
-| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +20% | 201.6 | 3.5000 | 195,701 | 345,182 | 1.7638 | 101,314 | 125,858 | 1.2423 |
-| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +20% | 223.6 | 3.5000 | 97,850 |  |  | 50,657 |  |  |
-| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +20% | 272.7 | 3.6594 | 101,600 | 165,175 | 1.6257 | 50,657 | 60,298 | 1.1903 |
-| 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +20% | 483.9 | 4.3424 | 1,015,851 |  |  | 172,449 |  |  |
+| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +36% | 201.6 | 3.5000 | 203,188 | 345,182 | 1.6988 | 105,921 | 125,858 | 1.1882 |
+| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 223.6 | 3.5000 | 101,594 |  |  | 52,960 |  |  |
+| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 272.7 | 3.6594 | 105,515 | 165,175 | 1.5654 | 52,960 | 60,298 | 1.1386 |
+| 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +36% | 483.9 | 4.3424 | 1,055,382 |  |  | 180,290 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
-- Phase-2 Ult 4 total on a lone boss: predicted 10,255,600; the boss had 12,776,279 left (55%), so it does NOT kill.
-- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 156,659 against 165,175 measured: a factor of x1.054 is still missing.
-- Build-only constants against the anchored ones: direct K_D 8,366 vs 14,355 (x1.716); Elation K_L 25,690 vs 22,361 (x0.870).
+- Phase-2 Ult 4 total on a lone boss: predicted 10,653,108; the boss had 12,776,279 left (55%), so it does NOT kill.
+- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 163,077 against 165,175 measured: a factor of x1.013 is still missing.
+- Build-only constants against the anchored ones: direct K_D 8,226 vs 14,355 (x1.745); Elation K_L 25,261 vs 21,382 (x0.846).
 
 ## Scenario: CB kept
 
@@ -40,19 +40,19 @@ Diagnostic, CONTRADICTED by the wiki: CB/Party Trick never expires. It shows how
 | 1:12 Phase 1 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 617.4 | 4.6004 | 116,912 | 116,366 | 0.9953 | 47,463 | 47,463 | 1.0000 |
 | 1:18 Phase 1 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 638.4 | 4.6339 | 117,650 | 117,650 | 1.0000 | 47,463 | 47,463 | 1.0000 |
 | 1:31 Phase 1 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +0% | 1,105.0 | 5.1078 | 1,104,613 | 1,104,164 | 0.9996 | 161,576 | 161,579 | 1.0000 |
-| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +20% | 1,373.2 | 5.2561 | 278,321 | 345,182 | 1.2402 | 101,314 | 125,858 | 1.2423 |
-| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +20% | 1,395.2 | 5.2662 | 139,396 |  |  | 50,657 |  |  |
-| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +20% | 1,444.3 | 5.2875 | 139,899 | 165,175 | 1.1807 | 50,657 | 60,298 | 1.1903 |
-| 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +20% | 1,832.1 | 5.4209 | 1,231,759 |  |  | 172,449 |  |  |
+| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +36% | 1,373.2 | 5.2561 | 289,566 | 345,182 | 1.1921 | 105,921 | 125,858 | 1.1882 |
+| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 1,395.2 | 5.2662 | 145,029 |  |  | 52,960 |  |  |
+| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 1,444.3 | 5.2875 | 145,555 | 165,175 | 1.1348 | 52,960 | 60,298 | 1.1386 |
+| 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +36% | 1,832.1 | 5.4209 | 1,281,108 |  |  | 180,290 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
-- Phase-2 Ult 4 total on a lone boss: predicted 12,383,838; the boss had 12,776,279 left (55%), so it does NOT kill.
-- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 156,659 against 165,175 measured: a factor of x1.054 is still missing.
-- Build-only constants against the anchored ones: direct K_D 8,366 vs 14,355 (x1.716); Elation K_L 25,690 vs 22,361 (x0.870).
+- Phase-2 Ult 4 total on a lone boss: predicted 12,878,123; the boss had 12,776,279 left (55%), so it kills.
+- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 163,077 against 165,175 measured: a factor of x1.013 is still missing.
+- Build-only constants against the anchored ones: direct K_D 8,226 vs 14,355 (x1.745); Elation K_L 25,261 vs 21,382 (x0.846).
 
 ## Scenario: CB kept, no P1 RES PEN
 
-Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Guang's RES PEN from phase-1 Ults 2-4. It lands phase-2 Ult 3 within 2%, but that RES PEN should still be up then, so this is not the explanation.
+Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Guang's RES PEN from phase-1 Ults 2-4. It matched phase-2 Ult 3 within 2% before Dreamlit and Diviner were added; with them it overshoots, so the match was a coincidence.
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -60,15 +60,15 @@ Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Gua
 | 1:12 Phase 1 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 617.4 | 4.6004 | 116,912 | 116,366 | 0.9953 | 47,463 | 47,463 | 1.0000 |
 | 1:18 Phase 1 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 638.4 | 4.6339 | 117,650 | 117,650 | 1.0000 | 47,463 | 47,463 | 1.0000 |
 | 1:31 Phase 1 Ult 4 | boss | 1.0 | off | +143% | +188% | 20% | +0% | 1,105.0 | 5.1078 | 1,104,613 | 1,104,164 | 0.9996 | 161,576 | 161,579 | 1.0000 |
-| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +20% | 1,373.2 | 5.2561 | 324,708 | 345,182 | 1.0631 | 118,199 | 125,858 | 1.0648 |
-| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +20% | 1,395.2 | 5.2662 | 162,629 |  |  | 59,100 |  |  |
-| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +20% | 1,444.3 | 5.2875 | 163,216 | 165,175 | 1.0120 | 59,100 | 60,298 | 1.0203 |
-| 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +20% | 1,832.1 | 5.4209 | 1,437,052 |  |  | 201,190 |  |  |
+| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +36% | 1,373.2 | 5.2561 | 337,827 | 345,182 | 1.0218 | 123,574 | 125,858 | 1.0185 |
+| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 1,395.2 | 5.2662 | 169,201 |  |  | 61,787 |  |  |
+| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 1,444.3 | 5.2875 | 169,814 | 165,175 | 0.9727 | 61,787 | 60,298 | 0.9759 |
+| 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +36% | 1,832.1 | 5.4209 | 1,494,626 |  |  | 210,339 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
-- Phase-2 Ult 4 total on a lone boss: predicted 14,447,811; the boss had 12,776,279 left (55%), so it kills.
-- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 182,768 against 165,175 measured: a factor of x0.904 is still missing.
-- Build-only constants against the anchored ones: direct K_D 8,366 vs 16,747 (x2.002); Elation K_L 25,690 vs 26,087 (x1.015).
+- Phase-2 Ult 4 total on a lone boss: predicted 15,024,476; the boss had 12,776,279 left (55%), so it kills.
+- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 190,256 against 165,175 measured: a factor of x0.868 is still missing.
+- Build-only constants against the anchored ones: direct K_D 8,226 vs 16,747 (x2.036); Elation K_L 25,261 vs 24,946 (x0.988).
 
 ## Effects active at each Ult (as written)
 
@@ -76,12 +76,12 @@ Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Gua
 - **Phase 1 Ult 2:** fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
 - **Phase 1 Ult 3:** fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
 - **Phase 1 Ult 4:** fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
-- **Phase 2 Ult 1:** emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen; Steam Wash (Lasting Antibac) on
-- **Phase 2 Ult 2:** emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen; Steam Wash (Lasting Antibac) on
-- **Phase 2 Ult 3:** emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
-- **Phase 2 Ult 4:** emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
+- **Phase 2 Ult 1:** dreamlit, emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen; Steam Wash (Lasting Antibac) on
+- **Phase 2 Ult 2:** dreamlit, emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen; Steam Wash (Lasting Antibac) on
+- **Phase 2 Ult 3:** dreamlit, emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
+- **Phase 2 Ult 4:** dreamlit, emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
 
-Build used by the build-only constants: ATK 3206, CRIT DMG 379.1%, DEF 1100, DEF ignore 24% (+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, no DMG% at all. K_D above 1 is DMG Boost the build does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.
+Build used (builds.py): ATK 3206, in-combat CRIT DMG 371.1%, Elation before Emanator/Dreamlit 210.82%; boss DEF 1100, DEF ignore 24% (+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, no DMG% at all. K_D above 1 is DMG Boost the build does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.
 
 ## Effect sources
 
@@ -94,6 +94,7 @@ Build used by the build-only constants: ATK 3206, CRIT DMG 379.1%, DEF 1100, DEF
 - `mushy_pearl`: Mushy Shroomy's Adventures S5 (Pearl)
 - `yg_respen`: Yao Guang Ult (150203, L10 param 2): All-Type RES PEN +20%, 3 turns
 - `emanator`: Aha Skill (151102, L10 param 1): Emanator of Elation, Elation +20%
+- `dreamlit`: Dreamlit Actor 4-pc (Pearl): Ult on one ally gives that ally Elation +16%, 3 turns
 - Steadfast Safeguard: -50% DMG taken until Weakness Break, back at the phase change (wiki; `AllDamageReduce`).
 - Safeguard Breach: +100% DMG taken while broken, in the vulnerability bucket (wiki; `AllDamageTypeTakenRatio`).
 - Certified Banger held: gains from `transcript.py` rows; the Ult's Elation uses max(CB, 240).

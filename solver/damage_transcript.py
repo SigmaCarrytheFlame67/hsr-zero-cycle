@@ -65,7 +65,7 @@ ULTS = [
      None, None, "Steps 296,375 and 225,211; Steam Wash ends this action; adds alive"),
     ("2:54", "2:58.2", "Phase 2 Ult 3", 1, False, False, [1_046_751, 1_211_926, 1_377_101, 1_542_276, 1_767_749],
      165_175, 60_298, "Last step = bounce + extra"),
-    ("3:09", "-", "Phase 2 Ult 4", 1, True, True, [],
+    ("3:09", "3:17", "Phase 2 Ult 4", 1, True, True, [9_046_235, 12_973_435],
      None, None, "Counter 9,046,235 (bar 16%) -> 12,973,435 at the kill ~3:17; bar read 55% before the Ult"),
 ]
 OTHER = [

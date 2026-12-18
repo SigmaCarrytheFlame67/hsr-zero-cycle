@@ -17,7 +17,7 @@ Ratio columns: measured ÷ predicted, where the prediction changes only Toughnes
 | 2:34 | Phase 2 Ult 1 | unbroken |  | 117,650 | 345,182 | 2.934 | 2.652 | 1,214,549 | 3,490,771 |  | 2,329,367 → 2,674,549 → 3,019,731 → 3,490,771; Last step = bounce + extra; adds alive |
 | 2:47 | Phase 2 Ult 2 | unbroken |  | 117,650 |  |  |  | 1,214,549 | 2,358,210 |  | 1,836,624 → 2,132,999 → 2,358,210; Steps 296,375 and 225,211; Steam Wash ends this action; adds alive |
 | 2:54 | Phase 2 Ult 3 | unbroken |  | 117,650 | 165,175 | 1.404 | 1.270 | 1,214,549 | 1,767,749 | 1.455 | 1,046,751 → 1,211,926 → 1,377,101 → 1,542,276 → 1,767,749; Last step = bounce + extra |
-| 3:09 | Phase 2 Ult 4 | broken | x2.5 | 1,103,139 |  |  |  | 11,121,098 |  |  | Counter 9,046,235 (bar 16%) -> 12,973,435 at the kill ~3:17; bar read 55% before the Ult |
+| 3:09 | Phase 2 Ult 4 | broken | x2.5 | 1,103,139 |  |  |  | 11,121,098 | 12,973,435 | 1.167 | 9,046,235 → 12,973,435; Counter 9,046,235 (bar 16%) -> 12,973,435 at the kill ~3:17; bar read 55% before the Ult |
 
 ## Other measured damage
 

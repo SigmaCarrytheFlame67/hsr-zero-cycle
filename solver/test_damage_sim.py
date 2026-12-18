@@ -34,20 +34,33 @@ class Phase1(unittest.TestCase):
 
 class Phase2(unittest.TestCase):
     def test_documented_rules_cannot_reach_phase2_ult3_even_at_the_punchline_ceiling(self):
-        # With Evanescia's Punchline at 6.0 (any CB rule at all), a phase-2 factor of more than x1.05 is still missing.
-        self.assertGreater(165_175 / S.ceiling_bounce("Phase 2 Ult 3", AS_WRITTEN), 1.05)
+        # With Evanescia's Punchline at 6.0 (any CB rule at all), a phase-2 factor is still missing:
+        # x1.054 before Dreamlit/Diviner, x1.013 with them.
+        gap = 165_175 / S.ceiling_bounce("Phase 2 Ult 3", AS_WRITTEN)
+        self.assertGreater(gap, 1.0)
+        self.assertLess(gap, 1.02)
+
+    def test_dreamlit_on_evanescia_only_in_phase2(self):
+        for label, (t, st) in S.ults().items():
+            self.assertEqual("dreamlit" in st["effects"], label.startswith("Phase 2"), label)
+
+    def test_build_numbers_drive_the_sim(self):
+        import builds
+        self.assertAlmostEqual(builds.eva_crit_dmg(), 2.771 + 0.32 + 0.40 + 0.10 + 0.12)
+        self.assertAlmostEqual(S.EL_BASE, builds.eva_elation())
 
     def test_yg_respen_is_up_at_phase1_ults_as_written(self):
         for label in ("Phase 1 Ult 2", "Phase 1 Ult 3", "Phase 1 Ult 4"):
             self.assertIn("yg_respen", S.ults()[label][1]["effects"])
 
-    def test_contradicted_no_p1_respen_diagnostic_still_reproduces_numbers(self):
+    def test_contradicted_no_p1_respen_diagnostic_overshoots_once_dreamlit_is_in(self):
+        # Before Dreamlit/Diviner this data-contradicted scenario matched phase 2 within 2%. With them it
+        # overshoots the phase-2 Ult 3 bounce, so that match was a coincidence.
         p = S.predict("Phase 2 Ult 3", sc=NO_PEN)
-        self.assertAlmostEqual(165_175 / p["bounce"], 1, delta=0.02)
-        self.assertAlmostEqual(60_298 / p["extra"], 1, delta=0.025)
-        self.assertGreaterEqual(S.predict("Phase 2 Ult 4", sc=NO_PEN)["lone_total"], S.P2_NEED)
+        self.assertLess(165_175 / p["bounce"], 0.98)
 
     def test_as_written_finisher_falls_short(self):
+        # Measured: the counter reaches 12,973,435 at the kill; the boss had 55% (12.78M) left.
         self.assertLess(S.predict("Phase 2 Ult 4", sc=AS_WRITTEN)["lone_total"], S.P2_NEED)
 
 

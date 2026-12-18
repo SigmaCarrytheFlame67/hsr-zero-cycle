@@ -31,6 +31,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import transcript
+import builds
 from damage_transcript import AOE, BOUNCE, BOOST, ULTS, bounces
 
 from damage_transcript import HP2
@@ -61,6 +62,7 @@ EFFECTS = {
     "mushy_pearl": ("vuln_el", 0.10, "boss", 2, "Mushy Shroomy's Adventures S5 (Pearl)"),
     "yg_respen": ("res_pen", 0.20, "eva", 3, "Yao Guang Ult (150203, L10 param 2): All-Type RES PEN +20%, 3 turns"),
     "emanator":  ("elation", 0.20, None, 0, "Aha Skill (151102, L10 param 1): Emanator of Elation, Elation +20%"),
+    "dreamlit":  ("elation", 0.16, "eva", 3, "Dreamlit Actor 4-pc (Pearl): Ult on one ally gives that ally Elation +16%, 3 turns"),
 }
 MUSHY = ("mushy_aha", "mushy_yg", "mushy_pearl")
 INSTANT = ("woe", "sig") + MUSHY               # every Elation Skill in an Aha Instant: YG, Evanescia, all 3 Mushy wearers
@@ -96,6 +98,7 @@ EVENTS = [
     ("1:56", "apply", ("emanator",)),           # Aha's Skill on Evanescia
     ("2:01", "eva_turn", None),
     ("2:04", "apply", ("yg_respen",)),
+    ("2:08", "apply", ("dreamlit",)),           # Pearl's Ult on Evanescia (in phase 1 it went to Yao Guang)
     ("2:18", "apply", INSTANT),
     ("2:22", "apply", ("fox",)),
     ("2:22", "eva_turn", None),                 # extra turn from Pearl's Ult
@@ -153,8 +156,8 @@ SCENARIOS = {
                        "phase-2 gap Evanescia's Punchline could cover at most."},
     "CB kept, no P1 RES PEN": {"cb_expiry": False, "yg_pen_p1": False,
                                "why": "Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao "
-                                      "Guang's RES PEN from phase-1 Ults 2-4. It lands phase-2 Ult 3 within 2%, but "
-                                      "that RES PEN should still be up then, so this is not the explanation."},
+                                      "Guang's RES PEN from phase-1 Ults 2-4. It matched phase-2 Ult 3 within 2% before Dreamlit "
+                                      "and Diviner were added; with them it overshoots, so the match was a coincidence."},
 }
 AS_WRITTEN = SCENARIOS["as written"]
 
@@ -218,7 +221,7 @@ def replay(sc=AS_WRITTEN):
 
 
 # ---- damage ---------------------------------------------------------------------------------------------
-EL_BASE = 1.9722            # Evanescia's Elation before Emanator (POMPOM_DAMAGE.md section 3; build, not data)
+EL_BASE = builds.eva_elation()  # Evanescia's Elation before Emanator and Dreamlit, from builds.py
 E1_PEN = 0.20               # Evanescia E1
 
 
@@ -290,7 +293,7 @@ def table(sc=AS_WRITTEN):
 
 def absolute_check(sc=AS_WRITTEN):
     """Build-only K_D and K_L (no anchoring) against the anchored ones."""
-    atk, cd = 3206, 2.771 + 0.52 + 0.40 + 0.10   # panel + Punklorde + Aha + Broken Keel (POMPOM_DAMAGE.md 3)
+    atk, cd = builds.EVA["atk"], builds.eva_crit_dmg()
     st = ults(sc)[ANCHOR][1]
     defd = 1000 / (1000 + 1100 * (1 - st["def_ignore"]))
     defe = 1000 / (1000 + 1100 * (1 - st["def_ignore"] - 0.20))       # + Yao Guang E1 for Elation
@@ -353,7 +356,8 @@ def markdown():
     for label, (t, st) in ults().items():
         out.append(f"- **{label}:** {', '.join(st['effects']) or 'none'}"
                    f"{'; Steam Wash (Lasting Antibac) on' if st['steam'] else ''}")
-    out += ["", "Build used by the build-only constants: ATK 3206, CRIT DMG 379.1%, DEF 1100, DEF ignore 24% "
+    out += ["", f"Build used (builds.py): ATK {builds.EVA['atk']}, in-combat CRIT DMG {builds.eva_crit_dmg():.1%}, "
+            f"Elation before Emanator/Dreamlit {EL_BASE:.2%}; boss DEF 1100, DEF ignore 24% "
             "(+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, no DMG% at all. K_D above 1 is DMG Boost the build "
             "does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.", "",
             "## Effect sources", ""]
