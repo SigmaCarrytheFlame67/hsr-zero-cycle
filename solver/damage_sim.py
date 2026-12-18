@@ -36,6 +36,7 @@ from damage_transcript import AOE, BOUNCE, BOOST, ULTS, bounces
 
 from damage_transcript import HP2
 P2_NEED = 0.55 * HP2                            # boss bar read just before phase-2 Ult 4
+CB_FLOOR = 480                                  # Talent: Ult Elation counts CB of at least her Max Energy (480)
 E80 = 7535.107                                  # ElationBasicLevelDamage, level 80
 
 
@@ -235,9 +236,9 @@ def factors(st, target="boss"):
     common = tough * mitig * res
     direct = common * (1 + st["vuln_all"] + breach)
     el_common = common * (1 + st["vuln_all"] + st["vuln_el"] + breach) * (1 + EL_BASE + st["elation"])
-    return {"direct": direct, "elation": el_common * punchline(max(st["cb"], 240)), "extra": el_common,
+    return {"direct": direct, "elation": el_common * punchline(max(st["cb"], CB_FLOOR)), "extra": el_common,
             "tough": tough, "mitig": mitig, "res": res, "vd": st["vuln_all"] + breach,
-            "ve": st["vuln_all"] + st["vuln_el"] + breach, "punch": punchline(max(st["cb"], 240))}
+            "ve": st["vuln_all"] + st["vuln_el"] + breach, "punch": punchline(max(st["cb"], CB_FLOOR))}
 
 
 def ults(sc=AS_WRITTEN):

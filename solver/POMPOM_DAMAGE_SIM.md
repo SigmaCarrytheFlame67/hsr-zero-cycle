@@ -16,13 +16,13 @@ Every rule as documented. Each CB gain lasts 2 of Evanescia's turns (wiki; Party
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0:30 Phase 1 Ult 1 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 413.1 | 4.1626 | 91,941 |  |  | 40,683 |  |  |
+| 0:30 Phase 1 Ult 1 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 413.1 | 4.3333 | 95,165 |  |  | 40,683 |  |  |
 | 1:12 Phase 1 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 617.4 | 4.6004 | 116,912 | 116,366 | 0.9953 | 47,463 | 47,463 | 1.0000 |
 | 1:18 Phase 1 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 638.4 | 4.6339 | 117,650 | 117,650 | 1.0000 | 47,463 | 47,463 | 1.0000 |
 | 1:31 Phase 1 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +0% | 1,105.0 | 5.1078 | 1,104,613 | 1,104,164 | 0.9996 | 161,576 | 161,579 | 1.0000 |
-| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +36% | 201.6 | 3.5000 | 208,576 | 345,182 | 1.6549 | 109,235 | 125,858 | 1.1522 |
-| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 223.6 | 3.5000 | 104,288 |  |  | 54,618 |  |  |
-| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 272.7 | 3.6594 | 108,331 | 165,175 | 1.5247 | 54,618 | 60,298 | 1.1040 |
+| 2:34 Phase 2 Ult 1 | add | 0.9 | off | +43% | +88% | 40% | +36% | 201.6 | 4.3333 | 250,847 | 345,182 | 1.3761 | 109,235 | 125,858 | 1.1522 |
+| 2:47 Phase 2 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 223.6 | 4.3333 | 125,423 |  |  | 54,618 |  |  |
+| 2:54 Phase 2 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +36% | 272.7 | 4.3333 | 125,423 | 165,175 | 1.3169 | 54,618 | 60,298 | 1.1040 |
 | 3:09 Phase 2 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +36% | 483.9 | 4.3424 | 1,083,825 |  |  | 185,932 |  |  |
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
@@ -36,7 +36,7 @@ Diagnostic, CONTRADICTED by the wiki: CB/Party Trick never expires. It shows how
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0:30 Phase 1 Ult 1 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 413.1 | 4.1626 | 91,941 |  |  | 40,683 |  |  |
+| 0:30 Phase 1 Ult 1 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 413.1 | 4.3333 | 95,165 |  |  | 40,683 |  |  |
 | 1:12 Phase 1 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 617.4 | 4.6004 | 116,912 | 116,366 | 0.9953 | 47,463 | 47,463 | 1.0000 |
 | 1:18 Phase 1 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 40% | +0% | 638.4 | 4.6339 | 117,650 | 117,650 | 1.0000 | 47,463 | 47,463 | 1.0000 |
 | 1:31 Phase 1 Ult 4 | boss | 1.0 | off | +143% | +188% | 40% | +0% | 1,105.0 | 5.1078 | 1,104,613 | 1,104,164 | 0.9996 | 161,576 | 161,579 | 1.0000 |
@@ -56,7 +56,7 @@ Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Gua
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0:30 Phase 1 Ult 1 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 413.1 | 4.1626 | 107,264 |  |  | 47,463 |  |  |
+| 0:30 Phase 1 Ult 1 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 413.1 | 4.3333 | 111,026 |  |  | 47,463 |  |  |
 | 1:12 Phase 1 Ult 2 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 617.4 | 4.6004 | 116,912 | 116,366 | 0.9953 | 47,463 | 47,463 | 1.0000 |
 | 1:18 Phase 1 Ult 3 | boss | 0.9 | -50% | +43% | +88% | 20% | +0% | 638.4 | 4.6339 | 117,650 | 117,650 | 1.0000 | 47,463 | 47,463 | 1.0000 |
 | 1:31 Phase 1 Ult 4 | boss | 1.0 | off | +143% | +188% | 20% | +0% | 1,105.0 | 5.1078 | 1,104,613 | 1,104,164 | 0.9996 | 161,576 | 161,579 | 1.0000 |
