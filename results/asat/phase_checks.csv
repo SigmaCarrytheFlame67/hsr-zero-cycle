@@ -1,0 +1,8 @@
+﻿Local window,Assumed HP scale,Change,Available damage after checkpoint,Loss,Lower margin,Upper margin,Local result
+P1,16768365,Filmed,4095139,0,238415,573782,pass
+P1,16768365,Sword bonus removed,4095139,131373,107042,442409,pass
+P1,16768365,Entire box removed,4095139,788240,-549825,-214458,fail
+P2,16768365,Filmed,936048,0,432997,768364,pass
+P2,16768365,Entire 5:54 box removed,936048,531610,-98613,236754,uncertain
+P2,20122038,Filmed,936048,0,332387,734828,pass
+P2,20122038,Entire 5:54 box removed,936048,531610,-199223,203218,uncertain

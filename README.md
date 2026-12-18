@@ -2,7 +2,13 @@
 
 Find relics and a rotation for a fixed team before an action value (AV) deadline. The search can branch on hit targets, delays, crits and bounces. It reports a winning path, the probability of that path and bounds on the best adaptive clear rate.
 
-**Experimental, offline, Python 3.12+.** The solver needs a combat profile for each character and encounter. It cannot infer a complete kit from a name or reconstruct hidden AI from a video. The real examples are limited to Serval's opening Ultimate and the first Silver Wolf Lv.999 enhanced basic in HoS's Asat Pramad run. **A full Asat clear is still unsupported.** A synthetic team exercises the whole fight engine.
+**Experimental, offline, Python 3.12+.** The solver needs a combat profile for each character and encounter. It cannot infer a complete kit from a name or reconstruct hidden AI from a video. The general planner provides probability bounds for its small supported profiles. A separate [300 AV simulation](FULL.md) searches for possible rotations against Asat Pramad using HoS's displayed team. Its candidate clears need in-game validation.
+
+**Known test failure.** 116 of 117 tests passed. The seed-17 Asat replay in `test_blind.FullSearch.test_reproducible_example` currently returns `INCOMPLETE` after a tie-order correction. The earlier clear remains a historical result.
+
+## Recorded runs
+
+[King Pom-Pom and HoS results](results/README.md) include the action transcripts, resource simulations, kill-credit checks and reproducible tables. Both encounter models still have unresolved mechanics.
 
 ## Try it
 
@@ -21,6 +27,9 @@ Use `py -3.12` on Windows if needed. **Start with [the four-character search](PA
 
 | What you want to check | Command or guide |
 |---|---|
+| Search all three Asat phases and Voracity | `python blind.py --seeds 32 --seconds 120 --out candidate.local.json` · [scope](FULL.md) |
+| Test boss target swaps and individual hit Energy | `python audit.py candidate.local.json --out audit.local.json` |
+| Compare Pearl speed and Eagle over 300 AV | `python speed_grid.py --seed 17 --width 12 --seconds 15` · [speed grid](GRID.md) |
 | Four-character set search with Supreme Joy | `python party.py --buff 3033095` · [fixed investments](hos_team.json) |
 | Choose global passives and a training buff | `python zero.py gear --stage training_buff.json --interactive` · [buff rules](BUFFS.md) |
 | Search a fixed team against a 150 AV training boss | `python zero.py gear` |

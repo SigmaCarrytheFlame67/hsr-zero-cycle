@@ -1,0 +1,933 @@
+{
+  "scope": "First SW enhanced basic only, restricted openings, not a full clear",
+  "settings": {
+    "passives": {
+      "castorice": false,
+      "sw": true,
+      "aha": true
+    },
+    "effective_passives": {
+      "castorice": false,
+      "sw": true,
+      "aha": true
+    },
+    "selected_buff": "3033095",
+    "buff_name": "Supreme Joy"
+  },
+  "investment": [
+    {
+      "profile": "sw999",
+      "eidolon": 0,
+      "cone": "Today's Good Luck",
+      "cone_id": 21065,
+      "superimposition": 5,
+      "base_speed": 110,
+      "trace_speed": 9
+    },
+    {
+      "profile": "yao_guang",
+      "eidolon": 0,
+      "cone": "When She Decided to See",
+      "cone_id": 23054,
+      "superimposition": 1,
+      "base_speed": 101,
+      "trace_speed": 9,
+      "cone_speed_pct": 0.18
+    },
+    {
+      "profile": "pearl",
+      "eidolon": 0,
+      "cone": "Colors for Tomorrow",
+      "cone_id": 23055,
+      "superimposition": 1,
+      "base_speed": 99,
+      "trace_speed": 9
+    },
+    {
+      "profile": "aha",
+      "eidolon": 0,
+      "cone": "Upon the First Echo of \"Aha\"",
+      "cone_id": 23065,
+      "superimposition": 1,
+      "base_speed": 94,
+      "trace_speed": 5,
+      "cone_base_speed": 12
+    }
+  ],
+  "checked": 10,
+  "distinct": 6,
+  "limit_reached": false,
+  "seconds": 7.8755,
+  "rows": [
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-1",
+          "pearl-hands-1",
+          "pearl-body-1",
+          "pearl-feet-1",
+          "pearl-sphere-3",
+          "pearl-rope-3"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "dreamlit",
+          "keel"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        172.872,
+        172.62
+      ],
+      "instant_av": 55.78592041469022,
+      "err": [
+        1.3643939999999999,
+        1.194394
+      ],
+      "status": "SCORED",
+      "covered": 640,
+      "total": 2048,
+      "opening": "Aha skill YG, YG basic + U, Pearl U -> Aha skill SW",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 105.97  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill YG                Y 152.75  P 105.97  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 111.94  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 111.94  W>=4  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=5  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   5.97  W>=5  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  21.94  W>=6  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill SW          Y  13.64  P  21.94  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  21.94  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  33.89  W>=7  MMR>=141  SP 5",
+        " 55.786  Natural Instant 71          Y  34.11  P  49.86  W>=8  MMR>=196  SP 5",
+        " 63.631  Pearl EBA                   Y  34.11  P  85.69  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  85.69  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 175.69  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-1",
+          "pearl-hands-1",
+          "pearl-body-1",
+          "pearl-feet-1",
+          "pearl-sphere-4",
+          "pearl-rope-4"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "dreamlit",
+          "lushaka"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        172.872,
+        172.62
+      ],
+      "instant_av": 55.78592041469022,
+      "err": [
+        1.3643939999999999,
+        1.244394
+      ],
+      "status": "SCORED",
+      "covered": 640,
+      "total": 2048,
+      "opening": "Aha skill YG, YG basic + U, Pearl U -> Aha skill SW",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 106.22  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill YG                Y 152.75  P 106.22  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 112.44  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 112.44  W>=4  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=5  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   6.22  W>=5  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  22.44  W>=6  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill SW          Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  34.89  W>=7  MMR>=141  SP 5",
+        " 55.786  Natural Instant 71          Y  34.11  P  51.11  W>=8  MMR>=196  SP 5",
+        " 63.631  Pearl EBA                   Y  34.11  P  88.44  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  88.44  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 178.44  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-1",
+          "pearl-hands-1",
+          "pearl-body-1",
+          "pearl-feet-1",
+          "pearl-sphere-1",
+          "pearl-rope-1"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "dreamlit",
+          "converging"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        172.872,
+        172.62
+      ],
+      "instant_av": 55.78592041469022,
+      "err": [
+        1.3643939999999999,
+        1.194394
+      ],
+      "status": "SCORED",
+      "covered": 640,
+      "total": 2048,
+      "opening": "Aha skill YG, YG basic + U, Pearl U -> Aha skill SW",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 105.97  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill YG                Y 152.75  P 105.97  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 111.94  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 111.94  W>=4  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=5  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   5.97  W>=5  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  21.94  W>=6  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill SW          Y  13.64  P  21.94  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  21.94  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  33.89  W>=7  MMR>=141  SP 5",
+        " 55.786  Natural Instant 71          Y  34.11  P  49.86  W>=8  MMR>=196  SP 5",
+        " 63.631  Pearl EBA                   Y  34.11  P  85.69  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  85.69  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 175.69  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-1",
+          "pearl-hands-1",
+          "pearl-body-1",
+          "pearl-feet-1",
+          "pearl-sphere-5",
+          "pearl-rope-5"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "dreamlit",
+          "penacony"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        172.872,
+        172.62
+      ],
+      "instant_av": 55.78592041469022,
+      "err": [
+        1.3643939999999999,
+        1.244394
+      ],
+      "status": "SCORED",
+      "covered": 640,
+      "total": 2048,
+      "opening": "Aha skill YG, YG basic + U, Pearl U -> Aha skill SW",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 106.22  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill YG                Y 152.75  P 106.22  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 112.44  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 112.44  W>=4  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=5  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   6.22  W>=5  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  22.44  W>=6  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill SW          Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  34.89  W>=7  MMR>=141  SP 5",
+        " 55.786  Natural Instant 71          Y  34.11  P  51.11  W>=8  MMR>=196  SP 5",
+        " 63.631  Pearl EBA                   Y  34.11  P  88.44  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  88.44  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 178.44  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-1",
+          "pearl-hands-1",
+          "pearl-body-1",
+          "pearl-feet-1",
+          "pearl-sphere-2",
+          "pearl-rope-2"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "dreamlit",
+          "vonwacq"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        172.872,
+        172.62
+      ],
+      "instant_av": 55.78592041469022,
+      "err": [
+        1.3643939999999999,
+        1.244394
+      ],
+      "status": "SCORED",
+      "covered": 448,
+      "total": 2048,
+      "opening": "Aha skill YG, YG basic + U, Pearl U -> Aha skill SW",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 106.22  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill YG                Y 152.75  P 106.22  W>=3  MMR>= 38  SP 4",
+        " 34.708  Pearl EBA                   Y 152.75  P 143.55  W>=3  MMR>= 38  SP 5",
+        " 45.364  Ensemble                    Y 159.58  P 149.78  W>=3  MMR>= 38  SP 5",
+        " 51.943  YG basic                    Y 180.00  P 149.78  W>=4  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=5  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   6.22  W>=5  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  22.44  W>=6  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill SW          Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  34.89  W>=7  MMR>=141  SP 5",
+        " 55.786  Natural Instant 71          Y  34.11  P  51.11  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  51.11  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 141.11  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 141.11  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 141.11  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-2",
+          "pearl-hands-2",
+          "pearl-body-2",
+          "pearl-feet-2",
+          "pearl-sphere-2",
+          "pearl-rope-2"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "eagle",
+          "vonwacq"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        166.932,
+        172.62
+      ],
+      "instant_av": 55.834136879619926,
+      "err": [
+        1.3643939999999999,
+        1.244394
+      ],
+      "status": "SCORED",
+      "covered": 448,
+      "total": 2048,
+      "opening": "Aha skill YG, YG basic + U, Pearl U -> Aha skill SW",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 106.22  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill YG                Y 152.75  P 106.22  W>=3  MMR>= 38  SP 4",
+        " 35.943  Pearl EBA                   Y 152.75  P 143.55  W>=3  MMR>= 38  SP 5",
+        " 45.364  Ensemble                    Y 159.58  P 149.78  W>=3  MMR>= 38  SP 5",
+        " 51.943  YG basic                    Y 180.00  P 149.78  W>=4  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=5  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   6.22  W>=5  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  22.44  W>=6  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill SW          Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  22.44  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  34.89  W>=7  MMR>=141  SP 5",
+        " 55.834  Natural Instant 71          Y  34.11  P  51.11  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  51.11  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 141.11  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 141.11  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 141.11  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-2",
+          "pearl-hands-2",
+          "pearl-body-2",
+          "pearl-feet-2",
+          "pearl-sphere-3",
+          "pearl-rope-3"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "eagle",
+          "keel"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        166.932,
+        172.62
+      ],
+      "instant_av": 55.834136879619926,
+      "err": [
+        1.3643939999999999,
+        1.194394
+      ],
+      "status": "SCORED",
+      "covered": 448,
+      "total": 2048,
+      "opening": "Aha skill SW, YG basic + U, Pearl U -> Aha skill Pearl",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 105.97  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill SW                Y 152.75  P 105.97  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 111.94  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 111.94  W>=3  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=4  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   5.97  W>=4  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  21.94  W>=5  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill Pearl       Y  13.64  P  21.94  W>=6  MMR>=141  SP 5",
+        " 51.943  Pearl EBA                   Y  13.64  P  57.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  57.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  69.72  W>=7  MMR>=141  SP 5",
+        " 55.834  Natural Instant 71          Y  34.11  P  85.69  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  85.69  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 175.69  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-2",
+          "pearl-hands-2",
+          "pearl-body-2",
+          "pearl-feet-2",
+          "pearl-sphere-4",
+          "pearl-rope-4"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "eagle",
+          "lushaka"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        166.932,
+        172.62
+      ],
+      "instant_av": 55.834136879619926,
+      "err": [
+        1.3643939999999999,
+        1.244394
+      ],
+      "status": "SCORED",
+      "covered": 448,
+      "total": 2048,
+      "opening": "Aha skill SW, YG basic + U, Pearl U -> Aha skill Pearl",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 106.22  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill SW                Y 152.75  P 106.22  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 112.44  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 112.44  W>=3  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=4  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   6.22  W>=4  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  22.44  W>=5  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill Pearl       Y  13.64  P  22.44  W>=6  MMR>=141  SP 5",
+        " 51.943  Pearl EBA                   Y  13.64  P  59.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  59.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  72.22  W>=7  MMR>=141  SP 5",
+        " 55.834  Natural Instant 71          Y  34.11  P  88.44  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  88.44  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 178.44  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-2",
+          "pearl-hands-2",
+          "pearl-body-2",
+          "pearl-feet-2",
+          "pearl-sphere-1",
+          "pearl-rope-1"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "eagle",
+          "converging"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        166.932,
+        172.62
+      ],
+      "instant_av": 55.834136879619926,
+      "err": [
+        1.3643939999999999,
+        1.194394
+      ],
+      "status": "SCORED",
+      "covered": 448,
+      "total": 2048,
+      "opening": "Aha skill SW, YG basic + U, Pearl U -> Aha skill Pearl",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 105.97  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill SW                Y 152.75  P 105.97  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 111.94  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 111.94  W>=3  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=4  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   5.97  W>=4  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  21.94  W>=5  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill Pearl       Y  13.64  P  21.94  W>=6  MMR>=141  SP 5",
+        " 51.943  Pearl EBA                   Y  13.64  P  57.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  57.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  69.72  W>=7  MMR>=141  SP 5",
+        " 55.834  Natural Instant 71          Y  34.11  P  85.69  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  85.69  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 175.69  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 175.69  W>=2  MMR>=276  SP 5"
+      ]
+    },
+    {
+      "pieces": {
+        "sw999": [
+          "sw999-head-1",
+          "sw999-hands-1",
+          "sw999-body-1",
+          "sw999-feet-1",
+          "sw999-sphere-1",
+          "sw999-rope-1"
+        ],
+        "yao_guang": [
+          "yao_guang-head-1",
+          "yao_guang-hands-1",
+          "yao_guang-body-1",
+          "yao_guang-feet-1",
+          "yao_guang-sphere-1",
+          "yao_guang-rope-1"
+        ],
+        "pearl": [
+          "pearl-head-2",
+          "pearl-hands-2",
+          "pearl-body-2",
+          "pearl-feet-2",
+          "pearl-sphere-5",
+          "pearl-rope-5"
+        ],
+        "aha": [
+          "aha-head-1",
+          "aha-hands-1",
+          "aha-body-1",
+          "aha-feet-1",
+          "aha-sphere-1",
+          "aha-rope-1"
+        ]
+      },
+      "sets": {
+        "sw999": [
+          "magical_girl",
+          "punklorde"
+        ],
+        "yao_guang": [
+          "diviner",
+          "lushaka"
+        ],
+        "pearl": [
+          "eagle",
+          "penacony"
+        ],
+        "aha": [
+          "dreamlit",
+          "joy"
+        ]
+      },
+      "speed": [
+        179.432,
+        211.772,
+        166.932,
+        172.62
+      ],
+      "instant_av": 55.834136879619926,
+      "err": [
+        1.3643939999999999,
+        1.244394
+      ],
+      "status": "SCORED",
+      "covered": 448,
+      "total": 2048,
+      "opening": "Aha skill SW, YG basic + U, Pearl U -> Aha skill Pearl",
+      "example": [
+        "  0.000  Bonus Instant 20            Y 152.75  P 106.22  W>=2  MMR>= 38  SP 4",
+        " 17.379  Aha skill SW                Y 152.75  P 106.22  W>=3  MMR>= 38  SP 4",
+        " 45.364  Ensemble                    Y 159.58  P 112.44  W>=3  MMR>= 38  SP 4",
+        " 51.943  YG basic                    Y 180.00  P 112.44  W>=3  MMR>= 41  SP 5",
+        " 51.943  YG U, Firewall +90          Y   6.82  P 180.00  W>=4  MMR>= 76  SP 5",
+        " 51.943  Pearl U -> Aha              Y   6.82  P   6.22  W>=4  MMR>=106  SP 5",
+        " 51.943  Bonus Instant 20            Y  13.64  P  22.44  W>=5  MMR>=141  SP 5",
+        " 51.943  Aha bonus skill Pearl       Y  13.64  P  22.44  W>=6  MMR>=141  SP 5",
+        " 51.943  Pearl EBA                   Y  13.64  P  59.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Gaze -> SW                  Y  13.64  P  59.78  W>=7  MMR>=141  SP 5",
+        " 54.113  Farce                       Y  27.29  P  72.22  W>=7  MMR>=141  SP 5",
+        " 55.834  Natural Instant 71          Y  34.11  P  88.44  W>=8  MMR>=196  SP 5",
+        " 66.620  SW U, advance 100%          Y  34.11  P  88.44  W>=8  MMR>=246  SP 5",
+        " 66.620  Aha U, advance Instant 20%  Y  34.11  P 178.44  W>=1  MMR>=276  SP 5",
+        " 66.620  Aha skill SW                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5",
+        " 66.620  SW first EBA                Y  34.11  P 178.44  W>=2  MMR>=276  SP 5"
+      ]
+    }
+  ]
+}

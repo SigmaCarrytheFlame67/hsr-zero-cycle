@@ -1,0 +1,5 @@
+﻿Condition (no damage or energy checks),Passing,Enumerated given SW targeted,Percent if independent fair delays given SW target,"Percent adding 25% SW targeting, add coverage fixed"
+Initial order,112,512,21.875,5.46875
+Initial order plus P2 before SW2 before A3,208,8192,2.5390625,0.634765625
+"Opening totals, same order",6,512,1.171875,0.29296875
+Exact opening delay sequence,1,512,0.1953125,0.048828125

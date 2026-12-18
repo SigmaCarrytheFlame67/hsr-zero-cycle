@@ -1,0 +1,33 @@
+aha_mark,YG_expiry_transfer,event,energy,held_CB_before_other_expiries,Fox_units,bank,PT_progress,boost_ready
+False,False,start,240,0,240,0,0,False
+False,False,Eva technique and Pearl transfer,282.060,30,282.060,0,0,False
+False,False,Fox incl deferred E1,324.120,66.030,84.120,0,0,False
+False,False,opening Instant,408.240,128.040,168.240,0,0,False
+False,False,Eva U1,175.250,135.050,175.250,0,0,False
+False,False,Pearl U on YG and temporary CB transfer,210.300,160.050,210.300,0,0,False
+False,False,STOP insufficient Fox charge,210.300,160.050,210.300,0,0,False
+False,True,start,240,0,240,0,0,False
+False,True,Eva technique and Pearl transfer,282.060,30,282.060,0,0,False
+False,True,Fox incl deferred E1,324.120,66.030,84.120,0,0,False
+False,True,opening Instant,408.240,128.040,168.240,0,0,False
+False,True,Eva U1,175.250,135.050,175.250,0,0,False
+False,True,Pearl U on YG and temporary CB transfer,231.330,175.050,231.330,0,0,False
+False,True,STOP insufficient Fox charge,231.330,175.050,231.330,0,0,False
+True,False,start,240,0,240,0,0,False
+True,False,Eva technique and Pearl transfer,282.060,30,282.060,0,0,False
+True,False,Fox incl deferred E1,324.120,66.030,84.120,0,0,False
+True,False,opening Instant,422.260,138.040,182.260,0,0,False
+True,False,Eva U1,189.270,145.050,189.270,0,0,False
+True,False,Pearl U on YG and temporary CB transfer,224.320,170.050,224.320,0,0,False
+True,False,STOP insufficient Fox charge,224.320,170.050,224.320,0,0,False
+True,True,start,240,0,240,0,0,False
+True,True,Eva technique and Pearl transfer,282.060,30,282.060,0,0,False
+True,True,Fox incl deferred E1,324.120,66.030,84.120,0,0,False
+True,True,opening Instant,422.260,138.040,182.260,0,0,False
+True,True,Eva U1,189.270,145.050,189.270,0,0,False
+True,True,Pearl U on YG and temporary CB transfer,245.350,185.050,245.350,0,0,False
+True,True,Fox incl E1,287.410,221.080,47.410,0,0,False
+True,True,YG Instant,455.650,343.090,215.650,0,0,False
+True,True,Aha U1,455.650,343.090,215.650,0,0,False
+True,True,Eva U2,222.660,350.100,222.660,0,7.010,False
+True,True,STOP cannot cast U3,222.660,350.100,222.660,0,7.010,False

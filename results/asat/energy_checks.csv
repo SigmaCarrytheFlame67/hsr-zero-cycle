@@ -1,0 +1,29 @@
+﻿Unit,Ult,AV window,Instants,Scaled base before hits,Fixed / opening energy,ERR multiplier,No-hit raw,Minimum extra base,Minimum rounded to 5,Scenario,Hit or kill energy before ERR,Uncapped energy,At deadline,Ready
+YG,1,51,1,65,105,1.364394,193.686,0,0,No incoming energy,0,193.686,180,True
+YG,2,141,4,115,0,1.364394,156.905,16.9267,20,No incoming energy,0,156.905,156.905,False
+YG,2,141,4,115,0,1.364394,156.905,16.9267,20,One normal boss hit,10,170.549,170.549,False
+YG,2,141,4,115,0,1.364394,156.905,16.9267,20,Two normal boss hits,20,184.193,180,True
+YG,2,141,4,115,0,1.364394,156.905,16.9267,20,Normal plus add,15,177.371,177.371,False
+YG,3,231,3,110,12,1.364394,162.083,13.1316,15,No incoming energy,0,162.083,162.083,False
+YG,3,231,3,110,12,1.364394,162.083,13.1316,15,One normal hit only,10,175.727,175.727,False
+YG,3,231,3,110,12,1.364394,162.083,13.1316,15,Normal plus add,15,182.549,180,True
+YG,3,231,3,110,12,1.364394,162.083,13.1316,15,Stage nuke alone,20,189.371,180,True
+YG,3,231,3,110,12,1.364394,162.083,13.1316,15,Nuke and add,25,196.193,180,True
+YG,4,294,3,80,12,1.364394,121.152,43.1316,45,No incoming energy,0,121.152,121.152,False
+YG,4,294,3,80,12,1.364394,121.152,43.1316,45,Four normal hits,40,175.727,175.727,False
+YG,4,294,3,80,12,1.364394,121.152,43.1316,45,40 plus one add,45,182.549,180,True
+YG,4,294,3,80,12,1.364394,121.152,43.1316,45,Two transition hits plus one face hit plus stage,50,189.371,180,True
+YG,4,294,3,80,12,1.364394,121.152,43.1316,45,As before plus last AoE,60,203.015,180,True
+Pearl,1,51,1,5,190,1.194394,195.972,0,0,No incoming energy,0,195.972,180,True
+Pearl,2,103,3,50,120,1.194394,179.72,0.2347,5,No incoming energy,0,179.72,179.72,False
+Pearl,2,103,3,50,120,1.194394,179.72,0.2347,5,One normal boss hit,10,191.664,180,True
+Pearl,2,103,3,50,120,1.194394,179.72,0.2347,5,Two normal boss hits,20,203.608,180,True
+Pearl,3,179,3,50,120,1.194394,179.72,0.2347,5,No incoming energy,0,179.72,179.72,False
+Pearl,3,179,3,50,120,1.194394,179.72,0.2347,5,One normal boss hit,10,191.664,180,True
+Pearl,3,179,3,50,120,1.194394,179.72,0.2347,5,Two normal boss hits,20,203.608,180,True
+Pearl,4,231,2,45,110,1.194394,163.748,13.6071,15,No incoming energy,0,163.748,163.748,False
+Pearl,4,231,2,45,110,1.194394,163.748,13.6071,15,One normal hit only,10,175.692,175.692,False
+Pearl,4,231,2,45,110,1.194394,163.748,13.6071,15,Normal plus add,15,181.664,180,True
+Pearl,4,231,2,45,110,1.194394,163.748,13.6071,15,Stage nuke alone,20,187.636,180,True
+Pearl,4,231,2,45,110,1.194394,163.748,13.6071,15,Nuke and add,25,193.608,180,True
+Pearl,5,294,4,55,130,1.194394,195.692,0,0,No incoming energy,0,195.692,180,True

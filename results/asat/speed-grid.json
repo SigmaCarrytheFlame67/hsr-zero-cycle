@@ -1,0 +1,270 @@
+{
+  "scope": "Finite SPD sensitivity test. No guarantee of legal relics or live-game clears.",
+  "order": [
+    "SW",
+    "YG",
+    "Pearl",
+    "Aha"
+  ],
+  "seeds": [
+    17
+  ],
+  "budget_per_trial": {
+    "width": 12,
+    "seconds": 15.0,
+    "limit": 10000
+  },
+  "speed": "sheet",
+  "initial_hp_proxy": 75964885,
+  "score": "Percent of initial modeled boss HP proxy removed",
+  "states": 18768,
+  "model_clears": 1,
+  "rows": [
+    {
+      "pearl": "dreamlit",
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "speeds": [
+        185.0,
+        211.0,
+        172.0,
+        172.0
+      ],
+      "states": 2423,
+      "model_clears": 1,
+      "mean_score_pct": 100.0,
+      "trials": [
+        {
+          "seed": 17,
+          "status": "MODEL_CLEAR",
+          "verified": true,
+          "reason": "candidate",
+          "states": 2423,
+          "search_seconds": 0.747573,
+          "verify_seconds": 0.035397,
+          "score_pct": 100.0,
+          "remaining": 0,
+          "phase": 4,
+          "elapsed_av": 289.5322939866369,
+          "ultimates": [
+            4,
+            3,
+            6,
+            5
+          ],
+          "ebas": 11,
+          "scheduled_instants": 6
+        }
+      ]
+    },
+    {
+      "pearl": "eagle",
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "speeds": [
+        185.0,
+        211.0,
+        166.06,
+        172.0
+      ],
+      "states": 2925,
+      "model_clears": 0,
+      "mean_score_pct": 61.45757,
+      "trials": [
+        {
+          "seed": 17,
+          "status": "INCOMPLETE",
+          "verified": true,
+          "reason": "beam exhausted",
+          "states": 2925,
+          "search_seconds": 0.876358,
+          "verify_seconds": 0.025543,
+          "score_pct": 61.45757,
+          "remaining": 29278711,
+          "phase": 3,
+          "elapsed_av": 300,
+          "ultimates": [
+            3,
+            3,
+            6,
+            4
+          ],
+          "ebas": 8,
+          "scheduled_instants": 6
+        }
+      ]
+    },
+    {
+      "pearl": "dreamlit",
+      "delta": [
+        0.0,
+        0.0,
+        2.3,
+        0.0
+      ],
+      "speeds": [
+        185.0,
+        211.0,
+        174.3,
+        172.0
+      ],
+      "states": 3734,
+      "model_clears": 0,
+      "mean_score_pct": 42.29175,
+      "trials": [
+        {
+          "seed": 17,
+          "status": "INCOMPLETE",
+          "verified": true,
+          "reason": "beam exhausted",
+          "states": 3734,
+          "search_seconds": 1.120152,
+          "verify_seconds": 0.026011,
+          "score_pct": 42.29175,
+          "remaining": 43838009,
+          "phase": 2,
+          "elapsed_av": 300,
+          "ultimates": [
+            3,
+            3,
+            5,
+            3
+          ],
+          "ebas": 8,
+          "scheduled_instants": 5
+        }
+      ]
+    },
+    {
+      "pearl": "eagle",
+      "delta": [
+        0.0,
+        0.0,
+        2.3,
+        0.0
+      ],
+      "speeds": [
+        185.0,
+        211.0,
+        168.36,
+        172.0
+      ],
+      "states": 3178,
+      "model_clears": 0,
+      "mean_score_pct": 58.53418,
+      "trials": [
+        {
+          "seed": 17,
+          "status": "INCOMPLETE",
+          "verified": true,
+          "reason": "beam exhausted",
+          "states": 3178,
+          "search_seconds": 0.968176,
+          "verify_seconds": 0.027788,
+          "score_pct": 58.53418,
+          "remaining": 31499461,
+          "phase": 3,
+          "elapsed_av": 300,
+          "ultimates": [
+            3,
+            3,
+            6,
+            4
+          ],
+          "ebas": 8,
+          "scheduled_instants": 6
+        }
+      ]
+    },
+    {
+      "pearl": "dreamlit",
+      "delta": [
+        0.0,
+        0.0,
+        4.6,
+        0.0
+      ],
+      "speeds": [
+        185.0,
+        211.0,
+        176.6,
+        172.0
+      ],
+      "states": 3314,
+      "model_clears": 0,
+      "mean_score_pct": 46.40658,
+      "trials": [
+        {
+          "seed": 17,
+          "status": "INCOMPLETE",
+          "verified": true,
+          "reason": "beam exhausted",
+          "states": 3314,
+          "search_seconds": 1.18048,
+          "verify_seconds": 0.025547,
+          "score_pct": 46.40658,
+          "remaining": 40712181,
+          "phase": 3,
+          "elapsed_av": 300,
+          "ultimates": [
+            3,
+            3,
+            5,
+            4
+          ],
+          "ebas": 7,
+          "scheduled_instants": 6
+        }
+      ]
+    },
+    {
+      "pearl": "eagle",
+      "delta": [
+        0.0,
+        0.0,
+        4.6,
+        0.0
+      ],
+      "speeds": [
+        185.0,
+        211.0,
+        170.66,
+        172.0
+      ],
+      "states": 3194,
+      "model_clears": 0,
+      "mean_score_pct": 58.42773,
+      "trials": [
+        {
+          "seed": 17,
+          "status": "INCOMPLETE",
+          "verified": true,
+          "reason": "beam exhausted",
+          "states": 3194,
+          "search_seconds": 0.982386,
+          "verify_seconds": 0.024763,
+          "score_pct": 58.42773,
+          "remaining": 31580326,
+          "phase": 3,
+          "elapsed_av": 300,
+          "ultimates": [
+            3,
+            3,
+            5,
+            4
+          ],
+          "ebas": 8,
+          "scheduled_instants": 6
+        }
+      ]
+    }
+  ]
+}

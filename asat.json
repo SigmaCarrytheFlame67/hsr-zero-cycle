@@ -4,7 +4,7 @@
   "source": "https://www.youtube.com/watch?v=I097o7uXkRw",
   "unsupported": [
     "Clock reconstruction only. Unresolved enemy attacks use target none as a marker. All incoming damage is set to zero and some hit energy is unknown.",
-    "Boss faces, add survival and respawns, Meme timing, choice effects, crowd control, toughness and the script beyond the filmed route need encounter logic.",
+    "This generic clock file omits the encounter logic. See KING.md for the separate party-driven model and its assumptions.",
     "Himeko charge, action advance, knockdown and the timing of qualifying Elation attack events are not simulated by this stage file.",
     "Voracity and suppression use separate mechanics. The three phase HP values exclude Voracity. Elemental resistances and encounter damage modifiers need per-target rules."
   ],
@@ -39,8 +39,10 @@
       "Imaginary"
     ],
     "other_element_resistance": 0.2,
-    "corruption_4_final_phase_fraction": 0.4,
-    "corruption_source": "https://hsrtierlist.net/anomaly-arbitration/4-7",
+    "corruption_4_final_phase_fraction": 0.65,
+    "corruption_4_suppression_threshold": 0.8,
+    "corruption_4_suppression_ratio": {"ordinary": 0.5, "elation": 1.0},
+    "corruption_source": "https://raw.githubusercontent.com/DimbreathBot/TurnBasedGameData/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalModifier/GlobalModifier_Common_Gluttony.json",
     "delay_tag": 3033025,
     "opening_hp_loss": 0.5,
     "selected_buff": 3033095,
@@ -76,11 +78,11 @@
             "time": "1:01",
             "remaining": 255
           },
-          "notes": "One attack event on the observed branch."
+          "notes": "Four surviving Comediologists select four distinct targets on this branch. An AoE marker gives the same target set."
         },
         {
           "name": "Mocked Gaze",
-          "id": 801503001,
+          "id": 801503002,
           "speed": 140,
           "target": "single",
           "hit_energy": 10,
@@ -97,7 +99,7 @@
         },
         {
           "name": "Existential Farce",
-          "id": 801503002,
+          "id": 801503001,
           "after": "Mocked Gaze",
           "at": 0,
           "target": "aoe",

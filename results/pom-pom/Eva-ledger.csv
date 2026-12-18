@@ -1,0 +1,49 @@
+Step,Time,Event,Energy fit then delta,CB cumulative gain through 20 then delta,Fox percent then delta,Pool or change,Assumptions
+1,0:13,Entry,310.100,+50,129.21,?,Fit 50 external CB
+2,0:14,Fox,324.120,+64.02,35.05,=,10 base
+3,0:15-23,Technique Instant,422.260,+136.03,75.94,?,50 settlement plus 15 CB plus 5 base assumed
+4,0:24,E1 Elation,450.300,+158.04,87.63,11,15 CB plus 5 base; split of rows 3-4 inferred
+5,0:27,Hit YG,450.300,+158.04,87.63,11,No assumed Eva gain
+6,0:28,Steam Wash,450.300,+158.04,87.63,11,Same
+7,0:30,Eva U1,217.310,+165.05,90.55,?,5 base refund
+8,0:35,Pearl U on YG,231.330,+175.05,96.39,?,10 assumed transfer
+9,0:40,YG Basic,262.875,+197.55,109.53,temporary +60 and Basic +3,22.5 additional fit incl other transfers
+10,0:44,Fox then E1,304.935,+233.58,27.06,?,15.37 percent just after Fox before E1
+11,0:46,Fire field,304.935,+233.58,27.06,=,Timing of E1 uncertain
+12,0:47,Pommy,304.935,+233.58,27.06,=,No direct change assumed
+13,0:49,YG U,304.935,+233.58,27.06,+5,Temporary Pearl bonuses expire separately
+14,0:51,Instant begins,304.935,+233.58,27.06,Fixed 40 separate,Before actions
+15,1:04,Eva Elation before settlement,332.975,+255.59,38.74,?,20 base equivalent
+16,1:05,Settlement and Aha U,473.175,+355.59,97.16,?,100 CB hypothesis
+17,1:05-10,Adds die and Pommy,=,=,=,?,Kill Energy unknown
+18,1:10,Steam Wash ends,=,=,=,=,No direct gain assumed
+19,1:12,Eva U2,240.185,+362.60,100.08,?,Assumes no kill gain or Fox spend
+20,1:18,Eva U3,7.195,+369.61,103.00,?,Fox pending
+21,1:23,Pommy break,=,=,=,=,Before refill
+22,1:25,Refill,>=240,?, ?,?,Refill treatment unknown
+23,1:27,Fox and E1,+42.06 gross,+36.03,-82.475 pp,?,Before clipping
+24,1:31,Eva U4,-232.99 plus bank,+7.01,+2.921 pp,?,Conditional on no clipping
+25,1:36,Aha U2,?, ?, ?,?,No automatic grant assumed
+26,1:49,AoE,+14.02 gross,+14.02,+5.842 pp,+2 assumed,Assumes 10 base
+27,1:54,Boss second move,?, ?, ?,?,Unknown
+28,1:56,Aha Skill Eva,?, ?, ?,103,Pool preserved
+29,2:01,Eva Skill,+42.06 gross,+42.06,+17.525 pp,113,Before expiry or other triggers
+30,2:04,YG U,=,=,=,118,Direct gains only
+31,2:08,Pearl U Eva,+14.02 gross,+10,+5.842 pp,=,Assumes 10 transfer
+32,2:08-22,Instant,+168.24 gross,+122.01,+70.10 pp,Fixed 40 separate,If same three transfers and Eva skill; excludes other effects
+33,2:22,Extra Skill,+84.12 gross,+72.06,+35.05 pp,+70 gross,30 temporary CB plus Skill; remove temporary after turn subject to retention
+34,2:28,Fields,?, ?, ?,?,Expiries unresolved
+35,2:33,Pommy,=,=,=,=,Direct only
+36,2:34,Eva U1,-232.99 plus bank,+7.01,+2.921 pp,?,Direct only
+37,2:41,Pommy,=,=,=,=,Direct only
+38,2:45,Pommy,=,=,=,=,Direct only
+39,2:47,Pommy tentative,=,=,=,=,Direct only
+40,2:47,Eva U2,-232.99 plus bank,+7.01,+2.921 pp,?,Direct only
+41,2:49,Add kill and Steam Wash,?, ?, ?,?,Kill attribution uncertain
+42,2:52,Pommy,=,=,=,=,Direct only
+43,2:54,Eva U3,-232.99 plus bank,+7.01,+2.921 pp,?,Direct only
+44,3:01,Eva Skill,+42.06 gross,+42.06,+17.525 pp,+10,Before expiries
+45,3:03,Pommy break,=,=,=,=,Before refill
+46,3:04,Refill,>=240,?, ?,?,Ult available
+47,3:09,Eva U4,-232.99 plus bank,+7.01,+2.921 pp,?,If battle continues
+48,3:22,Result,?, ?, ?,?,4000 points
