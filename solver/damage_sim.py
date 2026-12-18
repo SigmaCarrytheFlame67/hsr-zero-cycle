@@ -144,17 +144,17 @@ def cb_held(at, expiry):
 # The other two change one rule each where the counter disagrees; they are hypotheses, named as such.
 SCENARIOS = {
     "as written": {"cb_expiry": True, "yg_pen_p1": True,
-                   "why": "Every rule as the wiki and kit text state it: each CB gain lasts 2 of Evanescia's turns; "
-                          "Yao Guang's 0:49 Ult RES PEN is still up at 1:12-1:31 (no ally turn of hers ticks it)."},
+                   "why": "Every rule as documented. Each CB gain lasts 2 of Evanescia's turns (wiki; Party Trick too). "
+                          "Yao Guang's Ult RES PEN ticks on the holder's own turns: the game-data modifier "
+                          "G_MAvatar_YaoGuang_00_Skill03_AllDamageTypePenetrate has no special countdown setting. So "
+                          "it is still up at 1:12-1:31, since Evanescia takes no turn between 0:49 and 2:01."},
     "CB kept": {"cb_expiry": False, "yg_pen_p1": True,
-                "why": "Hypothesis: CB held while the Path is ascended (Party Trick) does not expire, so the Ult "
-                       "counts everything gained. The counter supports it: with it, each phase-2 Ult's bounce and "
-                       "extra hit are off by the same factor, so the leftover is not a CB effect."},
+                "why": "Diagnostic, CONTRADICTED by the wiki: CB/Party Trick never expires. It shows how much of the "
+                       "phase-2 gap Evanescia's Punchline could cover at most."},
     "CB kept, no P1 RES PEN": {"cb_expiry": False, "yg_pen_p1": False,
-                               "why": "Hypothesis on top of 'CB kept': Yao Guang's +20% RES PEN from the 0:49 Ult is "
-                                      "gone by phase-1 Ults 2-4 but up in phase 2. It accounts for most of the common "
-                                      "phase-2 factor and brings the build-only Elation constant within 2% of the "
-                                      "anchor. Why it would be gone is not known."},
+                               "why": "Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao "
+                                      "Guang's RES PEN from phase-1 Ults 2-4. It lands phase-2 Ult 3 within 2%, but "
+                                      "that RES PEN should still be up then, so this is not the explanation."},
 }
 AS_WRITTEN = SCENARIOS["as written"]
 
@@ -266,6 +266,13 @@ def predict(label, target="boss", sc=AS_WRITTEN):
             "lone_total": aoe + bounces(1) * bounce + extra}
 
 
+def ceiling_bounce(label, sc=AS_WRITTEN):
+    """Bounce on the boss if Evanescia's Punchline were at its 6.0 ceiling (infinite CB): no CB rule can do better."""
+    p = predict(label, sc=sc)
+    boost = BOOST if MEASURED[label][5] else 1.0
+    return boost * (BOUNCE[0] * p["D"] + BOUNCE[1] * p["L"] * 6.0 / p["f"]["punch"])
+
+
 def table(sc=AS_WRITTEN):
     rows = []
     for u in ULTS:
@@ -311,8 +318,10 @@ def markdown():
            "x3.7762, measured x3.7770.",
            "- **Mushy's debuff counts once per wearer** (3 x 10%, Elation DMG taken +88% in all): the extra hit is "
            "predicted x3.40426, measured x3.40431. With one shared +10% it would be x3.545.",
-           "- **The extra hit is an Elation hit that the x2.5 boost and Evanescia's CB do not touch.** Its identity is "
-           "still open; Yao Guang's Great Boon fits best (it recurs on every attack).",
+           "- **The extra hit is Yao Guang's Great Boon**: 1 hit of 20% Elation DMG of the attacker's Type on a random target "
+           "hit, after every ally attack, using the higher of the two Elations. The x2.5 boost doesn't touch it, and "
+           "its Punchline uses **Yao Guang's** CB. Her CB isn't tracked, so phase-2 extra-hit predictions carry "
+           "phase 1's Yao Guang Punchline.",
            "- **The Punchline multiplier uses the CB from `transcript.py`.** Phase-1 Ult 3 -> Ult 4 needs x1.1017 on "
            "Elation; CB 638 -> 1,105 gives x1.1023.", ""]
     for title, exp in SCENARIOS.items():
@@ -336,6 +345,8 @@ def markdown():
         out += ["", f"- Phase-1 Ult 4 total: predicted {p1:,.0f}, counter 11,115,260 (x{11_115_260 / p1:.4f}).",
                 f"- Phase-2 Ult 4 total on a lone boss: predicted {p2:,.0f}; the boss had {P2_NEED:,.0f} left (58%), "
                 f"so it {'kills' if p2 >= P2_NEED else 'does NOT kill'}.",
+                f"- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: {ceiling_bounce('Phase 2 Ult 3', exp):,.0f} "
+                f"against 165,175 measured: a factor of x{165_175 / ceiling_bounce('Phase 2 Ult 3', exp):.3f} is still missing.",
                 f"- Build-only constants against the anchored ones: direct K_D {kdb:,.0f} vs {kd:,.0f} (x{kd / kdb:.3f}); "
                 f"Elation K_L {klb:,.0f} vs {kl:,.0f} (x{kl / klb:.3f}).", ""]
     out += ["## Effects active at each Ult (as written)", ""]

@@ -7,12 +7,12 @@ Only Evanescia's own fixed stats are anchored: one constant for direct damage an
 Rules every scenario shares, each checked by a counter reading:
 - **Steadfast Safeguard and Safeguard Breach** (wiki): Ult 3 -> Ult 4 on direct hits is predicted x3.7762, measured x3.7770.
 - **Mushy's debuff counts once per wearer** (3 x 10%, Elation DMG taken +88% in all): the extra hit is predicted x3.40426, measured x3.40431. With one shared +10% it would be x3.545.
-- **The extra hit is an Elation hit that the x2.5 boost and Evanescia's CB do not touch.** Its identity is still open; Yao Guang's Great Boon fits best (it recurs on every attack).
+- **The extra hit is Yao Guang's Great Boon**: 1 hit of 20% Elation DMG of the attacker's Type on a random target hit, after every ally attack, using the higher of the two Elations. The x2.5 boost doesn't touch it, and its Punchline uses **Yao Guang's** CB. Her CB isn't tracked, so phase-2 extra-hit predictions carry phase 1's Yao Guang Punchline.
 - **The Punchline multiplier uses the CB from `transcript.py`.** Phase-1 Ult 3 -> Ult 4 needs x1.1017 on Elation; CB 638 -> 1,105 gives x1.1023.
 
 ## Scenario: as written
 
-Every rule as the wiki and kit text state it: each CB gain lasts 2 of Evanescia's turns; Yao Guang's 0:49 Ult RES PEN is still up at 1:12-1:31 (no ally turn of hers ticks it).
+Every rule as documented. Each CB gain lasts 2 of Evanescia's turns (wiki; Party Trick too). Yao Guang's Ult RES PEN ticks on the holder's own turns: the game-data modifier G_MAvatar_YaoGuang_00_Skill03_AllDamageTypePenetrate has no special countdown setting. So it is still up at 1:12-1:31, since Evanescia takes no turn between 0:49 and 2:01.
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -27,11 +27,12 @@ Every rule as the wiki and kit text state it: each CB gain lasts 2 of Evanescia'
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
 - Phase-2 Ult 4 total on a lone boss: predicted 10,255,600; the boss had 13,473,167 left (58%), so it does NOT kill.
+- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 156,659 against 165,175 measured: a factor of x1.054 is still missing.
 - Build-only constants against the anchored ones: direct K_D 8,366 vs 14,355 (x1.716); Elation K_L 25,690 vs 22,361 (x0.870).
 
 ## Scenario: CB kept
 
-Hypothesis: CB held while the Path is ascended (Party Trick) does not expire, so the Ult counts everything gained. The counter supports it: with it, each phase-2 Ult's bounce and extra hit are off by the same factor, so the leftover is not a CB effect.
+Diagnostic, CONTRADICTED by the wiki: CB/Party Trick never expires. It shows how much of the phase-2 gap Evanescia's Punchline could cover at most.
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -46,11 +47,12 @@ Hypothesis: CB held while the Path is ascended (Party Trick) does not expire, so
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
 - Phase-2 Ult 4 total on a lone boss: predicted 12,383,838; the boss had 13,473,167 left (58%), so it does NOT kill.
+- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 156,659 against 165,175 measured: a factor of x1.054 is still missing.
 - Build-only constants against the anchored ones: direct K_D 8,366 vs 14,355 (x1.716); Elation K_L 25,690 vs 22,361 (x0.870).
 
 ## Scenario: CB kept, no P1 RES PEN
 
-Hypothesis on top of 'CB kept': Yao Guang's +20% RES PEN from the 0:49 Ult is gone by phase-1 Ults 2-4 but up in phase 2. It accounts for most of the common phase-2 factor and brings the build-only Elation constant within 2% of the anchor. Why it would be gone is not known.
+Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Guang's RES PEN from phase-1 Ults 2-4. It lands phase-2 Ult 3 within 2%, but that RES PEN should still be up then, so this is not the explanation.
 
 | Ult | Target | Toughness | Safeguard | DMG taken, direct | DMG taken, Elation | RES PEN | Elation bonus | CB held | Punchline | Predicted bounce | Measured bounce | Measured ÷ predicted | Predicted extra | Measured extra | Measured ÷ predicted |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -65,6 +67,7 @@ Hypothesis on top of 'CB kept': Yao Guang's +20% RES PEN from the 0:49 Ult is go
 
 - Phase-1 Ult 4 total: predicted 11,119,667, counter 11,115,260 (x0.9996).
 - Phase-2 Ult 4 total on a lone boss: predicted 14,447,811; the boss had 13,473,167 left (58%), so it kills.
+- Phase-2 Ult 3 bounce with Evanescia's Punchline at its 6.0 ceiling: 182,768 against 165,175 measured: a factor of x0.904 is still missing.
 - Build-only constants against the anchored ones: direct K_D 8,366 vs 16,747 (x2.002); Elation K_L 25,690 vs 26,087 (x1.015).
 
 ## Effects active at each Ult (as written)

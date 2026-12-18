@@ -33,16 +33,15 @@ class Phase1(unittest.TestCase):
 
 
 class Phase2(unittest.TestCase):
-    def test_kept_cb_leaves_one_common_factor_on_bounce_and_extra(self):
-        for label, mb, mx in (("Phase 2 Ult 3", 165_175, 60_298),):
-            p = S.predict(label, sc=KEPT)
-            self.assertAlmostEqual((mb / p["bounce"]) / (mx / p["extra"]), 1, delta=0.01)
+    def test_documented_rules_cannot_reach_phase2_ult3_even_at_the_punchline_ceiling(self):
+        # With Evanescia's Punchline at 6.0 (any CB rule at all), a phase-2 factor of more than x1.05 is still missing.
+        self.assertGreater(165_175 / S.ceiling_bounce("Phase 2 Ult 3", AS_WRITTEN), 1.05)
 
-    def test_as_written_cb_expiry_splits_bounce_from_extra(self):
-        p = S.predict("Phase 2 Ult 3", sc=AS_WRITTEN)
-        self.assertGreater((165_175 / p["bounce"]) / (60_298 / p["extra"]), 1.3)
+    def test_yg_respen_is_up_at_phase1_ults_as_written(self):
+        for label in ("Phase 1 Ult 2", "Phase 1 Ult 3", "Phase 1 Ult 4"):
+            self.assertIn("yg_respen", S.ults()[label][1]["effects"])
 
-    def test_no_p1_respen_scenario_lands_phase2_ult3_within_two_percent_and_kills(self):
+    def test_contradicted_no_p1_respen_diagnostic_still_reproduces_numbers(self):
         p = S.predict("Phase 2 Ult 3", sc=NO_PEN)
         self.assertAlmostEqual(165_175 / p["bounce"], 1, delta=0.02)
         self.assertAlmostEqual(60_298 / p["extra"], 1, delta=0.025)
