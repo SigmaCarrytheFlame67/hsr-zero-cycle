@@ -215,7 +215,7 @@ def replay(sc=AS_WRITTEN):
                 "safeguard": not f.broken, "breach": f.broken,
                 "vuln_all": f.bucket("vuln_all"), "vuln_el": f.bucket("vuln_el"),
                 "res_pen": f.bucket("res_pen"), "elation": f.bucket("elation"),
-                "def_ignore": 0.24 if f.ascended else 0.10,
+                "def_ignore": 0.24 if f.ascended else 0.0,   # Evanescia ascension trace (E2-enhanced) from 1:05; none before
                 "cb": cb_held(sec(t), sc["cb_expiry"]), "effects": sorted(f.active),
             }
 
