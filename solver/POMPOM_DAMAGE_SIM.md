@@ -81,7 +81,7 @@ Diagnostic, CONTRADICTED by the game data (see 'as written'): also drops Yao Gua
 - **Phase 2 Ult 3:** dreamlit, emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
 - **Phase 2 Ult 4:** dreamlit, emanator, fox, mushy_aha, mushy_pearl, mushy_yg, ruinous, sig, woe, yg_respen
 
-Build used (builds.py): ATK 3206, in-combat CRIT DMG 371.1%, Elation before Emanator/Dreamlit 138.82%; boss DEF 1100, DEF ignore 24% (+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, Go Banana +50% DMG Boost on Ult hits, no orb. K_D above 1 is DMG Boost the build does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.
+Build used (builds.py): ATK 3206, in-combat CRIT DMG 371.1%, Elation before Emanator/Dreamlit 138.82%; boss DEF 1100, DEF ignore 24% (+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, Go Banana +50% DMG Boost on Ult hits. Evanescia's orb and boots are ATK% (user), already in the 3206 panel ATK, so relics add no DMG%. K_D above 1 is DMG Boost the model is missing; Elation ignores DMG Boost, so K_L should be 1.
 
 ## Effect sources
 

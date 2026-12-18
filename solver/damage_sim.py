@@ -370,8 +370,8 @@ def markdown():
                    f"{'; Steam Wash (Lasting Antibac) on' if st['steam'] else ''}")
     out += ["", f"Build used (builds.py): ATK {builds.EVA['atk']}, in-combat CRIT DMG {builds.eva_crit_dmg():.1%}, "
             f"Elation before Emanator/Dreamlit {EL_BASE:.2%}; boss DEF 1100, DEF ignore 24% "
-            "(+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, Go Banana +50% DMG Boost on Ult hits, no orb. "
-            "K_D above 1 is DMG Boost the build does not list (the orb and anything else); Elation ignores DMG Boost, so K_L should be 1.", "",
+            "(+20% Yao Guang E1 on Elation), Aha E1 merrymake 15%, Go Banana +50% DMG Boost on Ult hits. Evanescia's orb and boots are ATK% (user), already in the 3206 panel ATK, "
+            "so relics add no DMG%. K_D above 1 is DMG Boost the model is missing; Elation ignores DMG Boost, so K_L should be 1.", "",
             "## Effect sources", ""]
     out += [f"- `{n}`: {v[4]}" for n, v in EFFECTS.items()]
     out += ["- Steadfast Safeguard: -50% DMG taken until Weakness Break, back at the phase change (wiki; `AllDamageReduce`).",

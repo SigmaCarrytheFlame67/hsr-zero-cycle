@@ -120,7 +120,7 @@ The model uses Evanescia at 3206 ATK and 70.3% / 277.1% panel stats. In combat:
 2. **The remaining ×1.49 on Elation hits and ×2.92 on direct hits.** Candidates not yet in the model:
    - **"Aha's Big Help" (MazeBuff 3034013),** the event buff for corroded stages: +300 ATK, +30% CRIT DMG,
      +12 SPD. Its activation in this run is unconfirmed. With it, the gaps are 1.38 and 2.51.
-   - **Evanescia's Physical DMG% orb.** It isn't shown on the panel, and it affects direct hits only.
+   - ~~Evanescia's Physical DMG% orb.~~ Ruled out: her orb and boots are ATK% (user, 2026-12-18), already counted in the 3206 panel ATK.
    - The Party Trick form of the Punchline multiplier while ascended.
 3. **The extra hit** (47,463 in phase-1 Ults 2 and 3) is not identified.
    - In phase-1 Ult 4 and phase-2 Ults 1 and 3 it scales by 0.905 of the bounce's factor every time.
