@@ -1996,7 +1996,7 @@ class UniversalSim:
                 self.declined_mask = 0
                 self._start_turn(u, extra=True, kind=kind)
                 return
-            cands = [(self.gauge[i] / self.spd[i], self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
+            cands = [(self.gauge[i] / self.spd[i], -self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
             if self.n_elation > 0:
                 cands.append((self.aha_gauge / self.aha_spd, 0, "aha", -1))
             if self.robin_fever and self.robin_slot >= 0:
