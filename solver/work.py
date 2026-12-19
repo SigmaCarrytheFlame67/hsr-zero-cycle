@@ -13,12 +13,12 @@ out=[]
 for t,label,target,boosted,hits in P.VIDEO:
     f=factors(label,target); k=P.BOOST if boosted else 1.0
     common=(1+f["cd"])*f["res"]*f["red"]*f["tough"]
-    reg=B.EVA["atk"]*common*f["defd"]*f["vuln"]*1.5
+    reg=B.eva_atk()*common*f["defd"]*f["vuln"]*1.5
     ela=S.E80*common*f["defe"]*f["vuln_e"]*(1+f["el"])*f["punch"]*1.15
     out.append(f"### {t} {label} on {target}"+(" (x2.5 Party Trick boost)" if boosted else ""))
     out.append("")
     out.append("| Factor | Regular hit | Elation hit |\n|---|---:|---:|")
-    out.append(f"| Base | ATK {B.EVA['atk']} | 7535.107 (lvl-80 Elation base) |")
+    out.append(f"| Base | ATK {B.eva_atk()} (3206 + 300 Big Help) | 7535.107 (lvl-80 Elation base) |")
     out.append(f"| x (1 + CRIT DMG) | 1 + {f['cd']:.3f} = {1+f['cd']:.3f} | {1+f['cd']:.3f} |")
     out.append(f"| x DEF | 1000/(1000+1100x(1-{f['ign']:.2f})) = {f['defd']:.4f} | ignore {f['ign']+0.2:.2f} (+YG E1 20%) = {f['defe']:.4f} |")
     out.append(f"| x RES | 1 + {f['res']-1:.2f} PEN = {f['res']:.2f} | {f['res']:.2f} |")

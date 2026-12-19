@@ -296,3 +296,39 @@ roughly +33.5% CRIT DMG and roughly +8.6% extra on regular-hit damage (ATK, or a
 that isn't in `builds.py` or anywhere we've found in the game data for this team.
 
 Still unresolved, still worth a screenshot of Evanescia's in-battle panel if one exists in the video.
+
+---
+
+## 12. SOLVED (2026-12-18): the missing factor was "Aha's Big Help"
+
+The record run is in a special event that adds the stage buff **"Aha's Big Help"** (MazeBuff 3034013,
+`ChallengePeakBattle_GluttonyAbility_BUFF_LV3`; the user confirmed it's present). Game text: "increases all
+allies' ATK by 300, DEF by 240, Max HP by 600, SPD by 12, and CRIT DMG by 30%." (LV1: 150/120/300/0/15%;
+LV2: 150/120/300/8/15%; LV3 is the one that fits.) It's not in the before-battle panels, so it goes on top:
+
+- **ATK +300:** Evanescia's ATK is 3,506 in combat. That's the regular-only ×1.086 the fit found (3,506 / 3,206 = 1.094).
+- **CRIT DMG +30%:** the missing CRIT DMG. It also raises her Elation by 6%, through 20% of CRIT DMG.
+- **SPD +12:** Yao Guang goes from 177 to 189 SPD, so her Elation rises by 12% (her SPD trace), and her Zone passes
+  20% of that on to Evanescia (+2.4% Elation). That closed the last 1% on the Elation hits.
+
+**Phase 1 now, from the build alone (nothing fitted):**
+
+| Time | Hit | Computed | Video | Video ÷ computed |
+|---|---|---:|---:|---:|
+| 0:30 Ult 1 | AoE, regular | 6,948 | 6,952 | 1.001 |
+| 0:30 Ult 1 | AoE, Elation | 25,529 | 25,535 | 1.000 |
+| 0:30 Ult 1 | 1 bounce, regular | 5,211 | 5,212 | 1.000 |
+| 0:30 Ult 1 | 1 bounce, Elation | 29,784 | 29,791 | 1.000 |
+| 1:12 Ult 2 | 1 bounce | 116,862 | 116,366 | 0.996 |
+| 1:18 Ult 3 | AoE | 108,189 | 108,233 | 1.000 |
+| 1:18 Ult 3 | 1 bounce | 117,600 | 117,650 | 1.000 |
+| 1:31 Ult 4 | AoE | 1,016,167 | 1,016,205 | 1.000 |
+| 1:31 Ult 4 | 1 bounce | 1,104,145 | 1,104,164 | 1.000 |
+
+**Still open:**
+- **Ult 2 is 0.43% high.** That's about 14 less Certified Banger held at 1:12 than the transcript has.
+- **The +12 SPD goes on every ally:** Evanescia 123, Yao Guang 189, Aha 150, Pearl 178. The route ledger
+  (`pompom.py`) still uses the panel speeds, so the action order and the Energy/CB transcript should be rechecked
+  with the in-combat speeds.
+- **Aha reaches 150 SPD, which triggers his trace for +150% Elation** (instead of +120%). That matters for Aha's
+  own damage and for phase 2.
