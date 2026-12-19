@@ -727,6 +727,15 @@ class UniversalSim:
         if temp:
             self.temp_cb_unit = i
             self.temp_cb_amt += amt
+            if i == self.eva_slot:
+                if self.ascend > 0:
+                    self.eva_party += amt
+                if couple:
+                    self.gain_energy(i, min(100, amt), couple=False)
+            elif self.eva_slot >= 0 and couple:
+                # Evanescia A2 Watch All Revels: 50% (+50% of that at E2 => 75%) of teammates' CB gain
+                mult = 0.75 if self.units[self.eva_slot].eidolon >= 2 else 0.50
+                self.gain_cb(self.eva_slot, int(mult * amt), couple=True)
         else:
             dur = 3 if i == self.yg_slot else 2
             self.cb_layers[i].append([amt, dur])
@@ -736,8 +745,9 @@ class UniversalSim:
                 if couple:
                     self.gain_energy(i, min(100, amt), couple=False)
             elif self.eva_slot >= 0 and couple:
-                # Evanescia A2 Watch All Revels: +50% of teammates' CB gain
-                self.gain_cb(self.eva_slot, int(0.5 * amt), couple=True)
+                # Evanescia A2 Watch All Revels: 50% (+50% of that at E2 => 75%) of teammates' CB gain
+                mult = 0.75 if self.units[self.eva_slot].eidolon >= 2 else 0.50
+                self.gain_cb(self.eva_slot, int(mult * amt), couple=True)
 
     def gain_mmr(self, amt: int):
         if amt <= 0 or self.sw_slot < 0:
@@ -1029,7 +1039,7 @@ class UniversalSim:
         wbe = 1.50 if self.dahlia_zone > 0 else 1.0
         eff_tough = tough_dmg * wbe
         bypass_weak = (unit == self.himeko_slot) or (el in ("Physical", "Fire", "Quantum", "Imaginary")) or (self.dahlia_wilt > 0)
-        self._apply_dmg(target, dmg, tough_dmg=eff_tough if (target == "boss" and bypass_weak) else 0.0)
+        self._apply_dmg(target, dmg, tough_dmg=eff_tough if (target == "boss" and bypass_weak) else 0.0, killer=unit)
         # The Dahlia Zone Super Break conversion (even while unbroken!)
         if self.dahlia_slot >= 0 and self.dahlia_zone > 0 and eff_tough > 0 and target == "boss" and self.boss_hp > 0:
             de = self.units[self.dahlia_slot].eidolon
@@ -1046,7 +1056,7 @@ class UniversalSim:
             self.robin_e1_tally += dmg
         return dmg
 
-    def _apply_dmg(self, target: str | Add, dmg: float, tough_dmg: float = 0.0, bypass_wp: bool = False):
+    def _apply_dmg(self, target: str | Add, dmg: float, tough_dmg: float = 0.0, bypass_wp: bool = False, killer: int = -1):
         if target == "boss":
             if self.boss_hp <= 0:
                 return
@@ -1075,6 +1085,8 @@ class UniversalSim:
                 target.ff = False
                 self.converging = True
                 self.pending_pommy += 1
+                if killer >= 0:
+                    self.gain_energy(killer, 10.0)
 
     def _break_boss(self):
         self.broken = True
@@ -1373,8 +1385,7 @@ class UniversalSim:
                 self.eva_fox_acc -= 240.0
                 ev = self.eva_slot
                 self.fox_vuln = 3
-                e1_tag = " + E1 Elation Skill" if self.units[ev].eidolon >= 1 else ""
-                self._log(f"[FuA] Evanescia: Master Fox{e1_tag}")
+                self._log("[FuA] Evanescia: Master Fox")
                 live = self.live_targets()
                 if live:
                     pts = self.cb(ev)
@@ -1385,8 +1396,16 @@ class UniversalSim:
                     self._tally_adds(live, True)
                     self._post_attack_procs(ev, live)
                 self.gain_energy(ev, 10.0)
-                # E1: after Master Fox attacks, trigger 1 standalone Elation Skill
+                if self.boss_hp <= 0:
+                    if self.phase == 1:
+                        self._spawn_phase(2)
+                    else:
+                        self.cleared = True
+                        break
+                # E1: after Master Fox attacks, trigger 1 standalone Elation Skill (separate FuA;
+                # if Master Fox cleared Phase 1, E1 Elation Skill fires into Phase 2!)
                 if self.units[ev].eidolon >= 1 and not self.cleared:
+                    self._log("[FuA] Evanescia: E1 Elation Skill")
                     if self.units[ev].cone_name == "Until the Flowers Bloom Again":
                         self.eva_cone_vuln = 2
                     lv2 = self.live_targets()
@@ -1960,13 +1979,24 @@ class UniversalSim:
     def _end_turn(self, i: int, extra: bool = False):
         if extra:
             if self.temp_cb_unit == i:
+                ended_temp = self.temp_cb_amt
                 self.temp_cb_unit = -1
                 self.temp_cb_amt = 0
                 self.points = max(0, self.points - self.temp_pl_amt)
                 self.temp_pl_amt = 0
+                # Evanescia A6 Best All Blooms: when a teammate's Certified Banger ends, convert 50% (100% at E2)
+                if self.eva_slot >= 0 and i != self.eva_slot and ended_temp > 0:
+                    mult = 1.0 if self.units[self.eva_slot].eidolon >= 2 else 0.50
+                    self.gain_cb(self.eva_slot, int(mult * ended_temp), couple=True)
+                    self._resolve_triggers()
             return
         if i not in (self.pe_slot, self.eva_slot):
+            expired_cb = sum(a for a, d in self.cb_layers[i] if d <= 1)
             self.cb_layers[i] = [[a, d - 1] for a, d in self.cb_layers[i] if d > 1]
+            if self.eva_slot >= 0 and expired_cb > 0:
+                mult = 1.0 if self.units[self.eva_slot].eidolon >= 2 else 0.50
+                self.gain_cb(self.eva_slot, int(mult * expired_cb), couple=True)
+                self._resolve_triggers()
         if self.respen[i] > 0:
             self.respen[i] -= 1
         if i == self.yg_slot and self.fortune > 0:
