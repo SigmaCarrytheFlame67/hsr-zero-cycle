@@ -161,6 +161,17 @@ def all_characters() -> list[dict]:
         def_cd = round(base["crit_dmg"] + trace_stats.get("CriticalDamageBase", 0.0) + 0.90, 3)
         def_atk = round((base["atk"] + 500.0) * (1.0 + trace_stats.get("AttackAddedRatio", 0.0) + 0.45) + 352.0, 0)
         def_def = round((base["def"] + 450.0) * (1.0 + trace_stats.get("DefenceAddedRatio", 0.0) + 0.30) + 100.0, 0)
+        def_hp = round((base["hp"] + 1050.0) * (1.0 + trace_stats.get("HPAddedRatio", 0.0) + 0.20) + 705.0, 0)
+        elem_trace_dmg = sum(v for k, v in trace_stats.items() if k.endswith("AddedRatio") and any(
+            e in k for e in ("Physical", "Fire", "Ice", "Thunder", "Wind", "Quantum", "Imaginary")
+        ))
+        def_dmg_bonus = round((elem_trace_dmg + (0.0 if path in ("Harmony", "Preservation", "Abundance") else 0.3888)) * 100.0, 1)
+        def_err = 119.4 if (cid in ("1502", "1503") or path in ("Harmony", "Preservation", "Abundance")) else 100.0
+        hp_scaling = (
+            trace_stats.get("HPAddedRatio", 0.0) > 0.0
+            and trace_stats.get("AttackAddedRatio", 0.0) == 0.0
+            and path not in ("Preservation",)
+        ) or name.lower() in ("blade", "mydei", "castorice", "tribbie", "hyacine", "jingliu")
 
         out.append(
             {
@@ -173,6 +184,7 @@ def all_characters() -> list[dict]:
                 "base_stats": base,
                 "trace_stats": trace_stats,
                 "skill_profile": skill_prof,
+                "hp_scaling": hp_scaling,
                 "full_kit": cid in FULL_KIT_CHARS,
                 "default_panel": {
                     "spd": def_spd,
@@ -180,6 +192,9 @@ def all_characters() -> list[dict]:
                     "cd": def_cd,
                     "atk": def_atk,
                     "defense": def_def,
+                    "hp": def_hp,
+                    "dmg_bonus": def_dmg_bonus,
+                    "err": def_err,
                 },
             }
         )
@@ -289,6 +304,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Ever-Glorious Magical Girl"),
                     "planar_id": find_id_by_name(pln, "Punklorde Stage Zero"),
                     "spd": 181.0, "cr": 66.1, "cd": 219.5, "atk": 1500.0, "defense": 1400.0,
+                    "hp": 3400.0, "dmg_bonus": 38.9, "err": 100.0,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Yao Guang"),
@@ -298,6 +314,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Diviner of Distant Reach"),
                     "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
                     "spd": 201.0, "cr": 71.0, "cd": 79.8, "atk": 1800.0, "defense": 1400.0,
+                    "hp": 4200.0, "dmg_bonus": 0.0, "err": 124.4,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Sparxie"),
@@ -307,6 +324,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Ever-Glorious Magical Girl"),
                     "planar_id": find_id_by_name(pln, "City of Converging Stars"),
                     "spd": 140.0, "cr": 80.5, "cd": 164.1, "atk": 2055.0, "defense": 1000.0,
+                    "hp": 3300.0, "dmg_bonus": 38.9, "err": 100.0,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Pearl"),
@@ -316,6 +334,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
                     "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
                     "spd": 178.0, "cr": 10.8, "cd": 55.8, "atk": 1500.0, "defense": 1531.0,
+                    "hp": 3600.0, "dmg_bonus": 0.0, "err": 124.4,
                 },
             ],
         },
@@ -332,6 +351,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
                     "planar_id": find_id_by_name(pln, "Punklorde Stage Zero"),
                     "spd": 111.0, "cr": 70.3, "cd": 277.1, "atk": 3206.0, "defense": 1000.0,
+                    "hp": 3400.0, "dmg_bonus": 38.9, "err": 140.2,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Yao Guang"),
@@ -341,6 +361,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Diviner of Distant Reach"),
                     "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
                     "spd": 177.0, "cr": 84.2, "cd": 92.7, "atk": 1800.0, "defense": 1400.0,
+                    "hp": 4200.0, "dmg_bonus": 0.0, "err": 124.4,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Aeon ★ Aha"),
@@ -350,6 +371,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
                     "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
                     "spd": 138.0, "cr": 78.8, "cd": 181.2, "atk": 1800.0, "defense": 1200.0,
+                    "hp": 3500.0, "dmg_bonus": 38.9, "err": 105.0,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Pearl"),
@@ -359,6 +381,7 @@ def presets() -> list[dict]:
                     "cavern_id": find_id_by_name(cav, "Dreamlit Actor"),
                     "planar_id": find_id_by_name(pln, "Broken Keel"),
                     "spd": 166.0, "cr": 5.0, "cd": 77.2, "atk": 1500.0, "defense": 3071.0,
+                    "hp": 3600.0, "dmg_bonus": 0.0, "err": 119.4,
                 },
             ],
         },
