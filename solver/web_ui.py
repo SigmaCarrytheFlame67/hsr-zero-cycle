@@ -102,6 +102,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .rng-bar { display: none; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; padding: 6px 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; color: var(--muted); }
   .rng-bar select { font-size: 11px; padding: 3px 6px; }
   .sw-disclaimer { display: none; padding: 8px 12px; border-radius: 8px; background: rgba(251,191,36,0.10); border: 1px solid rgba(251,191,36,0.38); color: #fde68a; font-size: 12px; line-height: 1.45; }
+  .spd-disclaimer { padding: 8px 12px; border-radius: 8px; background: rgba(99,102,241,0.10); border: 1px solid rgba(99,102,241,0.35); color: #c7d2fe; font-size: 12px; line-height: 1.45; }
   .slot-flags { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
   .slot-flags label { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }
   .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
@@ -190,6 +191,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
 <main>
   <div class="team-grid" id="team-grid"></div>
+  <div class="spd-disclaimer" id="spd-disclaimer">
+    <strong>Decimal SPD Note:</strong> In-game stat screens round SPD <em>down</em> to a whole number (e.g., two units both displaying <strong>167</strong> may actually be <strong>167.2</strong> vs <strong>167.3</strong>, changing turn order and exact AV breakpoints). For accurate Fixed SPD runs, check your characters' exact decimal SPD on a tool like <a href="https://fribbels.github.io/hsr-optimizer" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;">Fribbels HSR Optimizer</a> and enter the decimal values directly.
+  </div>
   <div class="sw-disclaimer" id="sw-disclaimer">
     <strong>SW999 RNG Note:</strong> Silver Wolf LV.999 has high micro-RNG (Top Loot Box item rolls: +20% DMG / +2 SP / +3 Punchline, decaying SP-spend trigger chances 100% &rarr; 20% &rarr; 4%, and EBA bounce spread). Because enumerating every micro-RNG branch is infeasible, clear consistency is evaluated via Monte Carlo across your Verify Seeds, and the timeline displays the exact rolled item &amp; trigger chance on the sample seed.
   </div>
@@ -300,7 +304,7 @@ function buildCards() {
       <div class="stats-grid">
         <div class="field" id="spd-wrap-${i}">
           <span style="display:flex;justify-content:space-between;align-items:center;">SPD <label style="display:flex;gap:2px;align-items:center;cursor:pointer;color:var(--accent);font-size:10px;"><input id="auto-spd-${i}" type="checkbox" checked />Auto</label></span>
-          <input id="spd-${i}" type="number" step="0.1" placeholder="Auto" disabled />
+          <input id="spd-${i}" type="number" step="0.01" placeholder="Auto" disabled />
         </div>
         <div class="field">CR%<input id="cr-${i}" type="number" step="0.1" /></div>
         <div class="field">CD%<input id="cd-${i}" type="number" step="0.1" /></div>
