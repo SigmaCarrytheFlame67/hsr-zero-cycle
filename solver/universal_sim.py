@@ -1109,7 +1109,7 @@ class UniversalSim:
                 target.dead = True
                 target.ff = False
                 self.converging = True
-                self.pending_pommy += 1
+                self.pommy += 80
                 if killer >= 0:
                     self.gain_energy(killer, 10.0)
 
@@ -1376,23 +1376,18 @@ class UniversalSim:
             self._in_reactive_proc = False
 
     def _resolve_pommy(self):
-        while (self.pommy >= 80 or self.pending_pommy > 0) and self.boss_hp > 0:
-            if self.pending_pommy > 0:
-                self.pending_pommy -= 1
-                src = "add kill"
-            else:
-                self.pommy -= 80
-                src = "80 PL"
+        while self.pommy >= 80 and self.boss_hp > 0:
+            self.pommy -= 80
             self._apply_dmg("boss", POMMY_TRUE[self.phase], tough_dmg=100.0, bypass_wp=True)
             if self.stacks > 0:
                 self.stacks -= 1
-                self._log(f"[POMMY] Alloy Pommy EB ({src}): -100 Tough, Antibac={self.stacks}")
+                self._log(f"[POMMY] Alloy Pommy EB (-80 Charge, rem {self.pommy}): -100 Tough, Antibac={self.stacks}")
                 if self.stacks == 0:
                     self._apply_dmg("boss", math.floor(0.10 * BOSS_HP[self.phase]), tough_dmg=0.0)
                     self.steam_wash = False
                     self._log(f"[POMMY] Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
             else:
-                self._log(f"[POMMY] Alloy Pommy EB ({src}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
+                self._log(f"[POMMY] Alloy Pommy EB (-80 Charge, rem {self.pommy}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
 
     def _resolve_triggers(self):
         self._resolve_pommy()
