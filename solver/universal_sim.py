@@ -1444,33 +1444,31 @@ class UniversalSim:
         if self.eva_slot < 0 or self.cleared or self.pending_e1_elation <= 0:
             return
         ev = self.eva_slot
-        while self.pending_e1_elation > 0 and not self.cleared:
-            self.pending_e1_elation -= 1
-            self._log("[FuA] Evanescia: E1 Elation Skill")
-            if self.units[ev].cone_name == "Until the Flowers Bloom Again":
-                self.eva_cone_vuln = 2
-            lv2 = self.live_targets()
-            if lv2:
-                pts2 = self.cb(ev)
-                for t in lv2:
-                    self._deal_hit(ev, t, 1.10, kind="elation", points=pts2, tough_dmg=15.0)
-                self._post_attack_procs(ev, lv2)
-            self.gain_cb(ev, 15)
-            self.gain_energy(ev, 5.0)
-            self._resolve_pommy()
-            self.declined_mask = 0
-            if self.boss_hp <= 0 or (
-                self.aha_slot >= 0
-                and self.boss_hp <= 0.10 * BOSS_HP[self.phase]
-                and self.boss_hp < BOSS_HP[self.phase] * 0.99
-            ):
-                if self.boss_hp > 0:
-                    self.boss_hp = 0.0
-                if self.phase == 1:
-                    self._spawn_phase(2)
-                else:
-                    self.cleared = True
-                    break
+        self.pending_e1_elation -= 1
+        self._log("[FuA] Evanescia: E1 Elation Skill")
+        if self.units[ev].cone_name == "Until the Flowers Bloom Again":
+            self.eva_cone_vuln = 2
+        lv2 = self.live_targets()
+        if lv2:
+            pts2 = self.cb(ev)
+            for t in lv2:
+                self._deal_hit(ev, t, 1.10, kind="elation", points=pts2, tough_dmg=15.0)
+            self._post_attack_procs(ev, lv2)
+        self.gain_cb(ev, 15)
+        self.gain_energy(ev, 5.0)
+        self._resolve_pommy()
+        self.declined_mask = 0
+        if self.boss_hp <= 0 or (
+            self.aha_slot >= 0
+            and self.boss_hp <= 0.10 * BOSS_HP[self.phase]
+            and self.boss_hp < BOSS_HP[self.phase] * 0.99
+        ):
+            if self.boss_hp > 0:
+                self.boss_hp = 0.0
+            if self.phase == 1:
+                self._spawn_phase(2)
+            else:
+                self.cleared = True
 
     def _top_loot_box(self, embedded: bool = False, fixed_cb: int | None = None, proc_tag: str = ""):
         if self.sw_slot < 0:

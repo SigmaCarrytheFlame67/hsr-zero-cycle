@@ -12,18 +12,21 @@ def run_golden(seed: int = 2, verbose: bool = True) -> U.UniversalSim:
     sim.record = True
     sim.settle(0.1)
 
-    # Phase 1 sequence (under calibration against BV1ThsT6aE5P)
+    # Exact BV1ThsT6aE5P Phase 1 sequence:
+    # Eva Ult #1 -> Pearl->YG -> YG Basic -> YG Ult -> (Aha Instant) -> Aha Ult #1
+    # -> Eva Ult #2 -> Eva Ult #3 (Break!) -> (let 1 E1 fire) -> Eva Ult #4 -> Aha Ult #2
     p1_seq = [
         ("ult", 0, 0),
         ("ult", 3, 1),
         ("basic", 1, -10),
         ("ult", 1, 1),
-        ("ult", 0, 0),
-        ("ult", 2, 2),
-        ("ult", 0, 0),
-        ("ult", 0, 0),
-        ("ult", 2, 2),
         ("wait", -1, -1),
+        ("ult", 2, 2),
+        ("ult", 0, 0),
+        ("ult", 0, 0),
+        ("wait", -1, -1),   # let 1 E1 fire after Break (line 22)
+        ("ult", 0, 0),      # Eva Ult #4 (line 23)
+        ("ult", 2, 2),      # Aha Ult #2 (line 24 -> kills Phase 1, leaves 1 E1 carrying over into Phase 2!)
     ]
     for a in p1_seq:
         if sim.phase == 2:
