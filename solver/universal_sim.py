@@ -465,6 +465,7 @@ class UniversalSim:
         self.zero_tick: int = 0
         self.zero_at: list[int] = [0, 0, 0, 0]
         self.work_bliss: list[bool] = [False, False, False, False]
+        self.p2_opening_pending: bool = False
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
@@ -702,23 +703,31 @@ class UniversalSim:
             self.dahlia_wilt = 3  # E2: immediately inflicts Wilt on enemies entering field!
         self._log(f"=== PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ===")
         if phase == 2:
-            # King Pom-Pom Phase 2 opening double AoE:
-            # 1) Potent Foam Soap AoE (+10 E, +2 PL, applies Work Is Bliss! 1T to all allies)
-            # 2) Any triggered Alloy Pommy EB resolves in between
-            # 3) Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)
+            # Defer Phase 2 double opening until any carried-over Phase 1 E1 Elation Skill resolves!
+            self.p2_opening_pending = True
+
+    def _flush_p2_opening(self):
+        if not self.p2_opening_pending or self.cleared or self.wiped:
+            return
+        self.p2_opening_pending = False
+        # King Pom-Pom Phase 2 opening double AoE:
+        # 1) Potent Foam Soap AoE (+10 E, +2 PL, applies Work Is Bliss! 1T to all allies)
+        # 2) Any triggered Alloy Pommy EB resolves in between
+        # 3) Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)
+        for k in range(4):
+            self.gain_energy(k, 10.0)
+            self._enemy_hit(k, 1200.0)
+            self.work_bliss[k] = True
+        self.gain_punchline(2)
+        self._log("[BOSS] OPENING 1: Potent Foam Soap AoE (+10 E, +2 PL, Work Is Bliss! to party)")
+        self._resolve_triggers()
+        if not self.cleared and not self.wiped:
             for k in range(4):
                 self.gain_energy(k, 10.0)
                 self._enemy_hit(k, 1200.0)
-                self.work_bliss[k] = True
-            self.gain_punchline(2)
-            self._log("[BOSS] OPENING 1: Potent Foam Soap AoE (+10 E, +2 PL, Work Is Bliss! to party)")
+            self.gain_punchline(3)
+            self._log("[BOSS] OPENING 2: Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)")
             self._resolve_triggers()
-            if not self.cleared and not self.wiped:
-                for k in range(4):
-                    self.gain_energy(k, 10.0)
-                    self._enemy_hit(k, 1200.0)
-                self.gain_punchline(3)
-                self._log("[BOSS] OPENING 2: Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)")
 
     def cb(self, i: int) -> int:
         if i == self.pe_slot:
@@ -1364,7 +1373,7 @@ class UniversalSim:
         finally:
             self._in_reactive_proc = False
 
-    def _resolve_triggers(self):
+    def _resolve_pommy(self):
         while (self.pommy >= 80 or self.pending_pommy > 0) and self.boss_hp > 0:
             if self.pending_pommy > 0:
                 self.pending_pommy -= 1
@@ -1382,6 +1391,9 @@ class UniversalSim:
                     self._log(f"[POMMY] Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
             else:
                 self._log(f"[POMMY] Alloy Pommy EB ({src}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
+
+    def _resolve_triggers(self):
+        self._resolve_pommy()
         if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
             # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
             if self.boss_hp > 0:
@@ -1410,6 +1422,7 @@ class UniversalSim:
                     self._tally_adds(live, True)
                     self._post_attack_procs(ev, live)
                 self.gain_energy(ev, 10.0)
+                self._resolve_pommy()
                 if self.boss_hp <= 0:
                     if self.phase == 1:
                         self._spawn_phase(2)
@@ -1417,7 +1430,7 @@ class UniversalSim:
                         self.cleared = True
                         break
                 # E1: after Master Fox attacks, trigger 1 standalone Elation Skill (separate FuA;
-                # if Master Fox cleared Phase 1, E1 Elation Skill fires into Phase 2!)
+                # if Master Fox cleared Phase 1, E1 Elation Skill fires into Phase 2 before Pom-Pom's AoEs!)
                 if self.units[ev].eidolon >= 1 and not self.cleared:
                     self._log("[FuA] Evanescia: E1 Elation Skill")
                     if self.units[ev].cone_name == "Until the Flowers Bloom Again":
@@ -1430,6 +1443,7 @@ class UniversalSim:
                         self._post_attack_procs(ev, lv2)
                     self.gain_cb(ev, 15)
                     self.gain_energy(ev, 5.0)
+                    self._resolve_pommy()
                 if self.boss_hp <= 0:
                     if self.phase == 1:
                         self._spawn_phase(2)
@@ -2019,6 +2033,9 @@ class UniversalSim:
     def settle(self, max_av: float):
         self.init_battle()
         while not self.cleared and not self.wiped and self.av < max_av:
+            if self.p2_opening_pending:
+                self._flush_p2_opening()
+                continue
             if any(self.can_ult(i) for i in range(4)):
                 if self.pending_instants:
                     self.ult_window = "before queued Aha Instant"
@@ -2204,6 +2221,12 @@ class UniversalSim:
         elif i == self.march_slot and self.active_kind == "march_eba":
             for et in e_opts[:3]:
                 acts.append(("eba", i, et))
+        elif i == self.eva_slot:
+            if self.sp > 0:
+                for et in e_opts:
+                    acts.append(("skill", i, et))
+            for et in e_opts[:2]:
+                acts.append(("basic", i, et))
         elif i in (self.tingyun_slot, self.march_slot):
             if self.sp > 0:
                 for tgt in range(4):
@@ -2386,15 +2409,32 @@ class UniversalSim:
                 if i == self.eva_slot:
                     self.gain_punchline(10)
                     pts = self.cb(i)
-                    self._deal_hit(i, live[0], 3.00, kind="ordinary", is_skill=True, tough_dmg=20.0)
+                    # Blast skill: center target (3.00 + 20 Tough) + adjacent neighbors (1.50 + 10 Tough)
+                    # Spatial layout: [Add0, Add1, Boss, Add2, Add3] (P2) or [Add0, Boss, Add1] (P1)
+                    mid = len(self.adds) // 2
+                    layout: list[str | Add] = list(self.adds[:mid]) + ["boss"] + list(self.adds[mid:])
+                    etgt = self._resolve_enemy_target(arg) or live[0]
+                    try:
+                        cidx = layout.index(etgt)
+                    except ValueError:
+                        cidx = mid
+                    adj_list: list[str | Add] = []
+                    for off in (-1, 1):
+                        ni = cidx + off
+                        if 0 <= ni < len(layout):
+                            cand = layout[ni]
+                            if (self.boss_hp > 0) if cand == "boss" else (not cand.dead):
+                                adj_list.append(cand)
+                    self._deal_hit(i, etgt, 3.00, kind="ordinary", is_skill=True, tough_dmg=20.0)
                     if pts > 0:
-                        self._deal_hit(i, live[0], 0.16, kind="elation", points=pts)
-                    for adj in live[1:3]:
-                        self._deal_hit(i, adj, 1.50, kind="ordinary", is_skill=True)
+                        self._deal_hit(i, etgt, 0.16, kind="elation", points=pts)
+                    for adj in adj_list:
+                        self._deal_hit(i, adj, 1.50, kind="ordinary", is_skill=True, tough_dmg=10.0)
                         if pts > 0:
                             self._deal_hit(i, adj, 0.16, kind="elation", points=pts)
-                    self._tally_adds(live[:3], pts > 0)
-                    self._post_attack_procs(i, live[:3], spent_sp=True)
+                    hit_all = [etgt] + adj_list
+                    self._tally_adds(hit_all, pts > 0)
+                    self._post_attack_procs(i, hit_all, spent_sp=True)
                 elif i == self.aha_slot:
                     pts = self.cb(i)
                     if self.units[i].cone_name == 'Upon the First Echo of "Aha"':
