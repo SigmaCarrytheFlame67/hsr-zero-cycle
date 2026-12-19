@@ -551,7 +551,7 @@ class UniversalSim:
             self.gain_energy(idx, self.lc_effs[idx].hit_energy)
         if self.ally_hp[idx] <= 0.0:
             self.wiped = True
-            self._log(f"💀 ALLY DOWN: {self.units[idx].name} defeated (0 HP) — run failed!")
+            self._log(f"[DOWN] {self.units[idx].name} defeated (0 HP) — run failed!")
 
     def _find(self, cid: str) -> int:
         for i, u in enumerate(self.units):
@@ -632,7 +632,7 @@ class UniversalSim:
         hit_slot = self.rng.randrange(4)
         self.gain_energy(hit_slot, 10.0)
         self._enemy_hit(hit_slot, 1650.0)
-        self._log(f"👹 BOSS OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E, HP {self.ally_hp[hit_slot]:.0f}/{self.ally_max_hp[hit_slot]:.0f})")
+        self._log(f"[BOSS] OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E, HP {self.ally_hp[hit_slot]:.0f}/{self.ally_max_hp[hit_slot]:.0f})")
         self._resolve_triggers()
 
     def _spawn_phase(self, phase: int):
@@ -649,14 +649,14 @@ class UniversalSim:
         self.dahlia_e1_boss_used = False
         if self.dahlia_slot >= 0 and self.units[self.dahlia_slot].eidolon >= 2:
             self.dahlia_wilt = 3  # E2: immediately inflicts Wilt on enemies entering field!
-        self._log(f"═══ PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ═══")
+        self._log(f"=== PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ===")
         if phase == 2:
             # King Pom-Pom Phase 2 opening AoE Extra Action (Cloud Foam Soap: +10 base E to all, +2 PL)
             for k in range(4):
                 self.gain_energy(k, 10.0)
                 self._enemy_hit(k, 1500.0)
             self.gain_punchline(2)
-            self._log("👹 BOSS OPENING: Cloud Foam Soap AoE (+10 E to party, +2 PL)")
+            self._log("[BOSS] OPENING: Cloud Foam Soap AoE (+10 E to party, +2 PL)")
 
     def cb(self, i: int) -> int:
         if i == self.pe_slot:
@@ -1031,7 +1031,7 @@ class UniversalSim:
         self.broken = True
         self.duty_prep_active = False
         self.boss_gauge = 150.0 * BOSS_SPD
-        self._log(f"💥 BOSS WEAKNESS BROKEN (Phase {self.phase}) — Ruinous Embers refills all Ults & heals 50% HP!")
+        self._log(f"[BREAK] BOSS WEAKNESS BROKEN (Phase {self.phase}) — Ruinous Embers refills all Ults & heals 50% HP!")
         self._heal_party(pct=0.50)
         for i, u in enumerate(self.units):
             if i == self.sw_slot:
@@ -1065,6 +1065,7 @@ class UniversalSim:
         if not live:
             return
         pts = max(self.cb(i), 20)
+        self._log("[FuA] Aventurine Waveflair: Cheers! To Summer's Blaze")
         if self.units[i].cone_name == "Summer Rides the Surf":
             self.waven_updraft = True
             self.waven_uptrend = True
@@ -1113,7 +1114,7 @@ class UniversalSim:
                     self.robin_cd_gauge = 10000.0
                     if u.eidolon >= 4:
                         self.robin_vibes = min(v_cap, self.robin_vibes + 12)
-                    self._log(f"🎵 ROBIN FEVER ZONE ACTIVE (Vibes={self.robin_vibes}, DEF Ign={17.5 + 0.5*self.robin_vibes:.1f}%)")
+                    self._log(f"[ROBIN] FEVER ZONE ACTIVE (Vibes={self.robin_vibes}, DEF Ign={17.5 + 0.5*self.robin_vibes:.1f}%)")
 
     def _robin_songbird_attack(self):
         if self.robin_slot < 0 or self.cleared:
@@ -1145,6 +1146,8 @@ class UniversalSim:
             return
         orig = (1.30 if u.eidolon >= 2 else 1.0) * (1.75 if u.eidolon >= 6 else 1.0)
         is_self = (caster < 0 or caster == i)
+        if is_self:
+            self._log("[FuA] Himeko Nova: Assist Skill (auto)")
         aoe_c = 2.50 if is_self else 2.00
         b_c = 0.39 if is_self else 0.30
         n_b = (4 if is_self else 3) + (1 if u.eidolon >= 1 else 0)
@@ -1173,6 +1176,7 @@ class UniversalSim:
         live = self.live_targets()
         if not live:
             return
+        self._log(f"[FuA] The Dahlia: Talent Follow-up ({n_hits} hits)")
         for _ in range(n_hits):
             lv = self.live_targets()
             if not lv:
@@ -1200,6 +1204,7 @@ class UniversalSim:
         live = self.live_targets()
         if not live:
             return
+        self._log("[FuA] Tribbie: Busy as Tribbie (AoE)")
         for t in live:
             self._deal_hit(i, t, 0.225, kind="ordinary", tough_dmg=10.0)
         self._tally_adds(live, False)
@@ -1253,6 +1258,7 @@ class UniversalSim:
             if self.march_slot >= 0 and unit == self.march_shifu:
                 self.march_charge += 1
                 if self.units[self.march_slot].eidolon >= 2 and self.boss_hp > 0:
+                    self._log("[FuA] March 7th: E2 Shifu Follow-up -> King Pom-Pom")
                     self.march_swordplay = min(5, self.march_swordplay + 1)
                     self._deal_hit(self.march_slot, "boss", 0.60, kind="ordinary", tough_dmg=10.0)
                     self.gain_energy(self.march_slot, 5.0)
@@ -1276,7 +1282,7 @@ class UniversalSim:
                     self.dahlia_e1_boss_used = True
                     chunk = min(300.0, max(10.0, 0.25 * BOSS_TOUGH[self.phase]))
                     self._apply_dmg("boss", 0.0, tough_dmg=chunk, bypass_wp=True)
-                    self._log(f"🌹 DAHLIA E1: -{chunk:.0f} fixed Boss Toughness!")
+                    self._log(f"[DAHLIA] E1: -{chunk:.0f} fixed Boss Toughness!")
                 if self.dahlia_fua_ready:
                     self.dahlia_fua_ready = False
                     self._dahlia_fua()
@@ -1294,13 +1300,13 @@ class UniversalSim:
             self._apply_dmg("boss", POMMY_TRUE[self.phase], tough_dmg=100.0, bypass_wp=True)
             if self.stacks > 0:
                 self.stacks -= 1
-                self._log(f"🚂 Alloy Pommy EB ({src}): -100 Tough, Antibac={self.stacks}")
+                self._log(f"[POMMY] Alloy Pommy EB ({src}): -100 Tough, Antibac={self.stacks}")
                 if self.stacks == 0:
                     self._apply_dmg("boss", math.floor(0.10 * BOSS_HP[self.phase]), tough_dmg=0.0)
                     self.steam_wash = False
-                    self._log(f"🚂 Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
+                    self._log(f"[POMMY] Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
             else:
-                self._log(f"🚂 Alloy Pommy EB ({src}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
+                self._log(f"[POMMY] Alloy Pommy EB ({src}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
         if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
             # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
             if self.boss_hp > 0:
@@ -1318,6 +1324,8 @@ class UniversalSim:
                 self.eva_fox_acc -= 240.0
                 ev = self.eva_slot
                 self.fox_vuln = 3
+                e1_tag = " + E1 Elation Skill" if self.units[ev].eidolon >= 1 else ""
+                self._log(f"[FuA] Evanescia: Master Fox{e1_tag}")
                 live = self.live_targets()
                 if live:
                     pts = self.cb(ev)
@@ -1377,6 +1385,7 @@ class UniversalSim:
         else:
             self.gain_punchline(3)
         if not embedded:
+            self._log("[PROC] SW999: Top Loot Box")
             self._tally_adds(live, True)
             self._post_attack_procs(self.sw_slot, live)
 
@@ -1433,7 +1442,7 @@ class UniversalSim:
         if fixed == 0:
             self.points = 0
             self.aha_gauge = 10000.0
-        self._log(f"✦ Aha Instant ({'fixed ' if fixed else 'natural '}{n} PL)")
+        self._log(f"[AHA] Aha Instant ({'fixed ' if fixed else 'natural '}{n} PL)")
         mushy_used = 0
         total_inst_dmg = 0.0
         for i in self.elation_slots:
@@ -1960,7 +1969,7 @@ class UniversalSim:
                 self.do_instant(fixed=0)
             elif etype == "robin_memo":
                 self.robin_memo_gauge = 10000.0
-                self._log(f"🎵 SUMMER SONGBIRDS Chirrup Quartet (Vibes={self.robin_vibes})")
+                self._log(f"[FuA] Summer Songbirds: Chirrup Quartet (Vibes={self.robin_vibes})")
                 self.ult_window = "after Summer Songbirds action"
                 self._robin_songbird_attack()
             elif etype == "robin_cd":
@@ -1973,7 +1982,7 @@ class UniversalSim:
                     self.robin_memo_gauge = float("inf")
                     self.robin_cd_gauge = float("inf")
                     self.gauge[self.robin_slot] = max(0.0, self.gauge[self.robin_slot] - 5000.0)
-                    self._log("🎵 ROBIN FEVER ENDED (Robin +50% AA)")
+                    self._log("[ROBIN] FEVER ENDED (Robin +50% AA)")
                 self.ult_window = "after Fever countdown"
             elif etype == "ally":
                 self.active_unit = eid
@@ -1987,9 +1996,9 @@ class UniversalSim:
                 if self.broken:
                     self.broken = False
                     self.boss_tough = BOSS_TOUGH[self.phase]
-                    self._log(f"👹 BOSS RECOVERS from Break & acts (+10 E to party)")
+                    self._log("[BOSS] RECOVERS from Break & acts (+10 E to party)")
                 else:
-                    self._log(f"👹 BOSS ACTION: King Pom-Pom attacks (+10 E to party)")
+                    self._log("[BOSS] ACTION: King Pom-Pom attacks (+10 E to party)")
                 self.duty_prep_active = False
                 self.woe = max(0, self.woe - 1)
                 if self.mushy_timer > 0:
@@ -2009,7 +2018,7 @@ class UniversalSim:
                 hit_u = self.rng.randrange(4)
                 self.gain_energy(hit_u, 10.0)
                 self._enemy_hit(hit_u, 1500.0)
-                self._log(f"👾 ADD ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E, HP {self.ally_hp[hit_u]:.0f}/{self.ally_max_hp[hit_u]:.0f})")
+                self._log(f"[ADD] ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E, HP {self.ally_hp[hit_u]:.0f}/{self.ally_max_hp[hit_u]:.0f})")
                 self.ult_window = f"after {a.elem} add action"
 
     def _enemy_target_options(self) -> list[int]:
@@ -2110,7 +2119,7 @@ class UniversalSim:
         kind, u_idx, arg = act
         if kind == "ult":
             tgt_s = self._target_label(arg, actor=u_idx)
-            self._log(f"⚡ ULT {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
+            self._log(f"[ULT] {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
             self.cast_ult(u_idx, target=arg)
             return
         if kind == "wait":
@@ -2128,10 +2137,13 @@ class UniversalSim:
         self.declined_mask = 0
         tag = f" ({extra_kind} extra turn)" if extra else ""
         if kind == "farm":
-            self._log(f"▶ {self.units[i].name}: {arg} Engagement Farming clicks + Bloom{tag}")
+            if arg == 0:
+                self._log(f"[TURN] {self.units[i].name} BASIC -> King Pom-Pom (+1 SP){tag}")
+            else:
+                self._log(f"[TURN] {self.units[i].name}: {arg} Engagement Farming clicks + Bloom{tag}")
         else:
             tgt_s = self._target_label(arg, actor=i)
-            self._log(f"▶ {self.units[i].name} {kind.upper()}{tgt_s}{tag}")
+            self._log(f"[TURN] {self.units[i].name} {kind.upper()}{tgt_s}{tag}")
         live = self.live_targets()
 
         if live:
@@ -2272,6 +2284,7 @@ class UniversalSim:
                     pts = self.cb(i)
                     if self.units[i].cone_name == 'Upon the First Echo of "Aha"':
                         self.gain_punchline(10)
+                    self._log("[FuA] Aeon Aha: Emanator Follow-up (AoE)")
                     for t in live:
                         self._deal_hit(i, t, 0.625, kind="elation", points=pts, tough_dmg=15.0)
                         self._deal_hit(i, t, 0.40, kind="elation", points=pts)  # Trace A Prank on Aeons
@@ -2356,7 +2369,7 @@ class UniversalSim:
         self._end_turn(i, extra)
         self.ult_window = f"after {self.units[i].name}'s action (between turns)"
         if self.cleared:
-            self._log(f"🏆 VICTORY at Remaining AV {2000.0 - self.av:.1f} (+{self.av:.1f} AV)")
+            self._log(f"[VICTORY] Remaining AV {2000.0 - self.av:.1f} (+{self.av:.1f} AV)")
 
 
 def _heuristic(s: UniversalSim, av_pen: float = 0.28) -> float:
@@ -2582,7 +2595,7 @@ def replay_timeline(
         max_av=max_av,
     )
     sim.record = True
-    sim.timeline.append(f"[AV 2000.0] ═══ PHASE 1 START (Boss HP {BOSS_HP[1]:,.0f}, Tough {BOSS_TOUGH[1]:.0f}) ═══")
+    sim.timeline.append(f"[AV 2000.0] === PHASE 1 START (Boss HP {BOSS_HP[1]:,.0f}, Tough {BOSS_TOUGH[1]:.0f}) ===")
     sim.settle(max_av)
     idx, steps = 0, 0
     while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
@@ -2598,7 +2611,7 @@ def replay_timeline(
         sim.step(act)
         sim.settle(max_av)
     if sim.cleared and (not sim.timeline or "VICTORY" not in sim.timeline[-1]):
-        sim.timeline.append(f"[AV {2000.0 - sim.av:.1f}] 🏆 VICTORY at Remaining AV {2000.0 - sim.av:.1f} (+{sim.av:.1f} AV)")
+        sim.timeline.append(f"[AV {2000.0 - sim.av:.1f}] [VICTORY] Remaining AV {2000.0 - sim.av:.1f} (+{sim.av:.1f} AV)")
     return sim.timeline
 
 
@@ -2620,7 +2633,7 @@ def format_path(units: list[UnitSpec], path: list[tuple]) -> list[str]:
 def _extract_hit_targets(timeline: list[str], unit_names: list[str]) -> list[str]:
     hits: list[str] = []
     for line in timeline:
-        if "hits " in line and ("BOSS OPENING" in line or "ADD ACTION" in line):
+        if "hits " in line and ("[BOSS]" in line or "[ADD]" in line):
             for nm in unit_names:
                 if f"hits {nm}" in line:
                     hits.append(nm)

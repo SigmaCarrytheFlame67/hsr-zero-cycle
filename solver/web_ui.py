@@ -484,11 +484,12 @@ function renderRotation(idx) {
   document.getElementById('steps').innerHTML = rot.steps
     .map(s => {
       let col = 'var(--text)';
-      if (s.includes('⚡')) col = '#93c5fd';
-      else if (s.includes('💀')) col = '#ef4444';
-      else if (s.includes('👹') || s.includes('👾')) col = '#fca5a5';
-      else if (s.includes('💥') || s.includes('🏆') || s.includes('═══')) col = '#34d399';
-      else if (s.includes('🚂') || s.includes('✦')) col = '#fcd34d';
+      if (s.includes('[ULT]')) col = '#93c5fd';
+      else if (s.includes('[FuA]') || s.includes('[PROC]')) col = '#c4b5fd';
+      else if (s.includes('[DOWN]')) col = '#ef4444';
+      else if (s.includes('[BOSS]') || s.includes('[ADD]')) col = '#fca5a5';
+      else if (s.includes('[BREAK]') || s.includes('[VICTORY]') || s.includes('===')) col = '#34d399';
+      else if (s.includes('[POMMY]') || s.includes('[AHA]') || s.includes('[ROBIN]') || s.includes('[DAHLIA]')) col = '#fcd34d';
       return `<div class="step-item" style="color:${col}">${s}</div>`;
     })
     .join('');
