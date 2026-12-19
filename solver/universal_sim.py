@@ -2398,18 +2398,42 @@ def _heuristic(s: UniversalSim, av_pen: float = 0.28) -> float:
     return progress + econ
 
 
-def _div_key(s: UniversalSim) -> tuple:
+def _div_key(s: UniversalSim, path: list[tuple] | None = None) -> tuple:
+    # Include Ult-vs-Turn ratio & Pearl target in diversity key so branches that
+    # hold Ults to take natural Skills (e.g. Aha Skill -> Eva Skill -> YG Ult)
+    # get their own beam slots instead of being evicted by pure Ult-spam!
+    if path:
+        n_turns = sum(1 for a in path if a[0] in ("skill", "basic", "eba", "farm", "assist"))
+        n_waits = sum(1 for a in path if a[0] == "wait")
+        p_tgts = tuple(a[2] for a in path if a[0] == "ult" and a[1] == s.pe_slot)[:2]
+    else:
+        n_turns = n_waits = 0
+        p_tgts = ()
     return (
         s.phase,
         int(s.av // 6.0),
         s.stacks,
-        s.god,
-        len(s.extras),
+        min(4, n_turns),
+        min(2, n_waits),
+        p_tgts,
         s.active_unit,
-        int(s.energy[0] // 60),
-        int(s.energy[3] // 60),
         s.broken,
     )
+
+
+def _rotation_signature(path: list[tuple]) -> tuple:
+    """Coarse structural signature so Top-K shows genuinely distinct strategies
+    (different Ult orders, Hold-Ult windows, Pearl targets, Skill vs Basic)
+    instead of 25 near-clones differing only in late overkill steps."""
+    core = []
+    for a in path:
+        if a[0] == "wait":
+            core.append(("W",))
+        else:
+            core.append(a)
+        if len(core) >= 14:
+            break
+    return tuple(core)
 
 
 def beam_search_top_k(
@@ -2478,7 +2502,7 @@ def beam_search_top_k(
             selected, overflow, seen = [], [], set()
             div_cap = int(width * 0.8)
             for item in nxt:
-                k = _div_key(item[0])
+                k = _div_key(item[0], item[1])
                 if len(selected) < div_cap and k not in seen:
                     seen.add(k)
                     selected.append(item)
@@ -2734,7 +2758,10 @@ def run_bilevel_job(
         if mc["av10"] <= 0:
             return
         spds = tuple(round(u.panel_spd, 1) for u in cand_units)
-        key = (buff, dim_slot, spds, tuple(path))
+        # Deduplicate by structural rotation signature (first 14 core decisions)
+        # so Top-K tabs display genuinely different strategies instead of clones!
+        sig = _rotation_signature(path)
+        key = (buff, dim_slot, spds, sig)
         prev = clear_pool.get(key)
         score = (mc["av10"], mc["rate10"], mc["median"], mc["best"])
         if prev is None or score > (prev[0]["av10"], prev[0]["rate10"], prev[0]["median"], prev[0]["best"]):
