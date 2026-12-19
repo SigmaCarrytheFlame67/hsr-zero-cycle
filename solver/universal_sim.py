@@ -462,6 +462,8 @@ class UniversalSim:
         self.tingyun_ult_dmg = 0
         self._in_reactive_proc = False
         self.p2_first: tuple[tuple[str, int], ...] = ()
+        self.zero_tick: int = 0
+        self.zero_at: list[int] = [0, 0, 0, 0]
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
@@ -602,7 +604,15 @@ class UniversalSim:
         ]
         cp.timeline = self.timeline.copy() if self.record else []
         cp.hit_seq = self.hit_seq.copy()
+        cp.zero_at = self.zero_at.copy()
         return cp
+
+    def _adv_gauge(self, i: int, amt: float):
+        was_pos = self.gauge[i] > 1e-9
+        self.gauge[i] = max(0.0, self.gauge[i] - amt)
+        if was_pos and self.gauge[i] <= 1e-9:
+            self.zero_tick += 1
+            self.zero_at[i] = self.zero_tick
 
     def init_battle(self):
         if self.initialized:
@@ -1634,14 +1644,14 @@ class UniversalSim:
         u = self.units[i]
         ban = 10 if self.as_buff == "banana" else 0
         if u.cavern_name == "Eagle of Twilight Line" and i != self.sw_slot:
-            self.gauge[i] = max(0.0, self.gauge[i] - 2500.0)
+            self._adv_gauge(i, 2500.0)
         eff_u = self.lc_effs[i]
         if eff_u.ult_aa_team > 0:
             adv = 10000.0 * eff_u.ult_aa_team
             for k in range(4):
-                self.gauge[k] = max(0.0, self.gauge[k] - adv)
+                self._adv_gauge(k, adv)
         if eff_u.ult_aa_self > 0:
-            self.gauge[i] = max(0.0, self.gauge[i] - 10000.0 * eff_u.ult_aa_self)
+            self._adv_gauge(i, 10000.0 * eff_u.ult_aa_self)
         if eff_u.ult_energy > 0:
             self.gain_energy(i, eff_u.ult_energy)
         if eff_u.ult_sp > 0:
@@ -1711,11 +1721,11 @@ class UniversalSim:
             if ban:
                 self.gain_punchline(ban)
             if self.n_elation >= 3:
-                self.gauge[target] = max(0.0, self.gauge[target] - 3000.0)
+                self._adv_gauge(target, 3000.0)
                 self.extras.append((target, "pearl"))
             else:
                 adv = 1500.0 if self.n_elation == 2 else 1000.0
-                self.gauge[target] = max(0.0, self.gauge[target] - adv)
+                self._adv_gauge(target, adv)
         elif i == self.eva_slot:
             self.energy[i] = max(0.0, self.energy[i] - 240.0)
             if self.eva_overflow > 0:
@@ -1751,7 +1761,7 @@ class UniversalSim:
             self.ascend = 3
             self._heal_party(pct=0.15)  # Aeon ★ Aha Ult party heal
             self.aha_gauge = max(0.0, self.aha_gauge - 2000.0)  # Aha Instant advances by 20%
-            self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)
+            self._adv_gauge(i, 2000.0)
             if self.eva_slot >= 0:
                 self.gain_energy(self.eva_slot, 100.0, couple=False)
             if ban:
@@ -1938,6 +1948,7 @@ class UniversalSim:
             if self.aha_slot >= 0 and i == (self.waven_slot if self.waven_slot >= 0 else 0):
                 self.aha_wish = min(10, self.aha_wish + 1)  # Emanator of Elation: +1 Wishpower on turn start
             self.gauge[i] = 10000.0
+            self.zero_at[i] = 0
         if self.pe_slot >= 0 and self.pearl_turn_cb < 50:
             self.gain_cb(self.pe_slot, 5)
             self.pearl_turn_cb += 5
@@ -1964,13 +1975,16 @@ class UniversalSim:
     def settle(self, max_av: float):
         self.init_battle()
         while not self.cleared and not self.wiped and self.av < max_av:
+            if any(self.can_ult(i) for i in range(4)):
+                if self.pending_instants:
+                    self.ult_window = "before queued Aha Instant"
+                return
             if self.pending_instants:
                 pl = self.pending_instants.pop(0)
                 self.do_instant(fixed=pl)
                 self.declined_mask = 0
+                self.ult_window = "after Yao Guang Aha Instant"
                 continue
-            if any(self.can_ult(i) for i in range(4)):
-                return
             if self.active_unit >= 0:
                 return
             if self.extras:
@@ -1982,18 +1996,18 @@ class UniversalSim:
                 self.declined_mask = 0
                 self._start_turn(u, extra=True, kind=kind)
                 return
-            cands = [(self.gauge[i] / self.spd[i], "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
+            cands = [(self.gauge[i] / self.spd[i], self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
             if self.n_elation > 0:
-                cands.append((self.aha_gauge / self.aha_spd, "aha", -1))
+                cands.append((self.aha_gauge / self.aha_spd, 0, "aha", -1))
             if self.robin_fever and self.robin_slot >= 0:
                 memo_spd = self.spd[self.robin_slot] * 1.80
-                cands.append((self.robin_memo_gauge / memo_spd, "robin_memo", -1))
-                cands.append((self.robin_cd_gauge / 140.0, "robin_cd", -1))
-            cands.append((self.boss_gauge / BOSS_SPD, "boss", -1))
+                cands.append((self.robin_memo_gauge / memo_spd, 0, "robin_memo", -1))
+                cands.append((self.robin_cd_gauge / 140.0, 0, "robin_cd", -1))
+            cands.append((self.boss_gauge / BOSS_SPD, 0, "boss", -1))
             for idx, a in enumerate(self.adds):
                 if not a.dead:
-                    cands.append((a.gauge / a.spd, "add", idx))
-            dt, etype, eid = min(cands, key=lambda x: x[0])
+                    cands.append((a.gauge / a.spd, 0, "add", idx))
+            dt, _, etype, eid = min(cands, key=lambda x: (x[0], x[1]))
             if self.av + dt > max_av:
                 self.av = max_av
                 return
@@ -2691,7 +2705,26 @@ def beam_search_top_k(
                         if key not in clears or rem > clears[key][0]:
                             clears[key] = (rem, ch.p2_first)
                     elif ch.av < av_cap:
-                        nxt.append((ch, npath))
+                        # If an Ult queued a pending Aha Instant and paused for pre-Instant Ults
+                        # (e.g. Pearl Ult before Aha Instant), put the immediate post-Instant state
+                        # into `nxt` (zero depth lag / zero beam pollution) and keep the pre-Instant
+                        # cut-in state in `shortcut_nxt` so both lines are explored cleanly.
+                        if ch.pending_instants and ("wait", -1, -1) in ch.legal_actions():
+                            shortcut_nxt.append((ch, npath))
+                            ch2 = ch.clone()
+                            ch2.step(("wait", -1, -1))
+                            ch2.settle(av_cap)
+                            if not ch2.wiped:
+                                npath2 = npath + [("wait", -1, -1)]
+                                if ch2.cleared:
+                                    rem2 = 2000.0 - ch2.av
+                                    key2 = tuple(npath2)
+                                    if key2 not in clears or rem2 > clears[key2][0]:
+                                        clears[key2] = (rem2, ch2.p2_first)
+                                elif ch2.av < av_cap:
+                                    nxt.append((ch2, npath2))
+                        else:
+                            nxt.append((ch, npath))
                         if act[0] == "wait" and abs(ch.av - st.av) < 1e-6:
                             w_cur, w_path = ch, npath
                             for _ in range(3):

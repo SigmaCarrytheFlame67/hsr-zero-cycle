@@ -26,7 +26,7 @@ from typing import Callable
 
 import universal_sim as U
 
-_SKIP = {"units", "lc_effs", "timeline", "record", "rng"}    # immutable specs, logging, RNG (hashed apart)
+_SKIP = {"units", "lc_effs", "timeline", "record", "rng", "p2_first"}    # immutable specs, logging, RNG (hashed apart)
 MAX_SEEN = 3_000_000                                         # fingerprints kept (~100 B each)
 MAX_STEPS = 260                                              # same cap as verify / replay
 EPS = 1e-6     # AV tolerance: 2000 - (2000 - av) isn't exactly av in floating point, so cut at best_av - EPS
