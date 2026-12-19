@@ -624,18 +624,19 @@ class UniversalSim:
         self.initialized = True
         for i in self.elation_slots:
             self.gain_cb(i, 20)
+        # 50% AS starting Energy (240 E) triggers opening Master Fox before Pearl/Eva/YG Tech & Aha Instant!
+        if self.eva_slot >= 0 and self.use_tech[self.eva_slot] and self.energy[self.eva_slot] >= 240.0:
+            self.eva_fox_acc = 240.0
+            self._resolve_triggers()
         if self.pe_slot >= 0 and self.use_tech[self.pe_slot]:
             self.gain_cb(self.pe_slot, 20)  # Pearl Technique (+20 CB -> feeds Eva Watch All Revels!)
             pe_def = self.units[self.pe_slot].defense + BIG_DEF
             self._grant_party_shield(0.18 * pe_def + 350.0)
         if self.n_elation > 0:
             self.gain_punchline(self.n_elation)
-        # Evanescia Technique + 50% AS starting Energy (240 E) triggers opening Master Fox before YG Tech / Aha Instant!
+        # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
         if self.eva_slot >= 0 and self.use_tech[self.eva_slot]:
             self.gain_cb(self.eva_slot, 20)
-            if self.energy[self.eva_slot] >= 240.0:
-                self.eva_fox_acc = 240.0
-                self._resolve_triggers()
         # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999 with Technique on
         if self.sw_slot >= 0 and self.use_tech[self.sw_slot] and self.tech_starter == self.sw_slot:
             self._top_loot_box(embedded=False, fixed_cb=99)
