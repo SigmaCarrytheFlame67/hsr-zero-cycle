@@ -62,7 +62,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .badge.gen { background: rgba(251,191,36,0.15); color: var(--warn); border: 1px solid rgba(251,191,36,0.35); }
   .row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
   .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
-  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .stats-grid input { width: 100%; padding: 5px 6px; font-size: 12px; }
   .output-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
   @media (max-width: 960px) { .output-wrap { grid-template-columns: 1fr; } }
@@ -131,6 +131,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </select>
       <input id="top_k_custom" type="number" value="15" min="1" max="50" style="width:62px;display:none;" />
     </span>
+  </label>
+  <label class="ctl">
+    Substat Budget
+    <select id="max_subs" style="width:136px">
+      <option value="30">30 subs (Modest)</option>
+      <option value="35">35 subs (Realistic)</option>
+      <option value="40" selected>40 subs (High)</option>
+      <option value="45">45 subs (God-tier)</option>
+      <option value="50">50 subs (Theoretical)</option>
+    </select>
   </label>
   <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
 </div>
@@ -226,7 +236,10 @@ function buildCards() {
         <div class="field">CR%<input id="cr-${i}" type="number" step="0.1" /></div>
         <div class="field">CD%<input id="cd-${i}" type="number" step="0.1" /></div>
         <div class="field">ATK<input id="atk-${i}" type="number" step="1" /></div>
+        <div class="field">HP<input id="hp-${i}" type="number" step="1" /></div>
         <div class="field">DEF<input id="def-${i}" type="number" step="1" /></div>
+        <div class="field">DMG%<input id="dmg-${i}" type="number" step="0.1" /></div>
+        <div class="field">ERR%<input id="err-${i}" type="number" step="0.1" /></div>
       </div>
     `;
     grid.appendChild(card);
@@ -290,7 +303,10 @@ function onCharChange(i) {
   document.getElementById(`cr-${i}`).value = (c.default_panel.cr * 100).toFixed(1);
   document.getElementById(`cd-${i}`).value = (c.default_panel.cd * 100).toFixed(1);
   document.getElementById(`atk-${i}`).value = c.default_panel.atk;
+  document.getElementById(`hp-${i}`).value = c.default_panel.hp;
   document.getElementById(`def-${i}`).value = c.default_panel.defense;
+  document.getElementById(`dmg-${i}`).value = c.default_panel.dmg_bonus;
+  document.getElementById(`err-${i}`).value = c.default_panel.err;
 }
 
 function applyPreset(idx) {
@@ -313,7 +329,10 @@ function applyPreset(idx) {
     document.getElementById(`cr-${i}`).value = u.cr;
     document.getElementById(`cd-${i}`).value = u.cd;
     document.getElementById(`atk-${i}`).value = u.atk;
+    document.getElementById(`hp-${i}`).value = u.hp ?? 3500;
     document.getElementById(`def-${i}`).value = u.defense;
+    document.getElementById(`dmg-${i}`).value = u.dmg_bonus ?? 0;
+    document.getElementById(`err-${i}`).value = u.err ?? 100;
   });
 }
 
@@ -335,7 +354,10 @@ function collectPayload() {
       cr: parseFloat(document.getElementById(`cr-${i}`).value),
       cd: parseFloat(document.getElementById(`cd-${i}`).value),
       atk: parseFloat(document.getElementById(`atk-${i}`).value),
+      hp: parseFloat(document.getElementById(`hp-${i}`).value),
       defense: parseFloat(document.getElementById(`def-${i}`).value),
+      dmg_bonus: parseFloat(document.getElementById(`dmg-${i}`).value),
+      err: parseFloat(document.getElementById(`err-${i}`).value),
     });
   }
   const topKMode = document.getElementById('top_k_mode').value;
@@ -350,6 +372,7 @@ function collectPayload() {
     beam_width: parseInt(document.getElementById('beam_width').value, 10),
     verify_seeds: parseInt(document.getElementById('verify_seeds').value, 10),
     top_k: topK,
+    max_subs: parseFloat(document.getElementById('max_subs').value),
     units,
   };
 }
@@ -370,11 +393,15 @@ function renderRotation(idx) {
   document.getElementById('k-med').textContent = rot.mc.median;
   document.getElementById('k-buff').textContent = rot.as_buff.toUpperCase();
   document.getElementById('k-speeds').textContent =
-    'Optimal Panel SPD: ' + rot.unit_names.map((n, i) => `${n} ${rot.speeds[i]}`).join(' | ');
+    'Optimal Panel SPD: ' + rot.unit_names.map((n, i) => {
+      const subTxt = (rot.unit_subs && rot.unit_subs[i] != null) ? ` (~${rot.unit_subs[i]} subs)` : '';
+      return `${n} ${rot.speeds[i]}${subTxt}`;
+    }).join(' | ') + (rot.mc.wipe_rate > 0 ? `  [Wipe rate: ${rot.mc.wipe_rate}%]` : '');
   document.getElementById('steps').innerHTML = rot.steps
     .map(s => {
       let col = 'var(--text)';
       if (s.includes('⚡')) col = '#93c5fd';
+      else if (s.includes('💀')) col = '#ef4444';
       else if (s.includes('👹') || s.includes('👾')) col = '#fca5a5';
       else if (s.includes('💥') || s.includes('🏆') || s.includes('═══')) col = '#34d399';
       else if (s.includes('🚂') || s.includes('✦')) col = '#fcd34d';
@@ -432,7 +459,10 @@ async function runSearch() {
             const tabsEl = document.getElementById('rot-tabs');
             if (currentRotations.length > 1) {
               tabsEl.innerHTML = currentRotations
-                .map((rot, i) => `<button class="rot-tab${i === 0 ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}% · ${rot.as_buff.toUpperCase()})</button>`)
+                .map((rot, i) => {
+                  const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
+                  return `<button class="rot-tab${i === 0 ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}%${subTag} · ${rot.as_buff.toUpperCase()})</button>`;
+                })
                 .join('');
               tabsEl.querySelectorAll('.rot-tab').forEach(b => {
                 b.addEventListener('click', () => renderRotation(parseInt(b.dataset.ridx, 10)));
@@ -540,14 +570,23 @@ class Handler(BaseHTTPRequestHandler):
 
         threading.Thread(target=worker, daemon=True).start()
         while True:
-            ev = q.get()
+            try:
+                ev = q.get(timeout=10.0)
+            except queue.Empty:
+                # Periodic SSE keepalive so browsers never time out a quiet search stream
+                try:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    break
+                continue
             if ev is None:
                 break
             chunk = f"data: {json.dumps(ev)}\n\n".encode("utf-8")
             try:
                 self.wfile.write(chunk)
                 self.wfile.flush()
-            except BrokenPipeError:
+            except (BrokenPipeError, ConnectionResetError, OSError):
                 break
 
 

@@ -20,7 +20,7 @@ from typing import Callable
 import roster
 
 E80 = 7535.107
-BIG_ATK, BIG_DEF, BIG_SPD, BIG_CD = 300.0, 240.0, 12.0, 0.30
+BIG_ATK, BIG_DEF, BIG_HP, BIG_SPD, BIG_CD = 300.0, 240.0, 600.0, 12.0, 0.30
 
 BOSS_HP = {1: 19_357_998.0, 2: 23_229_598.0}
 BOSS_TOUGH = {1: 440.0, 2: 770.0}
@@ -69,8 +69,11 @@ class UnitSpec:
     cd: float        # fraction e.g. 2.195
     atk: float
     defense: float
+    hp: float
+    dmg_bonus: float  # fraction e.g. 0.389
     full_kit: bool
     skill_profile: dict
+    hp_scaling: bool = False
     trace_elation: float = 0.0
     cone_elation: float = 0.0
     cone_cd: float = 0.0
@@ -78,9 +81,51 @@ class UnitSpec:
     auto_spd: bool = False
     spd_min: float = 100.0
     spd_max: float = 190.0
+    no_boots_spd: float = 100.0
+    base_atk: float = 1000.0
+    base_hp: float = 2000.0
+    base_def: float = 900.0
+    orig_atk: float = 1800.0
+    orig_hp: float = 3500.0
+    orig_def: float = 1200.0
+    assumed_spd_boots: bool = False
+    spent_non_spd_rolls: float = 20.0
+
+    def est_total_subs(self) -> int:
+        spd_above_base = max(0.0, self.panel_spd - self.no_boots_spd)
+        if spd_above_base > 16.0:
+            spd_subs = max(0.0, spd_above_base - 25.0)
+        else:
+            spd_subs = spd_above_base
+        return int(round(self.spent_non_spd_rolls + spd_subs / 2.3))
+
+    def with_spd(self, new_spd: float) -> UnitSpec:
+        """Return a copy with new_spd and realistic SPD-boots vs ATK%/HP%/DEF% boots trade-off."""
+        cp = copy.deepcopy(self)
+        cp.panel_spd = round(new_spd, 1)
+        # If new_spd requires SPD boots (+25) when original stats were on main-stat boots,
+        # subtract one main-stat boot (43.2% base ATK/HP or 54% base DEF).
+        needs_spd_boots = new_spd > (self.no_boots_spd + 16.0)
+        if needs_spd_boots and not self.assumed_spd_boots:
+            if self.hp_scaling:
+                cp.hp = max(1500.0, self.orig_hp - 0.432 * self.base_hp)
+            elif self.char_id == "1503" or self.path == "Preservation":
+                cp.defense = max(700.0, self.orig_def - 0.54 * self.base_def)
+            else:
+                cp.atk = max(900.0, self.orig_atk - 0.432 * self.base_atk)
+        elif (not needs_spd_boots) and self.assumed_spd_boots:
+            if self.hp_scaling:
+                cp.hp = self.orig_hp + 0.432 * self.base_hp
+            elif self.char_id == "1503" or self.path == "Preservation":
+                cp.defense = self.orig_def + 0.54 * self.base_def
+            else:
+                cp.atk = self.orig_atk + 0.432 * self.base_atk
+        else:
+            cp.atk, cp.hp, cp.defense = self.orig_atk, self.orig_hp, self.orig_def
+        return cp
 
     @classmethod
-    def from_ui(cls, slot: int, raw: dict) -> UnitSpec:
+    def from_ui(cls, slot: int, raw: dict, max_subs: float = 40.0) -> UnitSpec:
         c = roster.character_by_id(raw["char_id"])
         lc = roster.light_cone_by_id(raw["cone_id"])
         cavs, plns = roster.all_relic_sets()
@@ -95,8 +140,21 @@ class UnitSpec:
         cd = float(raw.get("cd", c["default_panel"]["cd"] * 100.0))
         if cd > 10.0:
             cd /= 100.0
+        atk = float(raw.get("atk", c["default_panel"]["atk"]))
+        defense = float(raw.get("defense", c["default_panel"]["defense"]))
+        hp = float(raw.get("hp", c["default_panel"].get("hp", 3500.0)))
+        dmg_bonus = float(raw.get("dmg_bonus", c["default_panel"].get("dmg_bonus", 0.0)))
+        if dmg_bonus > 2.0:
+            dmg_bonus /= 100.0
 
-        # Compute realistic legal panel SPD bounds from base SPD + trace + cone SPD% + relic SPD%
+        # Base stats (character + light cone) for relic substat budget calculation
+        base_atk = float(c["base_stats"]["atk"]) + float(lc["base_stats"]["atk"])
+        base_hp = float(c["base_stats"]["hp"]) + float(lc["base_stats"]["hp"])
+        base_def = float(c["base_stats"]["def"]) + float(lc["base_stats"]["def"])
+        hp_scaling = bool(c.get("hp_scaling", False))
+
+        # Compute realistic legal panel SPD bounds coupled to the relic substat budget
+        # already consumed by the user's entered CR / CD / ATK / HP / DEF!
         base_spd = float(c["base_stats"]["spd"])
         trace_spd = float(c["trace_stats"].get("SpeedDelta", 0.0))
         cone_spd_pct = float(lc["flat_s1"].get("SpeedAddedRatio", 0.0))
@@ -105,28 +163,69 @@ class UnitSpec:
             cone_spd_pct = s1 + (s5 - s1) * (sup - 1) / 4.0
         relic_spd_pct = float(cav["flat_stats"].get("SpeedAddedRatio", 0.0)) + float(pln["flat_stats"].get("SpeedAddedRatio", 0.0))
         no_boots_spd = base_spd * (1.0 + cone_spd_pct + relic_spd_pct) + trace_spd
-        # Support paths can realistically invest heavier SPD substats (~42) vs DPS (~30)
-        max_subs = 45.0 if (c["id"] in ("1502", "1503") or c["path"] in ("Harmony", "Preservation", "Abundance")) else 32.0
+
+        # Estimate non-SPD substat rolls already spent on the entered build
+        base_cr = float(c["base_stats"]["crit_rate"]) + float(c["trace_stats"].get("CriticalChanceBase", 0.0))
+        base_cd = float(c["base_stats"]["crit_dmg"]) + float(c["trace_stats"].get("CriticalDamageBase", 0.0))
+        # Account for 1 Crit body main stat (32.4% CR or 64.8% CD)
+        cr_excess = max(0.0, cr - base_cr)
+        cd_excess = max(0.0, cd - base_cd)
+        if cd_excess >= 0.60:
+            cd_excess = max(0.0, cd_excess - 0.648)
+        elif cr_excess >= 0.30:
+            cr_excess = max(0.0, cr_excess - 0.324)
+        crit_rolls = cr_excess / 0.0291 + cd_excess / 0.0583
+
+        # Detect whether entered ATK/HP/DEF implies main-stat boots (non-SPD boots)
+        atk_ratio_est = max(0.0, (atk - 352.0) / max(1.0, base_atk) - 1.0 - float(c["trace_stats"].get("AttackAddedRatio", 0.0)))
+        hp_ratio_est = max(0.0, (hp - 705.0) / max(1.0, base_hp) - 1.0 - float(c["trace_stats"].get("HPAddedRatio", 0.0)))
+        def_ratio_est = max(0.0, defense / max(1.0, base_def) - 1.0 - float(c["trace_stats"].get("DefenceAddedRatio", 0.0)))
+        is_support = c["id"] in ("1502", "1503") or c["path"] in ("Harmony", "Preservation", "Abundance")
+        # High ATK% (>0.75) on DPS strongly indicates ATK% boots + ATK% orb/rope
+        assumed_spd_boots = is_support or (atk_ratio_est < 0.72 and not hp_scaling)
+        stat_rolls = (
+            max(0.0, atk_ratio_est - (0.432 if not assumed_spd_boots else 0.0)) / 0.0389
+            if not is_support else 0.0
+        )
+        spent_rolls = min(42.0, crit_rolls + stat_rolls)
+        # Across 6 relics (user-chosen budget: 30 / 35 / 40 / 45 / 50 subs), remaining rolls for SPD
+        max_spd_rolls = 22.0 if is_support else 16.0
+        rem_spd_rolls = max(2.0, min(max_spd_rolls, max_subs - spent_rolls))
+        max_spd_subs = rem_spd_rolls * 2.3
+
         spd_min = round(no_boots_spd, 1)
-        spd_max = round(no_boots_spd + 25.0 + max_subs, 1)
+        # Without SPD boots: [no_boots_spd, no_boots_spd + max_spd_subs]
+        # With SPD boots (+25, trading off main-stat boots via with_spd): up to no_boots_spd + 25 + max_spd_subs
+        spd_max = round(no_boots_spd + 25.0 + max_spd_subs, 1)
 
         raw_spd = raw.get("spd")
         auto_spd = bool(raw.get("auto_spd", False)) or raw_spd in (None, "", "auto")
         if auto_spd:
-            panel_spd = round(min(spd_max, no_boots_spd + 25.0 + 18.0), 1)
+            if not assumed_spd_boots:
+                # Start from realistic non-SPD-boots build (e.g. ~115 on high-crit ATK-boots Evanescia)
+                panel_spd = round(min(spd_max, no_boots_spd + min(6.0, max_spd_subs * 0.5)), 1)
+            else:
+                panel_spd = round(min(spd_max, no_boots_spd + 25.0 + min(14.0, max_spd_subs * 0.6)), 1)
         else:
             panel_spd = float(raw_spd)
+            assumed_spd_boots = panel_spd > (no_boots_spd + 16.0)
             spd_min = min(spd_min, panel_spd)
             spd_max = max(spd_max, panel_spd)
 
-        # ERR: Vonwacq/Lushaka +5%, support paths default to ERR rope (+19.44%)
-        err = 1.0
-        if pln["name"] in ("Sprightly Vonwacq", "Lushaka, the Sunken Seas"):
-            err += 0.05
-        if c["id"] in ("1502", "1503", "1505") or c["path"] in ("Harmony", "Preservation", "Abundance"):
-            err += 0.1944
-        if lc["name"] == "Until the Flowers Bloom Again":
-            err += 0.208
+        # Pre-battle ERR% (use user value if supplied, otherwise compute from planar/cone/path)
+        raw_err = raw.get("err")
+        if raw_err not in (None, ""):
+            err = float(raw_err)
+            if err > 10.0:
+                err /= 100.0
+        else:
+            err = 1.0
+            if pln["name"] in ("Sprightly Vonwacq", "Lushaka, the Sunken Seas"):
+                err += 0.05
+            if c["id"] in ("1502", "1503", "1505") or c["path"] in ("Harmony", "Preservation", "Abundance"):
+                err += 0.1944
+            if lc["name"] == "Until the Flowers Bloom Again":
+                err += 0.208
 
         # Cone flat Elation (e.g. Mushy S1=12% .. S5=20%)
         cone_el = 0.0
@@ -155,16 +254,28 @@ class UnitSpec:
             panel_spd=panel_spd,
             cr=cr,
             cd=cd,
-            atk=float(raw.get("atk", c["default_panel"]["atk"])),
-            defense=float(raw.get("defense", c["default_panel"]["defense"])),
+            atk=atk,
+            defense=defense,
+            hp=hp,
+            dmg_bonus=dmg_bonus,
             full_kit=c["full_kit"],
             skill_profile=c["skill_profile"],
+            hp_scaling=hp_scaling,
             trace_elation=float(c["trace_stats"].get("ElationDamageAddedRatioBase", 0.0)),
             cone_elation=cone_el,
             err=err,
             auto_spd=auto_spd,
             spd_min=spd_min,
             spd_max=spd_max,
+            no_boots_spd=round(no_boots_spd, 1),
+            base_atk=base_atk,
+            base_hp=base_hp,
+            base_def=base_def,
+            orig_atk=atk,
+            orig_hp=hp,
+            orig_def=defense,
+            assumed_spd_boots=assumed_spd_boots,
+            spent_non_spd_rolls=round(spent_rolls, 1),
         )
 
 
@@ -311,7 +422,37 @@ class UniversalSim:
         self.duty_prep_active = False
         self.adds: list[Add] = []
         self.cleared = False
+        self.wiped = False
+        self.ally_max_hp = [u.hp + BIG_HP for u in units]
+        self.ally_hp = list(self.ally_max_hp)
+        self.ally_shield = [0.0, 0.0, 0.0, 0.0]
         self._spawn_phase(1)
+
+    def _grant_party_shield(self, amt: float, cap_mult: float = 1.2):
+        for k in range(4):
+            cap = self.ally_max_hp[k] * cap_mult
+            self.ally_shield[k] = min(cap, max(self.ally_shield[k], amt) if self.ally_shield[k] <= amt else self.ally_shield[k] + amt * 0.5)
+
+    def _heal_party(self, amt: float = 0.0, pct: float = 0.0):
+        for k in range(4):
+            if self.ally_hp[k] > 0:
+                self.ally_hp[k] = min(self.ally_max_hp[k], self.ally_hp[k] + amt + pct * self.ally_max_hp[k])
+
+    def _enemy_hit(self, idx: int, raw_dmg: float):
+        if self.wiped or self.cleared:
+            return
+        ally_def = self.units[idx].defense + BIG_DEF
+        dmg = raw_dmg * (1100.0 / (1100.0 + ally_def))
+        if self.pe_slot >= 0 and idx == self.firewall:
+            dmg *= 0.80  # Pearl Firewall damage mitigation
+        if self.ally_shield[idx] > 0:
+            absorbed = min(self.ally_shield[idx], dmg)
+            self.ally_shield[idx] -= absorbed
+            dmg -= absorbed
+        self.ally_hp[idx] = max(0.0, self.ally_hp[idx] - dmg)
+        if self.ally_hp[idx] <= 0.0:
+            self.wiped = True
+            self._log(f"💀 ALLY DOWN: {self.units[idx].name} defeated (0 HP) — run failed!")
 
     def _find(self, cid: str) -> int:
         for i, u in enumerate(self.units):
@@ -334,6 +475,8 @@ class UniversalSim:
             self.gain_cb(i, 20)
         if self.pe_slot >= 0:
             self.gain_cb(self.pe_slot, 20)  # Pearl Technique (+20 CB -> feeds Eva Watch All Revels!)
+            pe_def = self.units[self.pe_slot].defense + BIG_DEF
+            self._grant_party_shield(0.18 * pe_def + 350.0)
         if self.n_elation > 0:
             self.gain_punchline(self.n_elation)
         # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
@@ -351,7 +494,8 @@ class UniversalSim:
         # King Pom-Pom Phase 1 opening Extra Action at 0.0 AV: Soulmend Shears (+10 base Energy)
         hit_slot = self.yg_slot if self.yg_slot >= 0 else 0
         self.gain_energy(hit_slot, 10.0)
-        self._log(f"👹 BOSS OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E)")
+        self._enemy_hit(hit_slot, 1650.0)
+        self._log(f"👹 BOSS OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E, HP {self.ally_hp[hit_slot]:.0f}/{self.ally_max_hp[hit_slot]:.0f})")
         self._resolve_triggers()
 
     def _spawn_phase(self, phase: int):
@@ -370,6 +514,7 @@ class UniversalSim:
             # King Pom-Pom Phase 2 opening AoE Extra Action (Cloud Foam Soap: +10 base E to all, +2 PL)
             for k in range(4):
                 self.gain_energy(k, 10.0)
+                self._enemy_hit(k, 1500.0)
             self.gain_punchline(2)
             self._log("👹 BOSS OPENING: Cloud Foam Soap AoE (+10 E to party, +2 PL)")
 
@@ -602,8 +747,13 @@ class UniversalSim:
         else:
             if is_skill:
                 vuln += 0.25
-            boost = (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0) + self.generic_team_dmg
-            base_stat = (u.defense + BIG_DEF) if su == self.pe_slot else (u.atk + BIG_ATK + (110.0 * self.lushaka_count if su == 0 else 0.0))
+            boost = u.dmg_bonus + (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0) + self.generic_team_dmg
+            if su == self.pe_slot:
+                base_stat = u.defense + BIG_DEF
+            elif u.hp_scaling:
+                base_stat = (u.hp + BIG_HP) * 0.55
+            else:
+                base_stat = u.atk + BIG_ATK + (110.0 * self.lushaka_count if su == 0 else 0.0)
             dmg = (
                 base_stat * coef * original * crit_m * (1.0 + boost)
                 * def_mult(0.0) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr) * tough_mult
@@ -646,7 +796,8 @@ class UniversalSim:
         self.broken = True
         self.duty_prep_active = False
         self.boss_gauge = 150.0 * BOSS_SPD
-        self._log(f"💥 BOSS WEAKNESS BROKEN (Phase {self.phase}) — Ruinous Embers refills all Ults!")
+        self._log(f"💥 BOSS WEAKNESS BROKEN (Phase {self.phase}) — Ruinous Embers refills all Ults & heals 50% HP!")
+        self._heal_party(pct=0.50)
         for i, u in enumerate(self.units):
             if i == self.sw_slot:
                 self.mmr = max(self.mmr, 60)
@@ -1062,6 +1213,7 @@ class UniversalSim:
             self.aha_wish -= 8
             self.aha_heal_used = False
             self.ascend = 3
+            self._heal_party(pct=0.15)  # Aeon ★ Aha Ult party heal
             self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)  # Aha 20% self-advance (+ Eagle 25% already applied above)
             if self.eva_slot >= 0:
                 self.gain_energy(self.eva_slot, 100.0, couple=False)
@@ -1089,6 +1241,10 @@ class UniversalSim:
             if sp["ult_scope"] in ("Support", "Enhance", "Defence"):
                 self.generic_team_dmg = min(0.80, self.generic_team_dmg + 0.30)
                 self.generic_team_cd = min(0.80, self.generic_team_cd + 0.25)
+                if u.path == "Preservation":
+                    self._grant_party_shield(0.32 * (u.defense + BIG_DEF) + 450.0)
+                elif u.path == "Abundance":
+                    self._heal_party(amt=0.24 * (u.hp + BIG_HP) + 450.0)
             else:
                 live = self.live_targets()
                 tgts = live if sp["ult_scope"] == "AoEAttack" else live[:1]
@@ -1133,7 +1289,7 @@ class UniversalSim:
 
     def settle(self, max_av: float):
         self.init_battle()
-        while not self.cleared and self.av < max_av:
+        while not self.cleared and not self.wiped and self.av < max_av:
             if self.pending_instants:
                 pl = self.pending_instants.pop(0)
                 self.do_instant(fixed=pl)
@@ -1199,6 +1355,7 @@ class UniversalSim:
                         self.mushy_stacks = 0
                 for k in range(4):
                     self.gain_energy(k, 10.0)
+                    self._enemy_hit(k, 2400.0)
                 if self.phase == 2:
                     self.gain_punchline(2)
                 self.ult_window = "after Boss action"
@@ -1208,7 +1365,8 @@ class UniversalSim:
                 a.gauge = 10000.0
                 hit_u = self.rng.randrange(4)
                 self.gain_energy(hit_u, 10.0)
-                self._log(f"👾 ADD ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E)")
+                self._enemy_hit(hit_u, 1500.0)
+                self._log(f"👾 ADD ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E, HP {self.ally_hp[hit_u]:.0f}/{self.ally_max_hp[hit_u]:.0f})")
                 self.ult_window = f"after {a.elem} add action"
 
     def legal_actions(self) -> list[tuple]:
@@ -1365,6 +1523,7 @@ class UniversalSim:
                         self._deal_hit(i, t, 0.60, kind="elation", elem="Ice", points=pts_ar, stat_unit=self.archetype)
                 self._tally_adds(live, True)
                 self._post_attack_procs(i, live)
+                self._grant_party_shield(0.22 * (self.units[i].defense + BIG_DEF) + 350.0)
                 if self.aha_slot >= 0 and not self.aha_heal_used:
                     self.aha_heal_used = True
                     self.aha_wish = min(10, self.aha_wish + 1)
@@ -1398,6 +1557,11 @@ class UniversalSim:
                         self.generic_team_dmg = min(0.80, self.generic_team_dmg + 0.25)
                         if i == self.pe_slot:
                             self.gain_cb(i, 15)
+                            self._grant_party_shield(0.24 * (self.units[i].defense + BIG_DEF) + 400.0)
+                        elif self.units[i].path == "Preservation":
+                            self._grant_party_shield(0.28 * (self.units[i].defense + BIG_DEF) + 400.0)
+                        elif self.units[i].path == "Abundance":
+                            self._heal_party(amt=0.22 * (self.units[i].hp + BIG_HP) + 400.0)
                     else:
                         tgts = live if sp_prof["skill_scope"] == "AoEAttack" else live[:1]
                         for t in tgts:
@@ -1494,6 +1658,8 @@ def beam_search_top_k(
             else:
                 av_cap = horizon
             for st, path in frontier:
+                if st.wiped:
+                    continue
                 if st.cleared:
                     rem = 2000.0 - st.av
                     key = tuple(path)
@@ -1506,6 +1672,8 @@ def beam_search_top_k(
                     ch = st.clone()
                     ch.step(act)
                     ch.settle(av_cap)
+                    if ch.wiped:
+                        continue
                     npath = path + [act]
                     if ch.cleared:
                         rem = 2000.0 - ch.av
@@ -1567,11 +1735,12 @@ def verify_universal_mc(
     max_av: float = 200.0,
 ) -> dict:
     rems_with_seed = []
+    wiped_cnt = 0
     for s in range(1, seeds + 1):
         sim = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=s, max_av=max_av)
         sim.settle(max_av)
         idx, steps = 0, 0
-        while not sim.cleared and sim.av < max_av and steps < 260:
+        while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
             steps += 1
             legal = sim.legal_actions()
             if not legal:
@@ -1583,7 +1752,9 @@ def verify_universal_mc(
                 act = next((a for a in legal if a[0] != "wait"), legal[0])
             sim.step(act)
             sim.settle(max_av)
-        rems_with_seed.append(((2000.0 - sim.av) if sim.cleared else -1.0, s))
+        if sim.wiped:
+            wiped_cnt += 1
+        rems_with_seed.append(((2000.0 - sim.av) if (sim.cleared and not sim.wiped) else -1.0, s))
     rems = sorted((r for r, _ in rems_with_seed), reverse=True)
     k10 = max(1, math.ceil(0.10 * seeds))
     av10 = rems[k10 - 1]
@@ -1596,6 +1767,7 @@ def verify_universal_mc(
         "median": round(rems[seeds // 2], 1),
         "best": round(rems[0], 1),
         "clear_rate": round(clear_rate * 100.0, 1),
+        "wipe_rate": round((wiped_cnt / seeds) * 100.0, 1),
         "sample_seed": sample_seed,
     }
 
@@ -1614,7 +1786,7 @@ def replay_timeline(
     sim.timeline.append(f"[AV 2000.0] ═══ PHASE 1 START (Boss HP {BOSS_HP[1]:,.0f}, Tough {BOSS_TOUGH[1]:.0f}) ═══")
     sim.settle(max_av)
     idx, steps = 0, 0
-    while not sim.cleared and sim.av < max_av and steps < 260:
+    while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
         steps += 1
         legal = sim.legal_actions()
         if not legal:
@@ -1654,7 +1826,8 @@ def run_bilevel_job(
     t0 = time.time()
     emit = progress_cb or (lambda _e: None)
 
-    units = [UnitSpec.from_ui(i, raw) for i, raw in enumerate(payload["units"])]
+    max_subs = max(25.0, min(54.0, float(payload.get("max_subs", 40.0))))
+    units = [UnitSpec.from_ui(i, raw, max_subs=max_subs) for i, raw in enumerate(payload["units"])]
     as_buff_req = payload.get("as_buff", "auto")
     buffs = ["magic", "banana", "empire"] if as_buff_req == "auto" else [as_buff_req]
     spd_mode = payload.get("speed_mode")
@@ -1754,7 +1927,7 @@ def run_bilevel_job(
                             if nv < lo or nv > hi:
                                 continue
                             cand = copy.deepcopy(cur_units)
-                            cand[idx].panel_spd = nv
+                            cand[idx] = cand[idx].with_spd(nv)
                             r2 = eval_build(cand, buff, score_seeds=30, collect_k=1)
                             if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
                                 cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
@@ -1794,10 +1967,13 @@ def run_bilevel_job(
             seed=v_mc.get("sample_seed", 5),
             max_av=max_av,
         )
+        unit_subs = [u.est_total_subs() for u in r_units]
         rotations.append({
             "as_buff": r_buff,
             "speeds": [round(u.panel_spd, 1) for u in r_units],
             "unit_names": [u.name for u in r_units],
+            "unit_subs": unit_subs,
+            "max_unit_subs": max(unit_subs),
             "mc": v_mc,
             "steps": v_tl,
         })
