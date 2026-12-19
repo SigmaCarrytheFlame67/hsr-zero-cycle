@@ -12,6 +12,7 @@ live Server-Sent Events (SSE) progress streaming.
 from __future__ import annotations
 
 import argparse
+import time
 import json
 import queue
 import threading
@@ -151,7 +152,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <option value="1">Top 1</option>
         <option value="5" selected>Top 5</option>
         <option value="10">Top 10</option>
-        <option value="0">All Found</option>
+        <option value="25">Top 25</option>
         <option value="custom">Custom...</option>
       </select>
       <input id="top_k_custom" type="number" value="25" min="1" max="200" style="width:62px;display:none;" />
@@ -196,6 +197,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </div>
       <div class="sub" id="k-speeds" style="margin-bottom:8px;">Optimal Panel SPD: —</div>
       <div class="rng-bar" id="rng-bar"></div>
+      <div class="sub" id="rng-note" style="margin:-4px 0 8px;font-size:12px;"></div>
       <div class="rot-tabs" id="rot-tabs"></div>
       <div class="steps" id="steps"></div>
     </div>
@@ -452,6 +454,9 @@ let allRotations = [];
 let currentRotations = [];
 let rngFilters = [];
 let activeRotIdx = 0;
+let displayK = 0;            // how many clears to list (0 = all)
+let resultJobId = null;      // job whose final rotations can be replayed on another seed
+const replayCache = {};
 let activeJobId = null;
 let swTimer = null;
 let swStartMs = 0;
@@ -513,18 +518,36 @@ function stopStopwatch(finalLabel) {
 
 function renderRotation(idx) {
   activeRotIdx = idx;
-  const rot = currentRotations[idx];
-  if (!rot) return;
-  document.getElementById('k-av10').textContent = rot.mc.av10;
-  document.getElementById('k-rate').textContent = rot.mc.rate10 + '%';
-  document.getElementById('k-med').textContent = rot.mc.median;
+  const entry = currentRotations[idx];
+  if (!entry) return;
+  const rot = entry.rot, st = entry.st;
+  const filtered = st.n !== null && st.n !== undefined;
+  document.getElementById('k-av10').textContent = filtered ? st.av10 : rot.mc.av10;
+  document.getElementById('k-rate').textContent = filtered ? `${st.clears}/${st.n} clear` : rot.mc.rate10 + '%';
+  document.getElementById('k-med').textContent = filtered ? st.median : rot.mc.median;
   document.getElementById('k-buff').textContent = rot.as_buff.toUpperCase();
   document.getElementById('k-speeds').textContent =
     'Optimal Panel SPD: ' + rot.unit_names.map((n, i) => {
       const subTxt = (rot.unit_subs && rot.unit_subs[i] != null) ? ` (~${rot.unit_subs[i]} subs)` : '';
       return `${n} ${rot.speeds[i]}${subTxt}`;
     }).join(' | ') + (rot.mc.wipe_rate > 0 ? `  [Wipe rate: ${rot.mc.wipe_rate}%]` : '');
-  document.getElementById('steps').innerHTML = rot.steps
+  const want = filtered ? st.seed : rot.mc.sample_seed;
+  const forced = filtered ? forcedFromFilters() : null;
+  const key = `${resultJobId}:${rot.pool_idx}:${want}:${forced}`;
+  let steps = rot.steps;
+  if (filtered && rot.pool_idx !== undefined && resultJobId) {
+    if (replayCache[key]) steps = replayCache[key];
+    else {
+      steps = [`Loading the timeline for seed ${want} with the pinned hits...`];
+      fetch('/api/replay', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_id: resultJobId, pool_idx: rot.pool_idx, seed: want, forced }) })
+        .then(r => r.json()).then(j => {
+          if (j.steps) { replayCache[key] = j.steps; if (activeRotIdx === idx) renderRotation(idx); }
+        }).catch(() => {});
+    }
+  }
+  document.getElementById('steps').innerHTML = (filtered ? [`[seed ${want} with the pinned hits: its best seed]`] : [])
+    .concat(steps)
     .map(s => {
       let col = 'var(--text)';
       if (s.includes('[ULT]')) col = '#93c5fd';
@@ -541,43 +564,122 @@ function renderRotation(idx) {
   });
 }
 
-function applyRngFilters() {
-  const filtered = allRotations.filter(rot => {
-    const ht = rot.hit_targets || [];
-    for (let k = 0; k < rngFilters.length; k++) {
-      if (rngFilters[k] && ht[k] !== rngFilters[k]) return false;
-    }
-    return true;
-  });
-  currentRotations = filtered;
+// ---- RNG Hit Filter -------------------------------------------------------------------------------
+// Picking hits makes the server re-run the verify seeds with those boss/add hits pinned to the chosen
+// targets (every other roll stays random), score every clear on them, and, while fewer than Top-K clear,
+// keep searching with the hits pinned (each round that ends short starts the next) until K do.
+const filterCache = {};      // `${jobId}|${forced}` -> {stats, extras, stopped, exhausted} or {pending: true}
+let filterJobId = null;
+
+function forcedFromFilters() {
+  const names = (allRotations[0] && allRotations[0].unit_names) || [];
+  return rngFilters.map(f => (f ? names.indexOf(f) : null));
+}
+
+function statsFromMc(mc, seeds) {
+  const rems = mc.seed_rems.map((r, i) => [r, i + 1]).sort((a, b) => b[0] - a[0]);
+  const n = rems.length, k10 = Math.max(1, Math.ceil(0.1 * n)), av10 = rems[k10 - 1][0];
+  return { n, av10, median: rems[Math.floor(n / 2)][0], clears: rems.filter(r => r[0] > 0).length,
+           seed: rems[0][1], reached: mc.hits_reached };
+}
+
+function startFilterJob(key, forced) {
+  filterCache[key] = { pending: true };
+  const need = displayK || allRotations.length;
   const tabsEl = document.getElementById('rot-tabs');
-  if (!filtered.length) {
-    tabsEl.innerHTML = '<span class="sub">No discovered clear matches this exact RNG hit filter.</span>';
+  const note = document.getElementById('rng-note');
+  tabsEl.innerHTML = '';
+  document.getElementById('steps').innerHTML = '';
+  note.innerHTML = `<span id="filter-msg">Making seeds with this hit order...</span> <button class="stop-btn" id="filter-stop" style="display:inline-flex;padding:4px 10px;font-size:12px;">Stop</button>`;
+  document.getElementById('filter-stop').addEventListener('click', () => {
+    if (filterJobId) fetch('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: filterJobId }) });
+  });
+  (async () => {
+    try {
+      const resp = await fetch('/api/filter', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_id: resultJobId, forced, need }) });
+      const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const parts = buf.split('\n\n'); buf = parts.pop();
+        for (const part of parts) {
+          if (!part.startsWith('data: ')) continue;
+          const ev = JSON.parse(part.slice(6));
+          const cur = rngFilterKey() === key;
+          if (ev.type === 'job') filterJobId = ev.job_id;
+          else if (ev.type === 'tick') { const m = document.getElementById('filter-msg'); if (cur && m) m.textContent = `[${ev.elapsed}s] ${ev.msg}`; }
+          else if (ev.type === 'error') { delete filterCache[key]; if (cur) note.textContent = 'Filter error: ' + ev.msg; }
+          else if (ev.type === 'filter_done') {
+            if (!ev.stats) { delete filterCache[key]; if (cur) { note.textContent = 'Stopped before any clear was scored on this hit order. Change the filter to try again.'; } continue; }
+            const extras = ev.new_rotations.map((r, i) => Object.assign(r, { mc: ev.stats[r.pool_idx], rank: `F${i + 1}`, found_for_filter: true }));
+            filterCache[key] = { stats: ev.stats, extras, stopped: ev.stopped, exhausted: ev.exhausted, elapsed: ev.elapsed };
+            if (cur) applyRngFilters();
+          }
+        }
+      }
+    } catch (err) { delete filterCache[key]; note.textContent = 'Filter request error: ' + err; }
+    filterJobId = null;
+  })();
+}
+
+function rngFilterKey() { return `${resultJobId}|${forcedFromFilters().join(',')}`; }
+
+function applyRngFilters() {
+  const active = rngFilters.some(f => f);
+  const tabsEl = document.getElementById('rot-tabs');
+  const note = document.getElementById('rng-note');
+  let list;
+  if (!active || !resultJobId) {
+    if (note) note.textContent = active ? 'The hit filter works on the final results; wait for the search to finish.' : '';
+    list = allRotations.map(rot => ({ rot, st: { n: null } }));
+  } else {
+    const key = rngFilterKey();
+    const fc = filterCache[key];
+    if (!fc) { startFilterJob(key, forcedFromFilters()); return; }
+    if (fc.pending) return;
+    list = allRotations.concat(fc.extras).map(rot => ({ rot, st: statsFromMc(fc.stats[rot.pool_idx]) }));
+    list.sort((a, b) => (!!b.st.clears - !!a.st.clears) || (b.st.av10 - a.st.av10) || (b.st.clears - a.st.clears) || (b.st.median - a.st.median));
+    list = list.filter(x => x.st.clears > 0);
+    const need = displayK || allRotations.length;
+    const pinned = forcedFromFilters().map((h, k) => h === null ? null : k).filter(k => k !== null);
+    const lastPin = Math.max(...pinned) + 1;
+    note.textContent = `Every one of the ${fc.stats.length ? statsFromMc(fc.stats[0]).n : 0} verify seeds was re-run with ` +
+      `${pinned.map(k => `hit #${k + 1} on ${rngFilters[k]}`).join(', ')}; ranked on those seeds.` +
+      (fc.extras.length ? ` ${fc.extras.length} clear(s) (tabs F1, F2...) were found by searching again with these hits pinned.` : '') +
+      (list.length < need ? (fc.stopped ? ` Stopped with ${list.length}/${need}.` : fc.exhausted ? ` Only ${list.length}/${need}: ${5} search rounds in a row found no new clear, so this hit order looks unclearable for the rest.` : '') : '');
+  }
+  if (displayK > 0) list = list.slice(0, displayK);
+  currentRotations = list;
+  if (!list.length) {
+    tabsEl.innerHTML = '<span class="sub">No clears.</span>';
     document.getElementById('steps').innerHTML = '';
     return;
   }
-  const keepIdx = Math.min(activeRotIdx, filtered.length - 1);
-  if (filtered.length > 1) {
-    tabsEl.innerHTML = filtered
-      .map((rot, i) => {
-        const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
-        const dimTag = rot.dim_name ? ` · Dim:${rot.dim_name.split(' ')[0]}` : '';
-        return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}%${subTag}${dimTag} · ${rot.as_buff.toUpperCase()})</button>`;
-      })
-      .join('');
-    tabsEl.querySelectorAll('.rot-tab').forEach(b => {
-      b.addEventListener('click', () => renderRotation(parseInt(b.dataset.ridx, 10)));
-    });
-  } else {
-    tabsEl.innerHTML = '';
-  }
+  const keepIdx = Math.min(activeRotIdx, list.length - 1);
+  tabsEl.innerHTML = list
+    .map(({ rot, st }, i) => {
+      const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
+      const dimTag = rot.dim_name ? ` · Dim:${rot.dim_name.split(' ')[0]}` : '';
+      let core;
+      if (st.n === null) core = `${rot.mc.av10} AV (${rot.mc.rate10}%`;
+      else core = `${st.av10 > 0 ? st.av10 + ' AV' : 'no 10% clear'} (clears ${st.clears}/${st.n}` +
+        (st.reached < st.n ? ` · pinned hit reached in ${st.reached}/${st.n}` : '');
+      return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${core}${subTag}${dimTag} · ${rot.as_buff.toUpperCase()})</button>`;
+    })
+    .join('');
+  tabsEl.querySelectorAll('.rot-tab').forEach(b => {
+    b.addEventListener('click', () => renderRotation(parseInt(b.dataset.ridx, 10)));
+  });
   renderRotation(Math.max(0, keepIdx));
 }
 
 function renderLeaderboard(rots, isLive) {
   allRotations = rots;
   const bar = document.getElementById('rng-bar');
-  const maxHits = Math.min(4, Math.max(0, ...rots.map(r => (r.hit_targets || []).length)));
+  const maxHits = Math.min(4, Math.max(0, ...rots.map(r => Math.max((r.hit_targets || []).length,
+    ...((r.mc && r.mc.seed_hits) || [[]]).map(h => h.length)))));
   const uNames = (rots[0] && rots[0].unit_names) ? rots[0].unit_names : [];
   if (maxHits > 0 && rots.length > 1) {
     bar.style.display = 'flex';
@@ -695,6 +797,8 @@ async function runSearch() {
         const ev = JSON.parse(line.slice(6));
         if (ev.type === 'job') {
           activeJobId = ev.job_id;
+          displayK = 0;
+          resultJobId = null;
         } else if (ev.type === 'status') {
           appendLog(ev.msg);
           document.getElementById('tick-line').textContent = ev.msg;
@@ -725,7 +829,10 @@ async function runSearch() {
             }];
             appendLog(`DONE in ${r.elapsed}s! Found ${rots.length} distinct clear(s). Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
             activeRotIdx = 0;
+            displayK = r.display_k || 0;
+            resultJobId = activeJobId;
             renderLeaderboard(rots, false);
+            if (rots.length > displayK && displayK > 0) appendLog(`Showing the top ${displayK}; ${rots.length - displayK} more are kept so the RNG Hit Filter can still list ${displayK}.`);
           }
         } else if (ev.type === 'error') {
           appendLog('ERROR: ' + ev.msg);
@@ -787,6 +894,8 @@ init();
 
 
 ACTIVE_JOBS: dict[str, tuple[threading.Event, threading.Event]] = {}   # job_id -> (cancel, pause)
+REPLAY: dict[str, dict] = {}        # job_id -> replay data for its final rotations (last few jobs only)
+FILTER_LOCK = threading.Lock()      # one RNG-filter scoring at a time (it uses every worker process)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -831,11 +940,28 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(resp)
             return
-        if self.path != "/api/run":
+        if self.path == "/api/replay":
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+            store = REPLAY.get(body.get("job_id"))
+            try:
+                out = {"steps": universal_sim.replay_rotation(store, int(body["pool_idx"]), int(body["seed"]),
+                                                              body.get("forced"))}
+            except Exception as exc:                  # unknown job, index or seed
+                out = {"error": str(exc)}
+            resp = json.dumps(out).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+            return
+        if self.path not in ("/api/run", "/api/filter"):
             self.send_error(404)
             return
         length = int(self.headers.get("Content-Length", "0"))
         payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        is_filter = self.path == "/api/filter"
 
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -849,9 +975,36 @@ class Handler(BaseHTTPRequestHandler):
         ACTIVE_JOBS[job_id] = (cancel_ev, pause_ev)
         q.put({"type": "job", "job_id": job_id})
 
+        def filter_worker():
+            # RNG Hit Filter: re-score every clear on seeds with the chosen hits pinned; search again if short.
+            try:
+                store = REPLAY.get(payload.get("job_id"))
+                if store is None or "pool" not in store:
+                    q.put({"type": "error", "msg": "That search's results are gone (server restarted?). Run it again."})
+                    return
+                forced = payload.get("forced") or []
+                with FILTER_LOCK:
+                    res = universal_sim.verify_forced_hits(
+                        store, forced, int(store.get("verify_seeds", 100)), need=int(payload.get("need", 0)),
+                        progress=lambda m: q.put({"type": "tick", "msg": m, "elapsed": round(time.time() - t_start, 1)}),
+                        should_stop=cancel_ev.is_set)
+                    new_rots = [universal_sim.rotation_info(store, i, 1, forced) for i in res["new"]]
+                q.put({"type": "filter_done", "stats": res["stats"], "new_rotations": new_rots,
+                       "stopped": res["stopped"], "exhausted": res.get("exhausted", False), "elapsed": round(time.time() - t_start, 1)})
+            except Exception as exc:
+                q.put({"type": "error", "msg": str(exc)})
+            finally:
+                ACTIVE_JOBS.pop(job_id, None)
+                q.put(None)
+
         def worker():
             try:
-                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put, cancel_event=cancel_ev, pause_event=pause_ev)
+                store: dict = {}
+                REPLAY[job_id] = store
+                while len(REPLAY) > 8:
+                    REPLAY.pop(next(iter(REPLAY)))
+                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put, cancel_event=cancel_ev,
+                                                    pause_event=pause_ev, replay_store=store)
                 if not res.get("cleared"):
                     q.put({"type": "done", "result": res})
             except Exception as exc:
@@ -860,7 +1013,8 @@ class Handler(BaseHTTPRequestHandler):
                 ACTIVE_JOBS.pop(job_id, None)
                 q.put(None)
 
-        threading.Thread(target=worker, daemon=True).start()
+        t_start = time.time()
+        threading.Thread(target=filter_worker if is_filter else worker, daemon=True).start()
         while True:
             try:
                 ev = q.get(timeout=10.0)
