@@ -67,7 +67,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .output-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
   @media (max-width: 960px) { .output-wrap { grid-template-columns: 1fr; } }
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-  .panel h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .panel h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; display: flex; justify-content: space-between; align-items: center; }
+  .stopwatch { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: var(--ok); display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .tick-line { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--accent); margin-bottom: 6px; min-height: 16px; }
   .log { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; max-height: 360px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
   .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
@@ -149,7 +154,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <div class="team-grid" id="team-grid"></div>
   <div class="output-wrap">
     <div class="panel">
-      <h2>Live Search Progress</h2>
+      <h2>
+        <span>Live Search Progress</span>
+        <span class="stopwatch"><span class="dot" id="sw-dot"></span><span id="sw-time">Idle</span></span>
+      </h2>
+      <div class="tick-line" id="tick-line"></div>
       <div class="log" id="log">Ready. Select your team, light cones, relic & planar sets, then press Enter.</div>
     </div>
     <div class="panel">
@@ -397,6 +406,41 @@ function appendLog(line) {
 }
 
 let currentRotations = [];
+let swTimer = null;
+let swStartMs = 0;
+
+function formatElapsed(ms) {
+  const s = ms / 1000;
+  const mins = Math.floor(s / 60);
+  const rem = (s - mins * 60).toFixed(1).padStart(4, '0');
+  return mins > 0 ? `${String(mins).padStart(2, '0')}:${rem}` : `${rem}s`;
+}
+
+function startStopwatch() {
+  swStartMs = performance.now();
+  const dot = document.getElementById('sw-dot');
+  const txt = document.getElementById('sw-time');
+  const btn = document.getElementById('run-btn');
+  dot.classList.add('live');
+  txt.textContent = 'Running 00.0s';
+  btn.innerHTML = 'Running 00.0s...';
+  clearInterval(swTimer);
+  swTimer = setInterval(() => {
+    const f = formatElapsed(performance.now() - swStartMs);
+    txt.textContent = `Running ${f}`;
+    btn.innerHTML = `Running ${f}...`;
+  }, 100);
+}
+
+function stopStopwatch(finalLabel) {
+  clearInterval(swTimer);
+  swTimer = null;
+  const f = formatElapsed(performance.now() - swStartMs);
+  document.getElementById('sw-dot').classList.remove('live');
+  document.getElementById('sw-time').textContent = `${finalLabel} (${f})`;
+  document.getElementById('tick-line').textContent = '';
+  document.getElementById('run-btn').innerHTML = 'Run Bilevel Search <span class="kbd">Enter</span>';
+}
 
 function renderRotation(idx) {
   const rot = currentRotations[idx];
@@ -431,10 +475,13 @@ async function runSearch() {
   running = true;
   const btn = document.getElementById('run-btn');
   btn.disabled = true;
+  startStopwatch();
   document.getElementById('log').textContent = 'Starting cold-start bilevel search...';
+  document.getElementById('tick-line').textContent = 'Initializing simulator & beam search...';
   document.getElementById('steps').innerHTML = '';
   document.getElementById('rot-tabs').innerHTML = '';
   currentRotations = [];
+  let finalStatus = 'Done';
 
   try {
     const resp = await fetch('/api/run', {
@@ -457,6 +504,9 @@ async function runSearch() {
         const ev = JSON.parse(line.slice(6));
         if (ev.type === 'status') {
           appendLog(ev.msg);
+          document.getElementById('tick-line').textContent = ev.msg;
+        } else if (ev.type === 'tick') {
+          document.getElementById('tick-line').textContent = `[${ev.elapsed}s] ${ev.msg}`;
         } else if (ev.type === 'candidate') {
           appendLog(`[${ev.elapsed}s] ${ev.buff.toUpperCase()} SPD=${JSON.stringify(ev.speeds)} => >=10% AV: ${ev.mc.av10} (rate ${ev.mc.rate10}%, med ${ev.mc.median})`);
         } else if (ev.type === 'done') {
@@ -487,14 +537,17 @@ async function runSearch() {
           }
         } else if (ev.type === 'error') {
           appendLog('ERROR: ' + ev.msg);
+          finalStatus = 'Error';
         }
       }
     }
   } catch (err) {
     appendLog('Request error: ' + err);
+    finalStatus = 'Disconnected';
   } finally {
     running = false;
     btn.disabled = false;
+    stopStopwatch(finalStatus);
   }
 }
 
