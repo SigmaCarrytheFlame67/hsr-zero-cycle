@@ -50,6 +50,7 @@ FULL_KIT_CHARS = {
     "1224",  # March 7th • Hunt
     "1403",  # Tribbie
     "1202",  # Tingyun
+    "1321",  # The Dahlia
 }
 
 # Light cones with dedicated triggered-effect implementations
@@ -391,6 +392,84 @@ def presets() -> list[dict]:
                     "planar_id": find_id_by_name(pln, "Broken Keel"),
                     "spd": 166.0, "cr": 5.0, "cd": 77.2, "atk": 1500.0, "defense": 3071.0,
                     "hp": 3600.0, "dmg_bonus": 0.0, "err": 119.4,
+                },
+            ],
+        },
+        {
+            "name": "Himeko Nova / March 7th Hunt / Tribbie / Tingyun (0-AV BV1yssc6GEPD)",
+            "encounter": "as_pompom_iv",
+            "as_buff": "banana",
+            "units": [
+                {
+                    "char_id": "1510", "eidolon": 6,
+                    "cone_id": "23060", "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 111.0, "cr": 100.2, "cd": 110.2, "atk": 3266.0, "defense": 1069.0,
+                    "hp": 2715.0, "dmg_bonus": 38.9, "err": 105.0,
+                },
+                {
+                    "char_id": "1224", "eidolon": 6,
+                    "cone_id": find_id_by_name(lcs, "Swordplay"), "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 138.0, "cr": 74.9, "cd": 140.0, "atk": 1982.0, "defense": 968.0,
+                    "hp": 2968.0, "dmg_bonus": 38.9, "err": 105.0,
+                },
+                {
+                    "char_id": "1403", "eidolon": 1,
+                    "cone_id": find_id_by_name(lcs, "Dance! Dance! Dance!"), "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 121.0, "cr": 96.7, "cd": 146.2, "atk": 1446.0, "defense": 1274.0,
+                    "hp": 4326.0, "dmg_bonus": 38.9, "err": 124.4,
+                },
+                {
+                    "char_id": "1202", "eidolon": 6,
+                    "cone_id": find_id_by_name(lcs, "Dance! Dance! Dance!"), "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 143.0, "cr": 20.0, "cd": 70.0, "atk": 3266.0, "defense": 1000.0,
+                    "hp": 3200.0, "dmg_bonus": 0.0, "err": 124.4,
+                },
+            ],
+        },
+        {
+            "name": "Aventurine Waveflair / Robin Summeretto / The Dahlia / Aeon Aha (8ZTrs15UlEI)",
+            "encounter": "as_pompom_iv",
+            "as_buff": "banana",
+            "units": [
+                {
+                    "char_id": "1513", "eidolon": 1,
+                    "cone_id": find_id_by_name(lcs, "Summer Rides the Surf"), "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Ever-Glorious Magical Girl"),
+                    "planar_id": find_id_by_name(pln, "Punklorde Stage Zero"),
+                    "spd": 145.0, "cr": 101.9, "cd": 185.2, "atk": 1522.0, "defense": 1470.0,
+                    "hp": 2971.0, "dmg_bonus": 38.8, "err": 119.4,
+                },
+                {
+                    "char_id": "1512", "eidolon": 1,
+                    "cone_id": find_id_by_name(lcs, "Rise and Sing"), "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "World-Remaking Deliverer"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 162.0, "cr": 51.4, "cd": 154.9, "atk": 1638.0, "defense": 982.0,
+                    "hp": 6491.0, "dmg_bonus": 0.0, "err": 124.4,
+                },
+                {
+                    "char_id": "1321", "eidolon": 6,
+                    "cone_id": "23050", "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 148.0, "cr": 20.0, "cd": 70.0, "atk": 1800.0, "defense": 1200.0,
+                    "hp": 5066.0, "dmg_bonus": 0.0, "err": 124.4,
+                },
+                {
+                    "char_id": "1511", "eidolon": 0,
+                    "cone_id": find_id_by_name(lcs, "Upon the First Echo"), "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Dreamlit Actor"),
+                    "planar_id": find_id_by_name(pln, "God's Moment of Joy"),
+                    "spd": 162.0, "cr": 73.0, "cd": 206.5, "atk": 1778.0, "defense": 1152.0,
+                    "hp": 4787.0, "dmg_bonus": 38.9, "err": 100.0,
                 },
             ],
         },
