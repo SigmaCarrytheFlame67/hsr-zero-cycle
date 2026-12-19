@@ -464,6 +464,7 @@ class UniversalSim:
         self.p2_first: tuple[tuple[str, int], ...] = ()
         self.zero_tick: int = 0
         self.zero_at: list[int] = [0, 0, 0, 0]
+        self.work_bliss: list[bool] = [False, False, False, False]
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
@@ -605,6 +606,7 @@ class UniversalSim:
         cp.timeline = self.timeline.copy() if self.record else []
         cp.hit_seq = self.hit_seq.copy()
         cp.zero_at = self.zero_at.copy()
+        cp.work_bliss = self.work_bliss.copy()
         return cp
 
     def _adv_gauge(self, i: int, amt: float):
@@ -700,12 +702,23 @@ class UniversalSim:
             self.dahlia_wilt = 3  # E2: immediately inflicts Wilt on enemies entering field!
         self._log(f"=== PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ===")
         if phase == 2:
-            # King Pom-Pom Phase 2 opening AoE Extra Action (Cloud Foam Soap: +10 base E to all, +2 PL)
+            # King Pom-Pom Phase 2 opening double AoE:
+            # 1) Potent Foam Soap AoE (+10 E, +2 PL, applies Work Is Bliss! 1T to all allies)
+            # 2) Any triggered Alloy Pommy EB resolves in between
+            # 3) Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)
             for k in range(4):
                 self.gain_energy(k, 10.0)
-                self._enemy_hit(k, 1500.0)
+                self._enemy_hit(k, 1200.0)
+                self.work_bliss[k] = True
             self.gain_punchline(2)
-            self._log("[BOSS] OPENING: Cloud Foam Soap AoE (+10 E to party, +2 PL)")
+            self._log("[BOSS] OPENING 1: Potent Foam Soap AoE (+10 E, +2 PL, Work Is Bliss! to party)")
+            self._resolve_triggers()
+            if not self.cleared and not self.wiped:
+                for k in range(4):
+                    self.gain_energy(k, 10.0)
+                    self._enemy_hit(k, 1200.0)
+                self.gain_punchline(3)
+                self._log("[BOSS] OPENING 2: Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)")
 
     def cb(self, i: int) -> int:
         if i == self.pe_slot:
@@ -2467,6 +2480,16 @@ class UniversalSim:
                 self._tally_adds([etgt], i == self.sw_slot and self.cb(i) > 0)
                 self._post_attack_procs(i, [etgt])
                 self._resolve_triggers()
+        if self.work_bliss[i]:
+            if kind == "skill":
+                self.work_bliss[i] = False
+                self.sp = min(5, self.sp + 1)  # Work Is Bliss! -> Pristine (+1 SP)
+            elif kind in ("basic", "eba"):
+                self.work_bliss[i] = False
+                self.gain_punchline(5)  # Work Is Bliss! -> Shiny (+5 PL + 2% Max HP True DMG)
+                if self.boss_hp > 0:
+                    self._apply_dmg("boss", 0.02 * BOSS_HP[self.phase], killer=i)
+                    self._resolve_triggers()
         self._end_turn(i, extra)
         self.ult_window = f"after {self.units[i].name}'s action (between turns)"
         if self.cleared:

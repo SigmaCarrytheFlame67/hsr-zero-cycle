@@ -26,7 +26,7 @@ from typing import Callable
 
 import universal_sim as U
 
-_SKIP = {"units", "lc_effs", "timeline", "record", "rng", "p2_first"}    # immutable specs, logging, RNG (hashed apart)
+_SKIP = {"units", "lc_effs", "timeline", "record", "rng", "p2_first", "zero_tick", "zero_at"}
 MAX_SEEN = 3_000_000                                         # fingerprints kept (~100 B each)
 MAX_STEPS = 260                                              # same cap as verify / replay
 EPS = 1e-6     # AV tolerance: 2000 - (2000 - av) isn't exactly av in floating point, so cut at best_av - EPS
@@ -34,6 +34,7 @@ EPS = 1e-6     # AV tolerance: 2000 - (2000 - av) isn't exactly av in floating p
 
 def fingerprint(sim: U.UniversalSim) -> bytes:
     rest = {k: v for k, v in vars(sim).items() if k not in _SKIP}
+    rest["_zero_order"] = tuple(sorted((i for i in range(4) if sim.gauge[i] <= 1e-9), key=lambda i: -sim.zero_at[i]))
     h = hashlib.blake2b(pickle.dumps(rest, protocol=pickle.HIGHEST_PROTOCOL), digest_size=16)
     h.update(pickle.dumps(sim.rng.getstate(), protocol=pickle.HIGHEST_PROTOCOL))
     return h.digest()
