@@ -15,6 +15,7 @@ import argparse
 import json
 import queue
 import threading
+import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -51,6 +52,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;
   }
   button.run-btn:disabled { opacity: 0.55; cursor: wait; }
+  button.stop-btn {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: #fff; border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    font-weight: 600; cursor: pointer; display: none; align-items: center; gap: 6px;
+  }
+  button.stop-btn:disabled { opacity: 0.5; cursor: wait; }
   .kbd { background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-family: monospace; }
   main { padding: 16px 22px; display: grid; gap: 16px; }
   .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
@@ -149,6 +156,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </select>
   </label>
   <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
+  <button class="stop-btn" id="stop-btn">Stop</button>
 </div>
 
 <main>
@@ -407,6 +415,8 @@ function appendLog(line) {
 }
 
 let currentRotations = [];
+let activeRotIdx = 0;
+let activeJobId = null;
 let swTimer = null;
 let swStartMs = 0;
 
@@ -444,6 +454,7 @@ function stopStopwatch(finalLabel) {
 }
 
 function renderRotation(idx) {
+  activeRotIdx = idx;
   const rot = currentRotations[idx];
   if (!rot) return;
   document.getElementById('k-av10').textContent = rot.mc.av10;
@@ -471,11 +482,51 @@ function renderRotation(idx) {
   });
 }
 
+function renderLeaderboard(rots, isLive) {
+  currentRotations = rots;
+  const tabsEl = document.getElementById('rot-tabs');
+  const keepIdx = Math.min(activeRotIdx, rots.length - 1);
+  if (rots.length > 1) {
+    tabsEl.innerHTML = rots
+      .map((rot, i) => {
+        const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
+        return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}%${subTag} · ${rot.as_buff.toUpperCase()})</button>`;
+      })
+      .join('');
+    tabsEl.querySelectorAll('.rot-tab').forEach(b => {
+      b.addEventListener('click', () => renderRotation(parseInt(b.dataset.ridx, 10)));
+    });
+  } else {
+    tabsEl.innerHTML = '';
+  }
+  renderRotation(Math.max(0, keepIdx));
+}
+
+async function stopSearch() {
+  if (!running || !activeJobId) return;
+  const sbtn = document.getElementById('stop-btn');
+  sbtn.disabled = true;
+  sbtn.textContent = 'Stopping...';
+  try {
+    await fetch('/api/stop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: activeJobId }),
+    });
+  } catch (_) {}
+}
+
 async function runSearch() {
   if (running) return;
   running = true;
+  activeJobId = null;
+  activeRotIdx = 0;
   const btn = document.getElementById('run-btn');
+  const sbtn = document.getElementById('stop-btn');
   btn.disabled = true;
+  sbtn.style.display = 'inline-flex';
+  sbtn.disabled = false;
+  sbtn.textContent = 'Stop';
   startStopwatch();
   document.getElementById('log').textContent = 'Starting cold-start bilevel search...';
   document.getElementById('tick-line').textContent = 'Initializing simulator & beam search...';
@@ -503,11 +554,17 @@ async function runSearch() {
         const line = chunk.trim();
         if (!line.startsWith('data: ')) continue;
         const ev = JSON.parse(line.slice(6));
-        if (ev.type === 'status') {
+        if (ev.type === 'job') {
+          activeJobId = ev.job_id;
+        } else if (ev.type === 'status') {
           appendLog(ev.msg);
           document.getElementById('tick-line').textContent = ev.msg;
         } else if (ev.type === 'tick') {
           document.getElementById('tick-line').textContent = `[${ev.elapsed}s] ${ev.msg}`;
+        } else if (ev.type === 'leaderboard') {
+          if (ev.rotations && ev.rotations.length) {
+            renderLeaderboard(ev.rotations, true);
+          }
         } else if (ev.type === 'candidate') {
           appendLog(`[${ev.elapsed}s] ${ev.buff.toUpperCase()} SPD=${JSON.stringify(ev.speeds)} => >=10% AV: ${ev.mc.av10} (rate ${ev.mc.rate10}%, med ${ev.mc.median})`);
         } else if (ev.type === 'done') {
@@ -516,25 +573,12 @@ async function runSearch() {
             appendLog(`Finished in ${r.elapsed}s: ${r.message || 'No clear found.'}`);
             document.getElementById('k-av10').textContent = 'No Clear';
           } else {
-            currentRotations = (r.rotations && r.rotations.length) ? r.rotations : [{
+            const rots = (r.rotations && r.rotations.length) ? r.rotations : [{
               rank: 1, as_buff: r.as_buff, speeds: r.speeds, unit_names: r.unit_names, mc: r.mc, steps: r.steps
             }];
-            appendLog(`DONE in ${r.elapsed}s! Found ${currentRotations.length} distinct clear(s). Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
-            const tabsEl = document.getElementById('rot-tabs');
-            if (currentRotations.length > 1) {
-              tabsEl.innerHTML = currentRotations
-                .map((rot, i) => {
-                  const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
-                  return `<button class="rot-tab${i === 0 ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}%${subTag} · ${rot.as_buff.toUpperCase()})</button>`;
-                })
-                .join('');
-              tabsEl.querySelectorAll('.rot-tab').forEach(b => {
-                b.addEventListener('click', () => renderRotation(parseInt(b.dataset.ridx, 10)));
-              });
-            } else {
-              tabsEl.innerHTML = '';
-            }
-            renderRotation(0);
+            appendLog(`DONE in ${r.elapsed}s! Found ${rots.length} distinct clear(s). Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
+            activeRotIdx = 0;
+            renderLeaderboard(rots, false);
           }
         } else if (ev.type === 'error') {
           appendLog('ERROR: ' + ev.msg);
@@ -547,7 +591,9 @@ async function runSearch() {
     finalStatus = 'Disconnected';
   } finally {
     running = false;
+    activeJobId = null;
     btn.disabled = false;
+    document.getElementById('stop-btn').style.display = 'none';
     stopStopwatch(finalStatus);
   }
 }
@@ -575,6 +621,7 @@ async function init() {
     document.getElementById('top_k_custom').style.display = isCustom ? 'inline-block' : 'none';
   });
   document.getElementById('run-btn').addEventListener('click', runSearch);
+  document.getElementById('stop-btn').addEventListener('click', stopSearch);
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -587,6 +634,9 @@ init();
 </body>
 </html>
 """
+
+
+ACTIVE_JOBS: dict[str, threading.Event] = {}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -612,6 +662,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        if self.path == "/api/stop":
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+            jid = body.get("job_id")
+            ev = ACTIVE_JOBS.get(jid)
+            if ev is not None:
+                ev.set()
+            resp = json.dumps({"ok": ev is not None}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+            return
         if self.path != "/api/run":
             self.send_error(404)
             return
@@ -624,15 +688,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
         q: queue.Queue = queue.Queue()
+        job_id = uuid.uuid4().hex[:12]
+        cancel_ev = threading.Event()
+        ACTIVE_JOBS[job_id] = cancel_ev
+        q.put({"type": "job", "job_id": job_id})
 
         def worker():
             try:
-                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put)
+                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put, cancel_event=cancel_ev)
                 if not res.get("cleared"):
                     q.put({"type": "done", "result": res})
             except Exception as exc:
                 q.put({"type": "error", "msg": str(exc)})
             finally:
+                ACTIVE_JOBS.pop(job_id, None)
                 q.put(None)
 
         threading.Thread(target=worker, daemon=True).start()

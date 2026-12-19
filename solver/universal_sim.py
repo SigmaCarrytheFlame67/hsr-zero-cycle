@@ -2575,10 +2575,12 @@ def format_path(units: list[UnitSpec], path: list[tuple]) -> list[str]:
 def run_bilevel_job(
     payload: dict,
     progress_cb: Callable[[dict], None] | None = None,
+    cancel_event=None,
 ) -> dict:
     """Entry point called by Web UI or CLI."""
     t0 = time.time()
     emit = progress_cb or (lambda _e: None)
+    is_cancelled = (lambda: bool(cancel_event.is_set())) if cancel_event is not None else (lambda: False)
 
     max_subs = max(25.0, min(54.0, float(payload.get("max_subs", 40.0))))
     units = [UnitSpec.from_ui(i, raw, max_subs=max_subs) for i, raw in enumerate(payload["units"])]
@@ -2612,6 +2614,39 @@ def run_bilevel_job(
 
     best_overall = None
     clear_pool: dict[tuple, tuple] = {}
+    last_lb_sig = None
+
+    def _emit_live_leaderboard():
+        nonlocal last_lb_sig
+        if not clear_pool:
+            return
+        top_items = sorted(
+            clear_pool.values(),
+            key=lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
+            reverse=True,
+        )[: min(top_k, 15)]
+        sig = tuple((it[2], tuple(round(u.panel_spd, 1) for u in it[1]), it[0]["av10"], it[0]["rate10"]) for it in top_items)
+        if sig == last_lb_sig:
+            return
+        last_lb_sig = sig
+        live_rots = []
+        for rank_idx, (r_mc, r_units, r_buff, r_path) in enumerate(top_items, 1):
+            u_subs = [u.est_total_subs() for u in r_units]
+            tl = replay_timeline(
+                r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
+                seed=r_mc.get("sample_seed", 5), max_av=max_av,
+            )
+            live_rots.append({
+                "rank": rank_idx,
+                "as_buff": r_buff,
+                "speeds": [round(u.panel_spd, 1) for u in r_units],
+                "unit_names": [u.name for u in r_units],
+                "unit_subs": u_subs,
+                "max_unit_subs": max(u_subs),
+                "mc": r_mc,
+                "steps": tl,
+            })
+        emit({"type": "leaderboard", "rotations": live_rots, "total_found": len(clear_pool), "elapsed": round(time.time() - t0, 1)})
 
     def _record_clear(mc: dict, cand_units: list[UnitSpec], buff: str, path: list[tuple]):
         if mc["av10"] <= 0:
@@ -2637,6 +2672,8 @@ def run_bilevel_job(
                 if len(plan_seeds) == 4:
                     break
         for ps in plan_seeds:
+            if is_cancelled():
+                break
             found_list = beam_search_top_k(
                 cand_units,
                 as_buff=buff,
@@ -2647,6 +2684,8 @@ def run_bilevel_job(
                 top_k=collect_k,
             )
             for _, path in found_list:
+                if is_cancelled():
+                    break
                 pk = tuple(path)
                 if pk in seen_paths:
                     continue
@@ -2659,9 +2698,13 @@ def run_bilevel_job(
                     best_local[0]["median"],
                 ):
                     best_local = (mc, path)
+        _emit_live_leaderboard()
         return best_local
 
     for buff in buffs:
+        if is_cancelled():
+            emit({"type": "status", "msg": "Stopped by user — finalizing best clears found so far..."})
+            break
         emit({"type": "status", "msg": f"Searching AS buff: {buff.upper()}..."})
         cur_units = copy.deepcopy(units)
         res = eval_build(cur_units, buff, score_seeds=30, collect_k=top_k if not opt_speeds else 1)
@@ -2682,17 +2725,23 @@ def run_bilevel_job(
             free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd] or list(range(4))
             bounds = [(u.spd_min, u.spd_max) for u in cur_units]
             for step in (12.0, 5.0, 2.0):
+                if is_cancelled():
+                    break
                 if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
                     emit({"type": "status", "msg": f"  [{buff}] Reached 2000.0 AV (0-AV, median 2000.0) — stopping speed search early!"})
                     break
                 improved = True
                 while improved:
-                    if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                    if is_cancelled() or (cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6):
                         break
                     improved = False
                     for idx in free_slots:
+                        if is_cancelled():
+                            break
                         lo, hi = bounds[idx]
                         for delta in (step, -step):
+                            if is_cancelled():
+                                break
                             nv = round(cur_units[idx].panel_spd + delta, 1)
                             if nv < lo or nv > hi:
                                 continue
