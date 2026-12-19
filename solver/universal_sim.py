@@ -328,6 +328,7 @@ class UniversalSim:
         self.march_slot = self._find("1224")
         self.tribbie_slot = self._find("1403")
         self.tingyun_slot = self._find("1202")
+        self.dahlia_slot = self._find("1321")
         self.aha_cone_def_ign = any(u.cone_name == 'Upon the First Echo of "Aha"' for u in units)
         # Complete 172-Light-Cone passive effects for all 4 slots
         self.lc_effs = [light_cones.get_lc_effect(u.cone_id, u.superimposition) for u in units]
@@ -356,9 +357,12 @@ class UniversalSim:
             if i == self.robin_slot:
                 g -= 2000.0  # Technique: 20% AA
             if u.cone_name == "Rise and Sing":
-                g -= 3000.0  # Rise and Sing: 30% AA on combat start
+                # S1=30% .. S5=40% combat-start AA (40% Vonwacq + 20% Tech + 40% S5 = 100% -> 0.0 AV!)
+                g -= 3000.0 + 250.0 * (u.superimposition - 1)
             if i == self.march_slot:
                 g -= 2500.0  # Trace Swan Soar: 25% AA on combat start
+            if i == self.aha_slot:
+                g -= 6000.0  # Trace A Box of Everything: combat-start AA (60% + 40% God's Moment of Joy = 100% -> 0.0 AV!)
             if self.lc_effs[i].start_aa_self > 0:
                 g -= 10000.0 * self.lc_effs[i].start_aa_self
             self.gauge.append(max(0.0, g))
@@ -420,6 +424,14 @@ class UniversalSim:
         self.himeko_extra_assist_cnt = 0
         self.himeko_source = 0
         self.himeko_protocol = "verdict" if self.himeko_slot >= 0 else ""
+        self.himeko_decim_charge = 0
+        self.dahlia_partner = (tech_starter if tech_starter != self.dahlia_slot else (0 if self.dahlia_slot != 0 else 1)) if self.dahlia_slot >= 0 else -1
+        self.dahlia_zone = 3 if self.dahlia_slot >= 0 else 0
+        self.dahlia_wilt = 3 if (self.dahlia_slot >= 0 and units[self.dahlia_slot].eidolon >= 2) else 0
+        self.dahlia_e1_boss_used = False
+        self.dahlia_e4_vuln = 0
+        self.dahlia_fua_ready = True
+        self.dahlia_sig_sp_ready = True
         self.march_shifu = 0 if self.march_slot != 0 else 1
         self.march_charge = 3 if self.march_slot >= 0 else 0
         self.march_ult_buff = False
@@ -583,9 +595,15 @@ class UniversalSim:
         # Tribbie Trace: +30 E at battle start
         if self.tribbie_slot >= 0:
             self.gain_energy(self.tribbie_slot, 30.0)
-        # Tingyun Technique: +50 E at battle start
+        # Tingyun Technique: can be cast twice before battle (+100 E -> full 130/130 Ult at 0.0 AV!)
         if self.tingyun_slot >= 0:
-            self.gain_energy(self.tingyun_slot, 50.0)
+            self.gain_energy(self.tingyun_slot, 100.0)
+        # The Dahlia Talent + Technique: +35 E, Zone active (WBE +50%), E2 Wilt active (-23% DEF)
+        if self.dahlia_slot >= 0:
+            self.gain_energy(self.dahlia_slot, 35.0)
+            if self.units[self.dahlia_slot].cone_name == "Never Forget Her Flame" and self.dahlia_wilt > 0 and self.dahlia_sig_sp_ready:
+                self.dahlia_sig_sp_ready = False
+                self.sp = min(5, self.sp + 1)
         # Apply Light Cone combat-start Energy / SP triggers across all 172 cones
         for k, eff in enumerate(self.lc_effs):
             if eff.start_energy > 0:
@@ -595,8 +613,8 @@ class UniversalSim:
                     self.gain_energy(m, eff.team_start_energy)
             if eff.start_sp > 0:
                 self.sp = min(5, self.sp + eff.start_sp)
-        # King Pom-Pom Phase 1 opening Extra Action at 0.0 AV: Soulmend Shears (+10 base Energy)
-        hit_slot = self.yg_slot if self.yg_slot >= 0 else 0
+        # King Pom-Pom Phase 1 opening Extra Action at 0.0 AV: Soulmend Shears hits a random ally (+10 base Energy)
+        hit_slot = self.rng.randrange(4)
         self.gain_energy(hit_slot, 10.0)
         self._enemy_hit(hit_slot, 1650.0)
         self._log(f"👹 BOSS OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E, HP {self.ally_hp[hit_slot]:.0f}/{self.ally_max_hp[hit_slot]:.0f})")
@@ -613,6 +631,9 @@ class UniversalSim:
         self.duty_prep_active = False
         self.boss_gauge = 10000.0
         self.adds = [Add(e, hp, hp) for e, hp in ADD_SPECS[phase]]
+        self.dahlia_e1_boss_used = False
+        if self.dahlia_slot >= 0 and self.units[self.dahlia_slot].eidolon >= 2:
+            self.dahlia_wilt = 3  # E2: immediately inflicts Wilt on enemies entering field!
         self._log(f"═══ PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ═══")
         if phase == 2:
             # King Pom-Pom Phase 2 opening AoE Extra Action (Cloud Foam Soap: +10 base E to all, +2 PL)
@@ -750,6 +771,8 @@ class UniversalSim:
                     val += 0.40
             if self.waven_slot >= 0:
                 val += 0.25  # Revel in Raging Tides teamwide Elation
+            if self.aha_slot >= 0 and idx == (self.waven_slot if self.waven_slot >= 0 else 0):
+                val += 0.25  # Emanator of Elation (+25% Elation on target)
             val += self.lc_effs[idx].elation_bonus + self.lc_team_el
             return val
 
@@ -771,6 +794,8 @@ class UniversalSim:
             cd += 0.60
         if self.himeko_slot >= 0 and i == self.himeko_slot:
             cd += 1.00  # Talent Of Fire and Far Faring: +100% CRIT DMG
+        if self.himeko_slot >= 0 and self.himeko_sem > 0:
+            cd += 1.25  # Companion Protocol: Decimation (+125% team CRIT DMG)
         if self.robin_slot >= 0 and i == self.robin_slot:
             cr += 0.50  # Trace Rebuilt Harmony: +50% CRIT Rate for Robin & Songbirds
         if self.sp_slot >= 0:
@@ -825,6 +850,7 @@ class UniversalSim:
                 + (0.15 if self.eva_cone_vuln > 0 else 0.0)
                 + (0.375 if self.tribbie_zone > 0 else 0.0)
                 + ((0.0, 0.112, 0.168, 0.224)[min(3, self.robin_songbirds)])
+                + (0.12 if self.dahlia_e4_vuln > 0 else 0.0)
                 + (1.00 if self.broken else 0.0)
             )
             tough_mult = 1.0 if (self.broken or (self.phase == 2 and not self.steam_wash)) else 0.9
@@ -839,6 +865,7 @@ class UniversalSim:
                 + (0.20 if (self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1 and self.god > 0) else 0.0)
                 + (0.375 if self.tribbie_zone > 0 else 0.0)
                 + ((0.0, 0.112, 0.168, 0.224)[min(3, self.robin_songbirds)])
+                + (0.12 if self.dahlia_e4_vuln > 0 else 0.0)
                 + (0.30 if target.disheartened else 0.0)
             )
             tough_mult = 0.9
@@ -856,6 +883,7 @@ class UniversalSim:
             + (0.24 if (su == self.waven_slot and u.eidolon >= 1) else 0.0)
             + (0.18 if (self.robin_slot >= 0 and self.units[self.robin_slot].eidolon >= 2) else 0.0)
             + (0.30 if self.tribbie_num > 0 else 0.0)
+            + (0.20 if (self.dahlia_slot >= 0 and self.units[self.dahlia_slot].eidolon >= 2) else 0.0)
             + himeko_rp
         )
         cr, cd = self.crit_stats(su)
@@ -865,9 +893,10 @@ class UniversalSim:
         vuln += eff_su.vuln + self.lc_team_vuln
         res_pen += eff_su.res_pen
         robin_def_ign = (0.175 + 0.005 * self.robin_vibes) if self.robin_fever else 0.0
+        dahlia_def_shred = 0.23 if self.dahlia_wilt > 0 else 0.0
         if kind == "elation":
             vuln += 0.15 + (0.10 * self.mushy_stacks if self.mushy_timer > 0 else 0.0)
-            ign = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + eff_su.def_ignore + self.lc_team_ign
+            ign = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + dahlia_def_shred + eff_su.def_ignore + self.lc_team_ign
             if self.yg_slot >= 0 and self.units[self.yg_slot].eidolon >= 1:
                 ign += 0.20
             if u.cavern_name == "Ever-Glorious Magical Girl":
@@ -927,14 +956,28 @@ class UniversalSim:
                     base_stat += (0.18 + 0.005 * self.robin_vibes) * self.ally_max_hp[self.robin_slot]
                 if self.tingyun_bene_turns > 0 and su == self.tingyun_bene_target:
                     base_stat += min(0.625 * u.base_atk, 0.30 * (self.units[self.tingyun_slot].atk + BIG_ATK))
-            ign_ord = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + eff_su.def_ignore + self.lc_team_ign
+            ign_ord = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + dahlia_def_shred + eff_su.def_ignore + self.lc_team_ign
             dmg = (
                 base_stat * coef * original * crit_m * (1.0 + boost)
                 * def_mult(ign_ord) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr) * tough_mult
             )
 
-        bypass_weak = (unit == self.himeko_slot) or (el in ("Physical", "Fire", "Quantum", "Imaginary"))
-        self._apply_dmg(target, dmg, tough_dmg=tough_dmg if (target == "boss" and bypass_weak) else 0.0)
+        wbe = 1.50 if self.dahlia_zone > 0 else 1.0
+        eff_tough = tough_dmg * wbe
+        bypass_weak = (unit == self.himeko_slot) or (el in ("Physical", "Fire", "Quantum", "Imaginary")) or (self.dahlia_wilt > 0)
+        self._apply_dmg(target, dmg, tough_dmg=eff_tough if (target == "boss" and bypass_weak) else 0.0)
+        # The Dahlia Zone Super Break conversion (even while unbroken!)
+        if self.dahlia_slot >= 0 and self.dahlia_zone > 0 and eff_tough > 0 and target == "boss" and self.boss_hp > 0:
+            de = self.units[self.dahlia_slot].eidolon
+            is_dp = unit in (self.dahlia_slot, self.dahlia_partner)
+            if is_dp or de >= 1:
+                sb_mult = (0.75 + (0.40 if (is_dp and de >= 1) else 0.0))
+                be_val = (1.50 if (is_dp and de >= 6) else 0.0) + 0.80
+                brk_bonus = 0.32 if (is_dp and self.units[self.dahlia_slot].cone_name == "Never Forget Her Flame") else 0.0
+                ign_sb = min(1.0, (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + dahlia_def_shred + self.lc_team_ign)
+                sb_dmg = 3767.55 * (eff_tough / 10.0) * sb_mult * (1.0 + be_val) * (1.0 + brk_bonus) * def_mult(ign_sb) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr)
+                self._apply_dmg("boss", sb_dmg)
+                dmg += sb_dmg
         if self.robin_slot >= 0 and self.units[self.robin_slot].eidolon >= 1 and dmg > 0:
             self.robin_e1_tally += dmg
         return dmg
@@ -1091,16 +1134,48 @@ class UniversalSim:
         b_c = 0.39 if is_self else 0.30
         n_b = (4 if is_self else 3) + (1 if u.eidolon >= 1 else 0)
         for t in live:
-            self._deal_hit(i, t, aoe_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=15.0)
+            self._deal_hit(i, t, aoe_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=20.0)
         for _ in range(n_b):
             lv = self.live_targets()
             if not lv:
                 break
             self._deal_hit(i, self.rng.choice(lv), b_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=5.0)
         self._tally_adds(live, False)
-        self.gain_energy(i, 15.0)
+        # Himeko Assist Skill energy (+15 base + A Star That Lights the Night +6 E!)
+        self.gain_energy(i, 15.0 + self.lc_effs[i].skill_energy)
         if u.eidolon >= 6:
             self.himeko_source = min(6, self.himeko_source + 1)
+        self._resolve_triggers()
+
+    def _dahlia_fua(self):
+        if self.dahlia_slot < 0 or self.cleared:
+            return
+        i = self.dahlia_slot
+        u = self.units[i]
+        n_hits = 10 if u.eidolon >= 4 else 5
+        if u.eidolon >= 4:
+            self.dahlia_e4_vuln = 2
+        live = self.live_targets()
+        if not live:
+            return
+        for _ in range(n_hits):
+            lv = self.live_targets()
+            if not lv:
+                break
+            rt = self.rng.choice(lv)
+            self._deal_hit(i, rt, 0.375, kind="ordinary", tough_dmg=5.0)
+        self._tally_adds(live, False)
+        # Trace Outgrow the Old, Espouse the New: +20 fixed Fire Toughness to Wilt targets + 10% Max Energy!
+        if self.dahlia_wilt > 0 and self.boss_hp > 0:
+            self._apply_dmg("boss", 0.0, tough_dmg=20.0 * (1.5 if self.dahlia_zone > 0 else 1.0), bypass_wp=True)
+            self.gain_energy(i, fixed=0.10 * u.max_energy)
+        self.gain_energy(i, 10.0)
+        self.sp = min(5, self.sp + 1)  # Trace Lament, Lost Soul: +1 SP
+        if u.eidolon >= 6:
+            # E6: advances BOTH Dance Partners by 20%!
+            self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)
+            if self.dahlia_partner >= 0:
+                self.gauge[self.dahlia_partner] = max(0.0, self.gauge[self.dahlia_partner] - 2000.0)
         self._resolve_triggers()
 
     def _tribbie_fua(self):
@@ -1147,11 +1222,14 @@ class UniversalSim:
                     t_dmg += self._deal_hit(self.tribbie_slot, "boss", 0.15, kind="ordinary")
                 if self.units[self.tribbie_slot].eidolon >= 1 and t_dmg > 0 and self.boss_hp > 0:
                     self._apply_dmg("boss", 0.24 * t_dmg * 3.0)  # E1 24% of attack total DMG as True DMG to boss
-            # Waveflair: teammate attack grants +2 Fervor (Talent + Sift Through Gilded Dreams), +1 PL, +40% team CD
+            # Waveflair: teammate attack grants +2 Fervor (+2 more under Faces of Elation ★ Three-Card Monte!), +1 PL, +40% team CD
             if self.waven_slot >= 0 and unit != self.waven_slot:
                 self.waven_cd_buff = 2
-                self.gain_punchline(1)
-                self._gain_fervor(2)
+                three_card = (self.ascend > 0 and self.aha_slot >= 0 and self.n_elation == 2)
+                self.gain_punchline(3 if three_card else 1)
+                if three_card:
+                    self.gain_cb(self.waven_slot, 2)
+                self._gain_fervor(4 if three_card else 2)
             # Robin Summeretto: ally attack grants Vibes (+ Groove energy + Fever Zone auto-summon)
             if self.robin_slot >= 0:
                 v_add = 1 + (2 if unit == self.robin_guest else 0) + (2 if self.units[self.robin_slot].eidolon >= 2 else 0)
@@ -1169,6 +1247,24 @@ class UniversalSim:
             # Tingyun Benediction: +50% ATK Lightning Additional DMG on Shifu/Beneficiary attack
             if self.tingyun_slot >= 0 and self.tingyun_bene_turns > 0 and unit == self.tingyun_bene_target and self.boss_hp > 0:
                 self._deal_hit(self.tingyun_slot, "boss", 0.50, kind="ordinary", stat_unit=unit)
+            # Himeko • Nova Companion Protocol: Decimation (free Assist Skill every 6/9 enemy hits)
+            if self.himeko_slot >= 0 and self.himeko_sem > 0 and unit != self.himeko_slot and not self.cleared:
+                self.himeko_decim_charge += len(hit_targets)
+                req_c = 6 if self.units[self.himeko_slot].eidolon >= 1 else 9
+                if self.himeko_decim_charge >= req_c:
+                    self.himeko_decim_charge -= req_c
+                    self._himeko_assist_skill(caster=self.himeko_slot)
+            # The Dahlia: E1 25% Max Toughness fixed chunk + Talent FuA (E4 10 hits + E6 20% AA to Dance Partners)
+            if self.dahlia_slot >= 0 and unit == self.dahlia_partner and not self.cleared:
+                de = self.units[self.dahlia_slot].eidolon
+                if de >= 1 and not self.dahlia_e1_boss_used and "boss" in hit_targets and self.boss_hp > 0:
+                    self.dahlia_e1_boss_used = True
+                    chunk = min(300.0, max(10.0, 0.25 * BOSS_TOUGH[self.phase]))
+                    self._apply_dmg("boss", 0.0, tough_dmg=chunk, bypass_wp=True)
+                    self._log(f"🌹 DAHLIA E1: -{chunk:.0f} fixed Boss Toughness!")
+                if self.dahlia_fua_ready:
+                    self.dahlia_fua_ready = False
+                    self._dahlia_fua()
         finally:
             self._in_reactive_proc = False
 
@@ -1190,7 +1286,10 @@ class UniversalSim:
                     self._log(f"🚂 Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
             else:
                 self._log(f"🚂 Alloy Pommy EB ({src}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
-        if self.boss_hp <= 0:
+        if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
+            # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
+            if self.boss_hp > 0:
+                self.boss_hp = 0.0
             if self.phase == 1:
                 self._spawn_phase(2)
             else:
@@ -1580,7 +1679,8 @@ class UniversalSim:
             self.aha_heal_used = False
             self.ascend = 3
             self._heal_party(pct=0.15)  # Aeon ★ Aha Ult party heal
-            self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)  # Aha 20% self-advance (+ Eagle 25% already applied above)
+            self.aha_gauge = max(0.0, self.aha_gauge - 2000.0)  # Aha Instant advances by 20%
+            self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)
             if self.eva_slot >= 0:
                 self.gain_energy(self.eva_slot, 100.0, couple=False)
             if ban:
@@ -1588,12 +1688,12 @@ class UniversalSim:
             live = self.live_targets()
             pts = self.cb(i)
             for t in live:
-                self._deal_hit(i, t, 2.00, kind="elation", points=pts, tough_dmg=20.0)
+                self._deal_hit(i, t, 2.40, kind="elation", points=pts, tough_dmg=20.0)
             for _ in range(5):
                 lv = self.live_targets()
                 if not lv:
                     break
-                self._deal_hit(i, self.rng.choice(lv), 0.60, kind="elation", points=pts, tough_dmg=5.0)
+                self._deal_hit(i, self.rng.choice(lv), 0.72, kind="elation", points=pts, tough_dmg=5.0)
             if live:
                 self._tally_adds(live, True)
                 self._post_attack_procs(i, live)
@@ -1648,14 +1748,18 @@ class UniversalSim:
                         self._deal_hit(i, t, 3.15, kind="ordinary", original=orig, is_ult=True)
                 if u.eidolon >= 6 and self.himeko_source >= 6:
                     for t in self.live_targets():
-                        self._deal_hit(i, t, 1.60, kind="ordinary", original=orig, is_ult=True)
+                        self._deal_hit(i, t, 1.60, kind="ordinary", original=orig, is_ult=True, tough_dmg=10.0)
                 for _ in range(3):
                     lv = self.live_targets()
                     if not lv:
                         break
                     self._deal_hit(i, self.rng.choice(lv), 1.00, kind="ordinary", original=orig, is_ult=True, tough_dmg=10.0)
                 self.himeko_source = 0
-                self._tally_adds(live, False)
+                # Starblazer fires 6 Particle Beams + 1 Orbital Pulse + 1 Final Hit = 8 separate attacks!
+                for _ in range(8):
+                    self._tally_adds(live, False)
+                    if self.tribbie_slot >= 0 and i != self.tribbie_slot:
+                        self.gain_energy(self.tribbie_slot, 1.5 * len(live))
                 self._post_attack_procs(i, live)
         elif i == self.march_slot:
             self.energy[i] = 0.0
@@ -1690,6 +1794,22 @@ class UniversalSim:
             self.tingyun_bene_target = tgt
             self.tingyun_ult_dmg = 2
             self.gain_energy(tgt, fixed=60.0 if u.eidolon >= 6 else 50.0)
+        elif i == self.dahlia_slot:
+            self.energy[i] = 0.0
+            self.gain_energy(i, 5.0)
+            if ban:
+                self.gain_punchline(ban)
+            self.dahlia_wilt = 4
+            if u.cone_name == "Never Forget Her Flame":
+                self.dahlia_sig_sp_ready = True
+                self.sp = min(5, self.sp + 1)
+            live = self.live_targets()
+            if live:
+                coef = 3.60 / len(live)
+                for t in live:
+                    self._deal_hit(i, t, coef, kind="ordinary", is_ult=True, tough_dmg=20.0)
+                self._tally_adds(live, False)
+                self._post_attack_procs(i, live)
         else:
             # Data-driven generic Ultimate
             self.energy[i] = 0.0
@@ -1737,11 +1857,16 @@ class UniversalSim:
                 self.pearl_turn_cb = 0
             if i == self.aha_slot:
                 self.ascend = max(0, self.ascend - 1)
+            if i == self.dahlia_slot:
+                self.dahlia_zone = max(0, self.dahlia_zone - 1)
+                self.dahlia_fua_ready = True
             if self.himeko_slot >= 0 and self.himeko_sem > 0:
                 cap_a = 2 if self.units[self.himeko_slot].eidolon >= 2 else 1
                 self.himeko_assist_uses[i] = min(cap_a, self.himeko_assist_uses[i] + 1)
             if self.lc_effs[i].turn_energy > 0:
                 self.gain_energy(i, self.lc_effs[i].turn_energy)
+            if self.aha_slot >= 0 and i == (self.waven_slot if self.waven_slot >= 0 else 0):
+                self.aha_wish = min(10, self.aha_wish + 1)  # Emanator of Elation: +1 Wishpower on turn start
             self.gauge[i] = 10000.0
         if self.pe_slot >= 0 and self.pearl_turn_cb < 50:
             self.gain_cb(self.pe_slot, 5)
@@ -2082,7 +2207,8 @@ class UniversalSim:
                     if self.units[i].cone_name == 'Upon the First Echo of "Aha"':
                         self.gain_punchline(10)
                     for t in live:
-                        self._deal_hit(i, t, 0.50, kind="elation", points=pts, tough_dmg=15.0)
+                        self._deal_hit(i, t, 0.625, kind="elation", points=pts, tough_dmg=15.0)
+                        self._deal_hit(i, t, 0.40, kind="elation", points=pts)  # Trace A Prank on Aeons
                     self._tally_adds(live, True)
                     self._post_attack_procs(i, live, spent_sp=True)
                     self.sp = min(5, self.sp + 1)
@@ -2118,6 +2244,13 @@ class UniversalSim:
                 elif i == self.tingyun_slot:
                     self.tingyun_bene_target = self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1)
                     self.tingyun_bene_turns = 3
+                elif i == self.dahlia_slot:
+                    self.dahlia_zone = 3
+                    tgts = live[:3]
+                    for t in tgts:
+                        self._deal_hit(i, t, 2.00, kind="ordinary", is_skill=True, tough_dmg=15.0)
+                    self._tally_adds(tgts, False)
+                    self._post_attack_procs(i, tgts, spent_sp=True)
                 else:
                     sp_prof = self.units[i].skill_profile
                     if sp_prof["skill_scope"] in ("Support", "Enhance", "Defence"):
@@ -2440,7 +2573,17 @@ def run_bilevel_job(
     def eval_build(cand_units: list[UnitSpec], buff: str, score_seeds: int = 30, collect_k: int = 1):
         best_local = None
         seen_paths: set[tuple] = set()
-        for ps in (5, 11):
+        # Pick planning seeds that cover all 4 Soulmend Shears opening targets (slots 0..3)
+        plan_seeds: list[int] = []
+        seen_hits: set[int] = set()
+        for s_cand in range(1, 30):
+            h_slot = Random(s_cand).randrange(4)
+            if h_slot not in seen_hits:
+                seen_hits.add(h_slot)
+                plan_seeds.append(s_cand)
+                if len(plan_seeds) == 4:
+                    break
+        for ps in plan_seeds:
             found_list = beam_search_top_k(
                 cand_units,
                 as_buff=buff,

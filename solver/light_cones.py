@@ -123,6 +123,9 @@ def get_lc_effect(cone_id: str, superimposition: int = 1) -> LightConeEffect:
     ):
         return LightConeEffect(cone_id=cid, name=name, superimposition=sup, has_effect=True)
 
+    if name == "Never Forget Her Flame":
+        # The Dahlia Sig (23050): +32%..72% Break DMG for Dance Partners + +1 SP on Weakness implant (handled in UniversalSim)
+        return LightConeEffect(cone_id=cid, name=name, superimposition=sup, has_effect=True)
     if name == "Dance! Dance! Dance!":
         return LightConeEffect(cone_id=cid, name=name, superimposition=sup, ult_aa_team=_lerp(0.16, 0.24, sup))
     if name == "A Star That Lights the Night":
