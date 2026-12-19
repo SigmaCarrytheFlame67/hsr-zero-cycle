@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from random import Random
 from typing import Callable
 
+import light_cones
 import roster
 
 E80 = 7535.107
@@ -328,6 +329,14 @@ class UniversalSim:
         self.tribbie_slot = self._find("1403")
         self.tingyun_slot = self._find("1202")
         self.aha_cone_def_ign = any(u.cone_name == 'Upon the First Echo of "Aha"' for u in units)
+        # Complete 172-Light-Cone passive effects for all 4 slots
+        self.lc_effs = [light_cones.get_lc_effect(u.cone_id, u.superimposition) for u in units]
+        self.lc_team_dmg = sum(e.team_dmg for e in self.lc_effs)
+        self.lc_team_cd = sum(e.team_cd for e in self.lc_effs)
+        self.lc_team_cr = sum(e.team_cr for e in self.lc_effs)
+        self.lc_team_el = sum(e.team_elation for e in self.lc_effs)
+        self.lc_team_ign = sum(e.team_def_ignore for e in self.lc_effs)
+        self.lc_team_vuln = sum(e.team_vuln for e in self.lc_effs)
 
         # Aha Instant SPD
         s_sorted = sorted(self.spd, reverse=True)
@@ -350,6 +359,8 @@ class UniversalSim:
                 g -= 3000.0  # Rise and Sing: 30% AA on combat start
             if i == self.march_slot:
                 g -= 2500.0  # Trace Swan Soar: 25% AA on combat start
+            if self.lc_effs[i].start_aa_self > 0:
+                g -= 10000.0 * self.lc_effs[i].start_aa_self
             self.gauge.append(max(0.0, g))
         self.aha_gauge = 10000.0 if self.n_elation > 0 else float("inf")
         self.boss_gauge = 10000.0
@@ -509,6 +520,8 @@ class UniversalSim:
             self.ally_shield[idx] -= absorbed
             dmg -= absorbed
         self.ally_hp[idx] = max(0.0, self.ally_hp[idx] - dmg)
+        if self.lc_effs[idx].hit_energy > 0 and self.ally_hp[idx] > 0:
+            self.gain_energy(idx, self.lc_effs[idx].hit_energy)
         if self.ally_hp[idx] <= 0.0:
             self.wiped = True
             self._log(f"💀 ALLY DOWN: {self.units[idx].name} defeated (0 HP) — run failed!")
@@ -573,6 +586,15 @@ class UniversalSim:
         # Tingyun Technique: +50 E at battle start
         if self.tingyun_slot >= 0:
             self.gain_energy(self.tingyun_slot, 50.0)
+        # Apply Light Cone combat-start Energy / SP triggers across all 172 cones
+        for k, eff in enumerate(self.lc_effs):
+            if eff.start_energy > 0:
+                self.gain_energy(k, eff.start_energy)
+            if eff.team_start_energy > 0:
+                for m in range(4):
+                    self.gain_energy(m, eff.team_start_energy)
+            if eff.start_sp > 0:
+                self.sp = min(5, self.sp + eff.start_sp)
         # King Pom-Pom Phase 1 opening Extra Action at 0.0 AV: Soulmend Shears (+10 base Energy)
         hit_slot = self.yg_slot if self.yg_slot >= 0 else 0
         self.gain_energy(hit_slot, 10.0)
@@ -728,6 +750,7 @@ class UniversalSim:
                     val += 0.40
             if self.waven_slot >= 0:
                 val += 0.25  # Revel in Raging Tides teamwide Elation
+            val += self.lc_effs[idx].elation_bonus + self.lc_team_el
             return val
 
         yg_direct = (_own(self.yg_slot) + div + magic + (0.16 if self.dream_target == self.yg_slot else 0.0)) if self.yg_slot >= 0 else 0.0
@@ -738,8 +761,8 @@ class UniversalSim:
 
     def crit_stats(self, i: int) -> tuple[float, float]:
         u = self.units[i]
-        cr = u.cr + (0.10 if self.fortune > 0 else 0.0)
-        cd = u.cd + BIG_CD + (0.30 if self.fortune > 0 else 0.0)
+        cr = u.cr + (0.10 if self.fortune > 0 else 0.0) + self.lc_effs[i].cr_bonus + self.lc_team_cr
+        cd = u.cd + BIG_CD + (0.30 if self.fortune > 0 else 0.0) + self.lc_effs[i].cd_bonus + self.lc_team_cd
         cd += 0.10 * self.keel_count + (0.12 if self.dream_cd > 0 else 0.0) + (0.40 if self.aha_cd_buff > 0 else 0.0)
         cd += self.generic_team_cd
         if self.waven_cd_buff > 0:
@@ -838,10 +861,13 @@ class UniversalSim:
         cr, cd = self.crit_stats(su)
         crit_m = (1.0 + cd) if (cr >= 1.0 or self.rng.random() < cr) else 1.0
 
+        eff_su = self.lc_effs[su]
+        vuln += eff_su.vuln + self.lc_team_vuln
+        res_pen += eff_su.res_pen
         robin_def_ign = (0.175 + 0.005 * self.robin_vibes) if self.robin_fever else 0.0
         if kind == "elation":
             vuln += 0.15 + (0.10 * self.mushy_stacks if self.mushy_timer > 0 else 0.0)
-            ign = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign
+            ign = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + eff_su.def_ignore + self.lc_team_ign
             if self.yg_slot >= 0 and self.units[self.yg_slot].eidolon >= 1:
                 ign += 0.20
             if u.cavern_name == "Ever-Glorious Magical Girl":
@@ -864,7 +890,15 @@ class UniversalSim:
         else:
             if is_skill:
                 vuln += 0.25
-            boost = u.dmg_bonus + (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0) + self.generic_team_dmg
+            boost = (
+                u.dmg_bonus
+                + eff_su.dmg_bonus
+                + self.lc_team_dmg
+                + (eff_su.skill_dmg if is_skill else 0.0)
+                + (eff_su.ult_dmg if is_ult else 0.0)
+                + (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0)
+                + self.generic_team_dmg
+            )
             if self.robin_dmg_buff > 0:
                 boost += 0.30
             if self.robin_deliverer:
@@ -893,7 +927,7 @@ class UniversalSim:
                     base_stat += (0.18 + 0.005 * self.robin_vibes) * self.ally_max_hp[self.robin_slot]
                 if self.tingyun_bene_turns > 0 and su == self.tingyun_bene_target:
                     base_stat += min(0.625 * u.base_atk, 0.30 * (self.units[self.tingyun_slot].atk + BIG_ATK))
-            ign_ord = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign
+            ign_ord = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + eff_su.def_ignore + self.lc_team_ign
             dmg = (
                 base_stat * coef * original * crit_m * (1.0 + boost)
                 * def_mult(ign_ord) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr) * tough_mult
@@ -1431,10 +1465,19 @@ class UniversalSim:
         ban = 10 if self.as_buff == "banana" else 0
         if u.cavern_name == "Eagle of Twilight Line" and i != self.sw_slot:
             self.gauge[i] = max(0.0, self.gauge[i] - 2500.0)
-        if u.cone_name == "Dance! Dance! Dance!":
-            adv = 1600.0 + 200.0 * (u.superimposition - 1)
+        eff_u = self.lc_effs[i]
+        if eff_u.ult_aa_team > 0:
+            adv = 10000.0 * eff_u.ult_aa_team
             for k in range(4):
                 self.gauge[k] = max(0.0, self.gauge[k] - adv)
+        if eff_u.ult_aa_self > 0:
+            self.gauge[i] = max(0.0, self.gauge[i] - 10000.0 * eff_u.ult_aa_self)
+        if eff_u.ult_energy > 0:
+            self.gain_energy(i, eff_u.ult_energy)
+        if eff_u.ult_sp > 0:
+            self.sp = min(5, self.sp + eff_u.ult_sp)
+        if eff_u.ult_punchline > 0:
+            self.gain_punchline(eff_u.ult_punchline)
         if self.pe_slot >= 0 and i == self.firewall:
             self.gain_energy(self.pe_slot, fixed=90.0)
             self.firewall = -1
@@ -1697,6 +1740,8 @@ class UniversalSim:
             if self.himeko_slot >= 0 and self.himeko_sem > 0:
                 cap_a = 2 if self.units[self.himeko_slot].eidolon >= 2 else 1
                 self.himeko_assist_uses[i] = min(cap_a, self.himeko_assist_uses[i] + 1)
+            if self.lc_effs[i].turn_energy > 0:
+                self.gain_energy(i, self.lc_effs[i].turn_energy)
             self.gauge[i] = 10000.0
         if self.pe_slot >= 0 and self.pearl_turn_cb < 50:
             self.gain_cb(self.pe_slot, 5)
@@ -2017,7 +2062,9 @@ class UniversalSim:
                 self._resolve_triggers()
             elif kind == "skill":
                 self.sp -= 1
-                self.gain_energy(i, 30.0)
+                self.gain_energy(i, 30.0 + self.lc_effs[i].skill_energy + self.lc_effs[i].attack_energy)
+                if self.lc_effs[i].skill_punchline > 0:
+                    self.gain_punchline(self.lc_effs[i].skill_punchline)
                 if i == self.eva_slot:
                     self.gain_punchline(10)
                     pts = self.cb(i)
@@ -2092,7 +2139,9 @@ class UniversalSim:
                 self._resolve_triggers()
             else:  # basic
                 self.sp = min(5, self.sp + 1)
-                self.gain_energy(i, 20.0)
+                self.gain_energy(i, 20.0 + self.lc_effs[i].attack_energy)
+                if self.lc_effs[i].basic_aa_self > 0:
+                    self.gauge[i] = max(0.0, self.gauge[i] - 10000.0 * self.lc_effs[i].basic_aa_self)
                 if i == self.sw_slot and not self.city_ready:
                     self.city_basics += 1
                     if self.city_basics >= 3:
