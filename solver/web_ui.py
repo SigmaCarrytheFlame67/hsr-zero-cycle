@@ -101,10 +101,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <select id="preset"></select>
   </label>
   <label class="ctl">
-    Optimize Speeds
-    <select id="opt_speeds">
-      <option value="true" selected>Yes (Pattern Search)</option>
-      <option value="false">No (Fixed Panel SPD)</option>
+    Speed Mode
+    <select id="speed_mode">
+      <option value="auto_all" selected>Auto (Algorithm Decides All Speeds)</option>
+      <option value="custom">Custom / Per-Slot Auto</option>
+      <option value="fixed">Fixed Panel SPD</option>
     </select>
   </label>
   <label class="ctl">
@@ -201,7 +202,10 @@ function buildCards() {
         <select id="pln-${i}">${optHtml(DB.planar_sets, setLabel)}</select>
       </div>
       <div class="stats-grid">
-        <div class="field">SPD<input id="spd-${i}" type="number" step="0.1" /></div>
+        <div class="field" id="spd-wrap-${i}">
+          <span style="display:flex;justify-content:space-between;align-items:center;">SPD <label style="display:flex;gap:2px;align-items:center;cursor:pointer;color:var(--accent);font-size:10px;"><input id="auto-spd-${i}" type="checkbox" checked />Auto</label></span>
+          <input id="spd-${i}" type="number" step="0.1" placeholder="Auto" disabled />
+        </div>
         <div class="field">CR%<input id="cr-${i}" type="number" step="0.1" /></div>
         <div class="field">CD%<input id="cd-${i}" type="number" step="0.1" /></div>
         <div class="field">ATK<input id="atk-${i}" type="number" step="1" /></div>
@@ -217,7 +221,43 @@ function buildCards() {
       filterSelect(document.getElementById(`cone-${i}`), DB.light_cones, e.target.value, coneLabel);
     });
     document.getElementById(`char-${i}`).addEventListener('change', () => onCharChange(i));
+    document.getElementById(`auto-spd-${i}`).addEventListener('change', () => syncSlotSpeedUI(i));
   }
+}
+
+function syncSlotSpeedUI(i) {
+  const mode = document.getElementById('speed_mode').value;
+  const chk = document.getElementById(`auto-spd-${i}`);
+  const inp = document.getElementById(`spd-${i}`);
+  if (mode === 'auto_all') {
+    chk.checked = true;
+    chk.disabled = true;
+    inp.disabled = true;
+    inp.dataset.saved = inp.value || inp.dataset.saved || '';
+    inp.value = '';
+    inp.placeholder = 'Auto';
+  } else if (mode === 'fixed') {
+    chk.checked = false;
+    chk.disabled = true;
+    inp.disabled = false;
+    if (!inp.value && inp.dataset.saved) inp.value = inp.dataset.saved;
+    inp.placeholder = 'SPD';
+  } else {
+    chk.disabled = false;
+    inp.disabled = chk.checked;
+    if (chk.checked) {
+      if (inp.value) inp.dataset.saved = inp.value;
+      inp.value = '';
+      inp.placeholder = 'Auto';
+    } else {
+      if (!inp.value && inp.dataset.saved) inp.value = inp.dataset.saved;
+      inp.placeholder = 'SPD';
+    }
+  }
+}
+
+function syncAllSpeedUI() {
+  for (let i = 0; i < 4; i++) syncSlotSpeedUI(i);
 }
 
 function onCharChange(i) {
@@ -227,7 +267,11 @@ function onCharChange(i) {
   const b = document.getElementById(`badge-${i}`);
   b.textContent = c.full_kit ? 'Full Kit' : 'Data-Driven';
   b.className = 'badge ' + (c.full_kit ? 'full' : 'gen');
-  document.getElementById(`spd-${i}`).value = c.default_panel.spd;
+  const spdInp = document.getElementById(`spd-${i}`);
+  spdInp.dataset.saved = c.default_panel.spd;
+  if (!document.getElementById(`auto-spd-${i}`).checked) {
+    spdInp.value = c.default_panel.spd;
+  }
   document.getElementById(`cr-${i}`).value = (c.default_panel.cr * 100).toFixed(1);
   document.getElementById(`cd-${i}`).value = (c.default_panel.cd * 100).toFixed(1);
   document.getElementById(`atk-${i}`).value = c.default_panel.atk;
@@ -247,7 +291,10 @@ function applyPreset(idx) {
     document.getElementById(`sup-${i}`).value = u.superimposition;
     document.getElementById(`cav-${i}`).value = u.cavern_id;
     document.getElementById(`pln-${i}`).value = u.planar_id;
-    document.getElementById(`spd-${i}`).value = u.spd;
+    document.getElementById(`spd-${i}`).dataset.saved = u.spd;
+    if (!document.getElementById(`auto-spd-${i}`).checked) {
+      document.getElementById(`spd-${i}`).value = u.spd;
+    }
     document.getElementById(`cr-${i}`).value = u.cr;
     document.getElementById(`cd-${i}`).value = u.cd;
     document.getElementById(`atk-${i}`).value = u.atk;
@@ -256,8 +303,11 @@ function applyPreset(idx) {
 }
 
 function collectPayload() {
+  const mode = document.getElementById('speed_mode').value;
   const units = [];
   for (let i = 0; i < 4; i++) {
+    const isAuto = mode === 'auto_all' || (mode === 'custom' && (document.getElementById(`auto-spd-${i}`).checked || document.getElementById(`spd-${i}`).value.trim() === ''));
+    const rawSpd = document.getElementById(`spd-${i}`).value.trim();
     units.push({
       char_id: document.getElementById(`char-${i}`).value,
       eidolon: parseInt(document.getElementById(`eid-${i}`).value, 10),
@@ -265,7 +315,8 @@ function collectPayload() {
       superimposition: parseInt(document.getElementById(`sup-${i}`).value, 10),
       cavern_id: document.getElementById(`cav-${i}`).value,
       planar_id: document.getElementById(`pln-${i}`).value,
-      spd: parseFloat(document.getElementById(`spd-${i}`).value),
+      auto_spd: isAuto,
+      spd: isAuto ? null : parseFloat(rawSpd),
       cr: parseFloat(document.getElementById(`cr-${i}`).value),
       cd: parseFloat(document.getElementById(`cd-${i}`).value),
       atk: parseFloat(document.getElementById(`atk-${i}`).value),
@@ -275,7 +326,8 @@ function collectPayload() {
   return {
     encounter: document.getElementById('encounter').value,
     as_buff: document.getElementById('as_buff').value,
-    optimize_speeds: document.getElementById('opt_speeds').value === 'true',
+    speed_mode: mode,
+    optimize_speeds: mode !== 'fixed',
     beam_width: parseInt(document.getElementById('beam_width').value, 10),
     verify_seeds: parseInt(document.getElementById('verify_seeds').value, 10),
     units,
@@ -365,6 +417,8 @@ async function init() {
 
   buildCards();
   applyPreset(0);
+  syncAllSpeedUI();
+  document.getElementById('speed_mode').addEventListener('change', syncAllSpeedUI);
   document.getElementById('run-btn').addEventListener('click', runSearch);
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {

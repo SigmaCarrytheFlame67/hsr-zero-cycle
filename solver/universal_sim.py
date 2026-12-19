@@ -75,6 +75,9 @@ class UnitSpec:
     cone_elation: float = 0.0
     cone_cd: float = 0.0
     err: float = 1.0
+    auto_spd: bool = False
+    spd_min: float = 100.0
+    spd_max: float = 190.0
 
     @classmethod
     def from_ui(cls, slot: int, raw: dict) -> UnitSpec:
@@ -92,6 +95,29 @@ class UnitSpec:
         cd = float(raw.get("cd", c["default_panel"]["cd"] * 100.0))
         if cd > 10.0:
             cd /= 100.0
+
+        # Compute realistic legal panel SPD bounds from base SPD + trace + cone SPD% + relic SPD%
+        base_spd = float(c["base_stats"]["spd"])
+        trace_spd = float(c["trace_stats"].get("SpeedDelta", 0.0))
+        cone_spd_pct = float(lc["flat_s1"].get("SpeedAddedRatio", 0.0))
+        if cone_spd_pct and lc["flat_s5"].get("SpeedAddedRatio"):
+            s1, s5 = cone_spd_pct, float(lc["flat_s5"]["SpeedAddedRatio"])
+            cone_spd_pct = s1 + (s5 - s1) * (sup - 1) / 4.0
+        relic_spd_pct = float(cav["flat_stats"].get("SpeedAddedRatio", 0.0)) + float(pln["flat_stats"].get("SpeedAddedRatio", 0.0))
+        no_boots_spd = base_spd * (1.0 + cone_spd_pct + relic_spd_pct) + trace_spd
+        # Support paths can realistically invest heavier SPD substats (~42) vs DPS (~30)
+        max_subs = 45.0 if (c["id"] in ("1502", "1503") or c["path"] in ("Harmony", "Preservation", "Abundance")) else 32.0
+        spd_min = round(no_boots_spd, 1)
+        spd_max = round(no_boots_spd + 25.0 + max_subs, 1)
+
+        raw_spd = raw.get("spd")
+        auto_spd = bool(raw.get("auto_spd", False)) or raw_spd in (None, "", "auto")
+        if auto_spd:
+            panel_spd = round(min(spd_max, no_boots_spd + 25.0 + 18.0), 1)
+        else:
+            panel_spd = float(raw_spd)
+            spd_min = min(spd_min, panel_spd)
+            spd_max = max(spd_max, panel_spd)
 
         # ERR: Vonwacq/Lushaka +5%, support paths default to ERR rope (+19.44%)
         err = 1.0
@@ -126,7 +152,7 @@ class UnitSpec:
             cavern_name=cav["name"],
             planar_id=pln["id"],
             planar_name=pln["name"],
-            panel_spd=float(raw.get("spd", c["default_panel"]["spd"])),
+            panel_spd=panel_spd,
             cr=cr,
             cd=cd,
             atk=float(raw.get("atk", c["default_panel"]["atk"])),
@@ -136,6 +162,9 @@ class UnitSpec:
             trace_elation=float(c["trace_stats"].get("ElationDamageAddedRatioBase", 0.0)),
             cone_elation=cone_el,
             err=err,
+            auto_spd=auto_spd,
+            spd_min=spd_min,
+            spd_max=spd_max,
         )
 
 
@@ -1421,14 +1450,29 @@ def run_bilevel_job(
     units = [UnitSpec.from_ui(i, raw) for i, raw in enumerate(payload["units"])]
     as_buff_req = payload.get("as_buff", "auto")
     buffs = ["magic", "banana", "empire"] if as_buff_req == "auto" else [as_buff_req]
-    opt_speeds = bool(payload.get("optimize_speeds", True))
+    spd_mode = payload.get("speed_mode")
+    if spd_mode == "auto_all":
+        for u in units:
+            u.auto_spd = True
+        opt_speeds = True
+    elif spd_mode == "fixed":
+        for u in units:
+            u.auto_spd = False
+        opt_speeds = False
+    else:
+        opt_speeds = bool(payload.get("optimize_speeds", True)) or any(u.auto_spd for u in units)
     width = max(8, min(64, int(payload.get("beam_width", 20))))
     verify_seeds = max(20, min(300, int(payload.get("verify_seeds", 100))))
     max_av = float(payload.get("max_av", 220.0))
 
     # Enter on SW999 if present (so Funky Munch Bean triggers), else slot 0
     tech_starter = next((i for i, u in enumerate(units) if u.char_id == "1506"), 0)
-    emit({"type": "status", "msg": f"Loaded team: {', '.join(u.name for u in units)} | Buffs: {', '.join(buffs)}"})
+    auto_names = [u.name for u in units if u.auto_spd]
+    emit({
+        "type": "status",
+        "msg": f"Loaded team: {', '.join(u.name for u in units)} | Buffs: {', '.join(buffs)}"
+        + (f" | Auto-SPD: {', '.join(auto_names)}" if auto_names else ""),
+    })
 
     best_overall = None
 
@@ -1461,16 +1505,14 @@ def run_bilevel_job(
         })
 
         if opt_speeds:
-            # Realistic legal speed bounds: +-15 SPD around panel, capped at sensible max
-            bounds = [
-                (max(100.0, u.panel_spd - 25.0), min(205.0 if u.char_id == "1502" else 190.0, u.panel_spd + 25.0))
-                for u in cur_units
-            ]
-            for step in (6.0, 2.0):
+            # Optimize any unit marked auto_spd (or all units if optimize_speeds=True) within legal bounds
+            free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd] or list(range(4))
+            bounds = [(u.spd_min, u.spd_max) for u in cur_units]
+            for step in (12.0, 5.0, 2.0):
                 improved = True
                 while improved:
                     improved = False
-                    for idx in range(4):
+                    for idx in free_slots:
                         lo, hi = bounds[idx]
                         for delta in (step, -step):
                             nv = round(cur_units[idx].panel_spd + delta, 1)
