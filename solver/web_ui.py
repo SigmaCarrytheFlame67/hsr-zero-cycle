@@ -91,6 +91,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .rot-tab { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
   .rot-tab:hover { border-color: var(--accent); color: var(--text); }
   .rot-tab.active { background: rgba(99,102,241,0.22); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .rng-bar { display: none; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; padding: 6px 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; color: var(--muted); }
+  .rng-bar select { font-size: 11px; padding: 3px 6px; }
+  .slot-flags { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
+  .slot-flags label { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }
   .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
 </style>
 </head>
@@ -179,6 +183,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div class="kpi"><div class="v" id="k-buff">—</div><div class="k">Best Buff</div></div>
       </div>
       <div class="sub" id="k-speeds" style="margin-bottom:8px;">Optimal Panel SPD: —</div>
+      <div class="rng-bar" id="rng-bar"></div>
       <div class="rot-tabs" id="rot-tabs"></div>
       <div class="steps" id="steps"></div>
     </div>
@@ -227,7 +232,11 @@ function buildCards() {
     card.innerHTML = `
       <div class="card-head">
         <span class="slot-title">Slot ${i + 1}</span>
-        <span class="badge full" id="badge-${i}">Full Kit</span>
+        <span class="slot-flags">
+          <label title="This unit attacks to enter combat"><input type="radio" name="tech_starter" id="enter-${i}" value="${i}" ${i === 0 ? 'checked' : ''} />Enter</label>
+          <label title="Use this unit's Technique before battle"><input type="checkbox" id="tech-${i}" checked />Tech</label>
+          <span class="badge full" id="badge-${i}">Full Kit</span>
+        </span>
       </div>
       <div class="row">
         <div class="field">
@@ -389,8 +398,11 @@ function collectPayload() {
       defense: parseFloat(document.getElementById(`def-${i}`).value),
       dmg_bonus: parseFloat(document.getElementById(`dmg-${i}`).value),
       err: parseFloat(document.getElementById(`err-${i}`).value),
+      use_tech: document.getElementById(`tech-${i}`).checked,
     });
   }
+  const enterRadio = document.querySelector('input[name="tech_starter"]:checked');
+  const techStarter = enterRadio ? parseInt(enterRadio.value, 10) : 0;
   const topKMode = document.getElementById('top_k_mode').value;
   const topK = topKMode === 'custom'
     ? Math.max(1, Math.min(200, parseInt(document.getElementById('top_k_custom').value, 10) || 5))
@@ -398,6 +410,7 @@ function collectPayload() {
   return {
     encounter: document.getElementById('encounter').value,
     as_buff: document.getElementById('as_buff').value,
+    tech_starter: techStarter,
     speed_mode: mode,
     optimize_speeds: mode !== 'fixed',
     beam_width: parseInt(document.getElementById('beam_width').value, 10),
@@ -414,7 +427,9 @@ function appendLog(line) {
   el.scrollTop = el.scrollHeight;
 }
 
+let allRotations = [];
 let currentRotations = [];
+let rngFilters = [];
 let activeRotIdx = 0;
 let activeJobId = null;
 let swTimer = null;
@@ -482,15 +497,28 @@ function renderRotation(idx) {
   });
 }
 
-function renderLeaderboard(rots, isLive) {
-  currentRotations = rots;
+function applyRngFilters() {
+  const filtered = allRotations.filter(rot => {
+    const ht = rot.hit_targets || [];
+    for (let k = 0; k < rngFilters.length; k++) {
+      if (rngFilters[k] && ht[k] !== rngFilters[k]) return false;
+    }
+    return true;
+  });
+  currentRotations = filtered;
   const tabsEl = document.getElementById('rot-tabs');
-  const keepIdx = Math.min(activeRotIdx, rots.length - 1);
-  if (rots.length > 1) {
-    tabsEl.innerHTML = rots
+  if (!filtered.length) {
+    tabsEl.innerHTML = '<span class="sub">No discovered clear matches this exact RNG hit filter.</span>';
+    document.getElementById('steps').innerHTML = '';
+    return;
+  }
+  const keepIdx = Math.min(activeRotIdx, filtered.length - 1);
+  if (filtered.length > 1) {
+    tabsEl.innerHTML = filtered
       .map((rot, i) => {
         const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
-        return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}%${subTag} · ${rot.as_buff.toUpperCase()})</button>`;
+        const dimTag = rot.dim_name ? ` · Dim:${rot.dim_name.split(' ')[0]}` : '';
+        return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}%${subTag}${dimTag} · ${rot.as_buff.toUpperCase()})</button>`;
       })
       .join('');
     tabsEl.querySelectorAll('.rot-tab').forEach(b => {
@@ -500,6 +528,36 @@ function renderLeaderboard(rots, isLive) {
     tabsEl.innerHTML = '';
   }
   renderRotation(Math.max(0, keepIdx));
+}
+
+function renderLeaderboard(rots, isLive) {
+  allRotations = rots;
+  const bar = document.getElementById('rng-bar');
+  const maxHits = Math.min(4, Math.max(0, ...rots.map(r => (r.hit_targets || []).length)));
+  const uNames = (rots[0] && rots[0].unit_names) ? rots[0].unit_names : [];
+  if (maxHits > 0 && rots.length > 1) {
+    bar.style.display = 'flex';
+    while (rngFilters.length < maxHits) rngFilters.push('');
+    bar.innerHTML = '<span style="color:var(--text);font-weight:600;">RNG Hit Filter:</span>' +
+      Array.from({ length: maxHits }, (_, k) => {
+        const opts = ['<option value="">Any</option>']
+          .concat(uNames.map(n => `<option value="${n}"${rngFilters[k] === n ? ' selected' : ''}>${n}</option>`))
+          .join('');
+        return `<label>Hit #${k + 1}: <select data-hit-idx="${k}">${opts}</select></label>`;
+      }).join('');
+    bar.querySelectorAll('select[data-hit-idx]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        rngFilters[parseInt(sel.dataset.hitIdx, 10)] = sel.value;
+        activeRotIdx = 0;
+        applyRngFilters();
+      });
+    });
+  } else {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    rngFilters = [];
+  }
+  applyRngFilters();
 }
 
 async function stopSearch() {
@@ -532,7 +590,10 @@ async function runSearch() {
   document.getElementById('tick-line').textContent = 'Initializing simulator & beam search...';
   document.getElementById('steps').innerHTML = '';
   document.getElementById('rot-tabs').innerHTML = '';
+  document.getElementById('rng-bar').style.display = 'none';
+  allRotations = [];
   currentRotations = [];
+  rngFilters = [];
   let finalStatus = 'Done';
 
   try {

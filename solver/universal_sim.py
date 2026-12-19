@@ -293,6 +293,14 @@ class Add:
     spd: float = 158.0
 
 
+SPECIAL_DIMENSION_CHARS = {
+    "1511",  # Aeon ★ Aha (ABRACADABRA! Special Dimension)
+    "1321",  # The Dahlia (The Heart Makes the Finest Tomb Special Dimension)
+    "1309",  # Robin (Special Dimension)
+    "1307",  # Black Swan / etc. (extensible)
+}
+
+
 class UniversalSim:
     """Action-steppable King Pom-Pom Difficulty IV simulator for any 4 UnitSpecs."""
 
@@ -302,12 +310,16 @@ class UniversalSim:
         *,
         as_buff: str = "magic",
         tech_starter: int = 0,
+        use_tech: list[bool] | None = None,
+        active_dim_slot: int = -1,
         seed: int = 1,
         max_av: float = 200.0,
     ):
         self.units = units
         self.as_buff = as_buff
-        self.tech_starter = tech_starter
+        self.tech_starter = max(0, min(3, int(tech_starter)))
+        self.use_tech = list(use_tech) if use_tech is not None else [True, True, True, True]
+        self.active_dim_slot = active_dim_slot
         self.rng = Random(seed)
         self.max_av = max_av
 
@@ -354,15 +366,13 @@ class UniversalSim:
                 g -= 4000.0
             if u.planar_name == "God's Moment of Joy" and (u.path == "Elation" or u.trace_elation + u.cone_elation >= 0.40):
                 g -= 4000.0
-            if i == self.robin_slot:
+            if i == self.robin_slot and self.use_tech[i]:
                 g -= 2000.0  # Technique: 20% AA
             if u.cone_name == "Rise and Sing":
                 # S1=30% .. S5=40% combat-start AA (40% Vonwacq + 20% Tech + 40% S5 = 100% -> 0.0 AV!)
                 g -= 3000.0 + 250.0 * (u.superimposition - 1)
             if i == self.march_slot:
                 g -= 2500.0  # Trace Swan Soar: 25% AA on combat start
-            if i == self.aha_slot:
-                g -= 2000.0  # Trace A Box of Everything: combat-start AA (20% + 40% Vonwacq/God's Moment = 60%)
             if self.lc_effs[i].start_aa_self > 0:
                 g -= 10000.0 * self.lc_effs[i].start_aa_self
             self.gauge.append(max(0.0, g))
@@ -417,7 +427,7 @@ class UniversalSim:
         self.robin_deliverer = False
         self.robin_e1_tally = 0.0
         self.robin_guest = 0 if self.robin_slot != 0 else 1
-        self.robin_dmg_buff = 2 if self.robin_slot >= 0 else 0
+        self.robin_dmg_buff = 2 if (self.robin_slot >= 0 and self.use_tech[self.robin_slot]) else 0
         self.himeko_sem = 0
         self.himeko_ult_cnt = 0
         self.himeko_assist_uses = [1 if self.himeko_slot >= 0 else 0] * 4
@@ -425,19 +435,24 @@ class UniversalSim:
         self.himeko_source = 0
         self.himeko_protocol = "verdict" if self.himeko_slot >= 0 else ""
         self.himeko_decim_charge = 0
-        self.dahlia_partner = (tech_starter if tech_starter != self.dahlia_slot else (0 if self.dahlia_slot != 0 else 1)) if self.dahlia_slot >= 0 else -1
-        self.dahlia_zone = 3 if self.dahlia_slot >= 0 else 0
+        self.dahlia_partner = (self.tech_starter if self.tech_starter != self.dahlia_slot else (0 if self.dahlia_slot != 0 else 1)) if self.dahlia_slot >= 0 else -1
+        dahlia_dim_on = (
+            self.dahlia_slot >= 0
+            and self.use_tech[self.dahlia_slot]
+            and self.active_dim_slot in (-1, self.dahlia_slot)
+        )
+        self.dahlia_zone = 3 if dahlia_dim_on else 0
         self.dahlia_wilt = 3 if (self.dahlia_slot >= 0 and units[self.dahlia_slot].eidolon >= 2) else 0
         self.dahlia_e1_boss_used = False
         self.dahlia_e4_vuln = 0
         self.dahlia_fua_ready = True
         self.dahlia_sig_sp_ready = True
-        self.march_shifu = 0 if self.march_slot != 0 else 1
-        self.march_charge = 3 if self.march_slot >= 0 else 0
+        self.march_shifu = self.tech_starter if (self.march_slot >= 0 and self.tech_starter != self.march_slot) else (0 if self.march_slot != 0 else 1)
+        self.march_charge = (min(3, sum(1 for k, on in enumerate(self.use_tech) if on and k != self.march_slot)) if self.march_slot >= 0 else 0)
         self.march_ult_buff = False
         self.march_shifu_cd = 0
         self.march_swordplay = 0
-        self.tribbie_num = 3 if self.tribbie_slot >= 0 else 0
+        self.tribbie_num = 3 if (self.tribbie_slot >= 0 and self.use_tech[self.tribbie_slot]) else 0
         self.tribbie_zone = 0
         self.tribbie_fua_used = [False, False, False, False]
         self.tribbie_dmg_stacks = 0
@@ -455,7 +470,7 @@ class UniversalSim:
         self.temp_pl_amt = 0
 
         # Buffs / debuffs
-        self.zone = 3 if self.yg_slot >= 0 else 0
+        self.zone = 3 if (self.yg_slot >= 0 and self.use_tech[self.yg_slot]) else 0
         self.fortune = 3 if any(u.cone_name == "When She Decided to See" for u in units) else 0
         self.diviner = False
         self.converging = False
@@ -557,48 +572,46 @@ class UniversalSim:
         self.initialized = True
         for i in self.elation_slots:
             self.gain_cb(i, 20)
-        if self.pe_slot >= 0:
+        if self.pe_slot >= 0 and self.use_tech[self.pe_slot]:
             self.gain_cb(self.pe_slot, 20)  # Pearl Technique (+20 CB -> feeds Eva Watch All Revels!)
             pe_def = self.units[self.pe_slot].defense + BIG_DEF
             self._grant_party_shield(0.18 * pe_def + 350.0)
-            if self.eva_slot >= 0 and self.n_elation >= 4:
-                self.extras.append((self.eva_slot, "pearl"))  # Pearl Technique opening extra turn for Evanescia!
         if self.n_elation > 0:
             self.gain_punchline(self.n_elation)
         # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
-        if self.eva_slot >= 0:
+        if self.eva_slot >= 0 and self.use_tech[self.eva_slot]:
             self.gain_cb(self.eva_slot, 20)
-        # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999
-        if self.sw_slot >= 0 and self.tech_starter == self.sw_slot:
+        # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999 with Technique on
+        if self.sw_slot >= 0 and self.use_tech[self.sw_slot] and self.tech_starter == self.sw_slot:
             self._top_loot_box(embedded=False, fixed_cb=99)
-        if self.yg_slot >= 0:
+        if self.yg_slot >= 0 and self.use_tech[self.yg_slot]:
             self.gain_punchline(3)
             self.gain_energy(self.yg_slot, 30.0)
-        # Aeon ★ Aha Technique: opening 20-Punchline Aha Instant at 0.0 AV!
-        if self.aha_slot >= 0:
+        # Aeon ★ Aha Technique (Special Dimension): opening 20-Punchline Aha Instant at 0.0 AV!
+        if self.aha_slot >= 0 and self.use_tech[self.aha_slot] and self.active_dim_slot in (-1, self.aha_slot):
             self.do_instant(fixed=20)
         # Waveflair Technique: +2 Fervor, +20 CB, 100% ATK AoE Quantum
-        if self.waven_slot >= 0:
+        if self.waven_slot >= 0 and self.use_tech[self.waven_slot]:
             self.gain_cb(self.waven_slot, 20)
             self.waven_fervor = min(self.waven_fervor_cap, self.waven_fervor + 2)
             for t in self.live_targets():
                 self._deal_hit(self.waven_slot, t, 1.00, kind="ordinary", tough_dmg=10.0)
         # Robin Summeretto Technique: +6 Vibes, +30% team DMG for 2 turns
-        if self.robin_slot >= 0:
+        if self.robin_slot >= 0 and self.use_tech[self.robin_slot]:
             self.robin_vibes = 6
             self.robin_dmg_buff = 2
         # Himeko Nova Technique: auto-Skill at 0.0 AV (+30 E, Navigator's Semaphore + Verdict)
-        if self.himeko_slot >= 0:
+        if self.himeko_slot >= 0 and self.use_tech[self.himeko_slot]:
             self.himeko_sem = 3
             self.gain_energy(self.himeko_slot, 30.0)
-        # March 7th Hunt Technique: +30 E, 3 Charge
-        if self.march_slot >= 0:
+        # March 7th Hunt Technique: +30 E
+        if self.march_slot >= 0 and self.use_tech[self.march_slot]:
             self.gain_energy(self.march_slot, 30.0)
         # Tribbie Trace: +30 E at battle start
         if self.tribbie_slot >= 0:
             self.gain_energy(self.tribbie_slot, 30.0)
         # Tingyun Technique: can be cast twice before battle (+100 E -> full 130/130 Ult at 0.0 AV!)
-        if self.tingyun_slot >= 0:
+        if self.tingyun_slot >= 0 and self.use_tech[self.tingyun_slot]:
             self.gain_energy(self.tingyun_slot, 100.0)
         # The Dahlia Talent + Technique: +35 E, Zone active (WBE +50%), E2 Wilt active (-23% DEF)
         if self.dahlia_slot >= 0:
@@ -2391,6 +2404,8 @@ def beam_search_top_k(
     *,
     as_buff: str,
     tech_starter: int = 0,
+    use_tech: list[bool] | None = None,
+    active_dim_slot: int = -1,
     seed: int = 5,
     width: int = 24,
     max_av: float = 200.0,
@@ -2401,7 +2416,15 @@ def beam_search_top_k(
     pool_limit = max(top_k * 2, top_k + 4)
 
     def _run_pass(horizon: float):
-        root = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=horizon)
+        root = UniversalSim(
+            units,
+            as_buff=as_buff,
+            tech_starter=tech_starter,
+            use_tech=use_tech,
+            active_dim_slot=active_dim_slot,
+            seed=seed,
+            max_av=horizon,
+        )
         root.settle(horizon)
         frontier = [(root, [])]
         for _ in range(120):
@@ -2487,13 +2510,23 @@ def verify_universal_mc(
     *,
     as_buff: str,
     tech_starter: int = 0,
+    use_tech: list[bool] | None = None,
+    active_dim_slot: int = -1,
     seeds: int = 100,
     max_av: float = 200.0,
 ) -> dict:
     rems_with_seed = []
     wiped_cnt = 0
     for s in range(1, seeds + 1):
-        sim = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=s, max_av=max_av)
+        sim = UniversalSim(
+            units,
+            as_buff=as_buff,
+            tech_starter=tech_starter,
+            use_tech=use_tech,
+            active_dim_slot=active_dim_slot,
+            seed=s,
+            max_av=max_av,
+        )
         sim.settle(max_av)
         idx, steps = 0, 0
         while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
@@ -2534,10 +2567,20 @@ def replay_timeline(
     *,
     as_buff: str,
     tech_starter: int = 0,
+    use_tech: list[bool] | None = None,
+    active_dim_slot: int = -1,
     seed: int = 5,
     max_av: float = 220.0,
 ) -> list[str]:
-    sim = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=max_av)
+    sim = UniversalSim(
+        units,
+        as_buff=as_buff,
+        tech_starter=tech_starter,
+        use_tech=use_tech,
+        active_dim_slot=active_dim_slot,
+        seed=seed,
+        max_av=max_av,
+    )
     sim.record = True
     sim.timeline.append(f"[AV 2000.0] ═══ PHASE 1 START (Boss HP {BOSS_HP[1]:,.0f}, Tough {BOSS_TOUGH[1]:.0f}) ═══")
     sim.settle(max_av)
@@ -2574,6 +2617,17 @@ def format_path(units: list[UnitSpec], path: list[tuple]) -> list[str]:
     return out
 
 
+def _extract_hit_targets(timeline: list[str], unit_names: list[str]) -> list[str]:
+    hits: list[str] = []
+    for line in timeline:
+        if "hits " in line and ("BOSS OPENING" in line or "ADD ACTION" in line):
+            for nm in unit_names:
+                if f"hits {nm}" in line:
+                    hits.append(nm)
+                    break
+    return hits
+
+
 def run_bilevel_job(
     payload: dict,
     progress_cb: Callable[[dict], None] | None = None,
@@ -2605,13 +2659,22 @@ def run_bilevel_job(
     top_k = 200 if raw_top_k <= 0 else max(1, min(200, raw_top_k))
     max_av = float(payload.get("max_av", 220.0))
 
-    # Enter on SW999 if present (so Funky Munch Bean triggers), else slot 0
-    tech_starter = next((i for i, u in enumerate(units) if u.char_id == "1506"), 0)
+    # Combat starter (default Slot 1 = index 0) and per-slot Technique toggles (all ON by default)
+    tech_starter = max(0, min(3, int(payload.get("tech_starter", 0))))
+    use_tech = [bool(raw.get("use_tech", True)) for raw in payload["units"]]
+    # Conflicting Special Dimensions (only 1 can be active in HSR): run ALL dimension worlds!
+    dim_holders = [i for i, u in enumerate(units) if u.char_id in SPECIAL_DIMENSION_CHARS and use_tech[i]]
+    dim_worlds = dim_holders if len(dim_holders) >= 2 else [-1]
+
     auto_names = [u.name for u in units if u.auto_spd]
+    dim_msg = f" | Conflicting Dimensions: {' vs '.join(units[d].name for d in dim_worlds)}" if len(dim_worlds) >= 2 else ""
+    off_tech = [u.name for u, on in zip(units, use_tech) if not on]
     emit({
         "type": "status",
-        "msg": f"Loaded team: {', '.join(u.name for u in units)} | Buffs: {', '.join(buffs)} | Top {top_k} clears"
-        + (f" | Auto-SPD: {', '.join(auto_names)}" if auto_names else ""),
+        "msg": f"Loaded team: {', '.join(u.name for u in units)} | Enter: {units[tech_starter].name} | Buffs: {', '.join(buffs)} | Top {top_k} clears"
+        + (f" | Auto-SPD: {', '.join(auto_names)}" if auto_names else "")
+        + (f" | Tech OFF: {', '.join(off_tech)}" if off_tech else "")
+        + dim_msg,
     })
 
     best_overall = None
@@ -2627,40 +2690,44 @@ def run_bilevel_job(
             key=lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
             reverse=True,
         )[: min(top_k, 15)]
-        sig = tuple((it[2], tuple(round(u.panel_spd, 1) for u in it[1]), it[0]["av10"], it[0]["rate10"]) for it in top_items)
+        sig = tuple((it[2], it[4], tuple(round(u.panel_spd, 1) for u in it[1]), it[0]["av10"], it[0]["rate10"]) for it in top_items)
         if sig == last_lb_sig:
             return
         last_lb_sig = sig
         live_rots = []
-        for rank_idx, (r_mc, r_units, r_buff, r_path) in enumerate(top_items, 1):
+        for rank_idx, (r_mc, r_units, r_buff, r_path, r_dim) in enumerate(top_items, 1):
             u_subs = [u.est_total_subs() for u in r_units]
             tl = replay_timeline(
                 r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
+                use_tech=use_tech, active_dim_slot=r_dim,
                 seed=r_mc.get("sample_seed", 5), max_av=max_av,
             )
+            u_names = [u.name for u in r_units]
             live_rots.append({
                 "rank": rank_idx,
                 "as_buff": r_buff,
+                "dim_name": r_units[r_dim].name if r_dim >= 0 else "",
                 "speeds": [round(u.panel_spd, 1) for u in r_units],
-                "unit_names": [u.name for u in r_units],
+                "unit_names": u_names,
                 "unit_subs": u_subs,
                 "max_unit_subs": max(u_subs),
+                "hit_targets": _extract_hit_targets(tl, u_names),
                 "mc": r_mc,
                 "steps": tl,
             })
         emit({"type": "leaderboard", "rotations": live_rots, "total_found": len(clear_pool), "elapsed": round(time.time() - t0, 1)})
 
-    def _record_clear(mc: dict, cand_units: list[UnitSpec], buff: str, path: list[tuple]):
+    def _record_clear(mc: dict, cand_units: list[UnitSpec], buff: str, path: list[tuple], dim_slot: int):
         if mc["av10"] <= 0:
             return
         spds = tuple(round(u.panel_spd, 1) for u in cand_units)
-        key = (buff, spds, tuple(path))
+        key = (buff, dim_slot, spds, tuple(path))
         prev = clear_pool.get(key)
         score = (mc["av10"], mc["rate10"], mc["median"], mc["best"])
         if prev is None or score > (prev[0]["av10"], prev[0]["rate10"], prev[0]["median"], prev[0]["best"]):
-            clear_pool[key] = (mc, copy.deepcopy(cand_units), buff, list(path))
+            clear_pool[key] = (mc, copy.deepcopy(cand_units), buff, list(path), dim_slot)
 
-    def eval_build(cand_units: list[UnitSpec], buff: str, score_seeds: int = 30, collect_k: int = 1):
+    def eval_build(cand_units: list[UnitSpec], buff: str, dim_slot: int, score_seeds: int = 30, collect_k: int = 1):
         best_local = None
         seen_paths: set[tuple] = set()
         # Pick planning seeds that cover all 4 Soulmend Shears opening targets (slots 0..3)
@@ -2680,6 +2747,8 @@ def run_bilevel_job(
                 cand_units,
                 as_buff=buff,
                 tech_starter=tech_starter,
+                use_tech=use_tech,
+                active_dim_slot=dim_slot,
                 seed=ps,
                 width=width,
                 max_av=max_av,
@@ -2692,8 +2761,11 @@ def run_bilevel_job(
                 if pk in seen_paths:
                     continue
                 seen_paths.add(pk)
-                mc = verify_universal_mc(cand_units, path, as_buff=buff, tech_starter=tech_starter, seeds=score_seeds, max_av=max_av)
-                _record_clear(mc, cand_units, buff, path)
+                mc = verify_universal_mc(
+                    cand_units, path, as_buff=buff, tech_starter=tech_starter,
+                    use_tech=use_tech, active_dim_slot=dim_slot, seeds=score_seeds, max_av=max_av,
+                )
+                _record_clear(mc, cand_units, buff, path, dim_slot)
                 if best_local is None or (mc["av10"], mc["rate10"], mc["median"]) > (
                     best_local[0]["av10"],
                     best_local[0]["rate10"],
@@ -2703,78 +2775,80 @@ def run_bilevel_job(
         _emit_live_leaderboard()
         return best_local
 
-    for buff in buffs:
+    for dim_slot in dim_worlds:
         if is_cancelled():
-            emit({"type": "status", "msg": "Stopped by user — finalizing best clears found so far..."})
             break
-        emit({"type": "status", "msg": f"Searching AS buff: {buff.upper()}..."})
-        cur_units = copy.deepcopy(units)
-        res = eval_build(cur_units, buff, score_seeds=30, collect_k=top_k if not opt_speeds else 1)
-        if not res:
-            emit({"type": "status", "msg": f"  [{buff}] No clear found within {max_av:.0f} AV."})
-            continue
-        cur_mc, cur_path = res
-        emit({
-            "type": "candidate",
-            "buff": buff,
-            "speeds": [round(u.panel_spd, 1) for u in cur_units],
-            "mc": cur_mc,
-            "elapsed": round(time.time() - t0, 1),
-        })
+        dim_tag = f" [Dim: {units[dim_slot].name}]" if dim_slot >= 0 else ""
+        for buff in buffs:
+            if is_cancelled():
+                emit({"type": "status", "msg": "Stopped by user — finalizing best clears found so far..."})
+                break
+            emit({"type": "status", "msg": f"Searching AS buff: {buff.upper()}{dim_tag}..."})
+            cur_units = copy.deepcopy(units)
+            res = eval_build(cur_units, buff, dim_slot, score_seeds=30, collect_k=top_k if not opt_speeds else 1)
+            if not res:
+                emit({"type": "status", "msg": f"  [{buff}{dim_tag}] No clear found within {max_av:.0f} AV."})
+                continue
+            cur_mc, cur_path = res
+            emit({
+                "type": "candidate",
+                "buff": buff,
+                "speeds": [round(u.panel_spd, 1) for u in cur_units],
+                "mc": cur_mc,
+                "elapsed": round(time.time() - t0, 1),
+            })
 
-        if opt_speeds:
-            # Optimize any unit marked auto_spd (or all units if optimize_speeds=True) within legal bounds
-            free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd] or list(range(4))
-            bounds = [(u.spd_min, u.spd_max) for u in cur_units]
-            for step in (12.0, 5.0, 2.0):
-                if is_cancelled():
-                    break
-                if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
-                    emit({"type": "status", "msg": f"  [{buff}] Reached 2000.0 AV (0-AV, median 2000.0) — stopping speed search early!"})
-                    break
-                improved = True
-                while improved:
-                    if is_cancelled() or (cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6):
+            if opt_speeds:
+                free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd] or list(range(4))
+                bounds = [(u.spd_min, u.spd_max) for u in cur_units]
+                for step in (12.0, 5.0, 2.0):
+                    if is_cancelled():
                         break
-                    improved = False
-                    for idx in free_slots:
-                        if is_cancelled():
+                    if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                        emit({"type": "status", "msg": f"  [{buff}{dim_tag}] Reached 2000.0 AV (0-AV, median 2000.0) — stopping speed search early!"})
+                        break
+                    improved = True
+                    while improved:
+                        if is_cancelled() or (cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6):
                             break
-                        lo, hi = bounds[idx]
-                        for delta in (step, -step):
+                        improved = False
+                        for idx in free_slots:
                             if is_cancelled():
                                 break
-                            nv = round(cur_units[idx].panel_spd + delta, 1)
-                            if nv < lo or nv > hi:
-                                continue
-                            cand = copy.deepcopy(cur_units)
-                            cand[idx] = cand[idx].with_spd(nv)
-                            emit({
-                                "type": "tick",
-                                "msg": f"Testing {buff.upper()} step±{step:g} SPD={[round(u.panel_spd, 1) for u in cand]}...",
-                                "elapsed": round(time.time() - t0, 1),
-                            })
-                            r2 = eval_build(cand, buff, score_seeds=30, collect_k=1)
-                            if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
-                                cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
-                                improved = True
+                            lo, hi = bounds[idx]
+                            for delta in (step, -step):
+                                if is_cancelled():
+                                    break
+                                nv = round(cur_units[idx].panel_spd + delta, 1)
+                                if nv < lo or nv > hi:
+                                    continue
+                                cand = copy.deepcopy(cur_units)
+                                cand[idx] = cand[idx].with_spd(nv)
                                 emit({
-                                    "type": "candidate",
-                                    "buff": buff,
-                                    "speeds": [round(u.panel_spd, 1) for u in cur_units],
-                                    "mc": cur_mc,
+                                    "type": "tick",
+                                    "msg": f"Testing {buff.upper()}{dim_tag} step±{step:g} SPD={[round(u.panel_spd, 1) for u in cand]}...",
                                     "elapsed": round(time.time() - t0, 1),
                                 })
-                                if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
-                                    break
-                        if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
-                            break
-            # After speed convergence, harvest top_k distinct rotations at the winning speeds
-            if top_k > 1:
-                eval_build(cur_units, buff, score_seeds=30, collect_k=top_k)
+                                r2 = eval_build(cand, buff, dim_slot, score_seeds=30, collect_k=1)
+                                if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
+                                    cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
+                                    improved = True
+                                    emit({
+                                        "type": "candidate",
+                                        "buff": buff,
+                                        "speeds": [round(u.panel_spd, 1) for u in cur_units],
+                                        "mc": cur_mc,
+                                        "elapsed": round(time.time() - t0, 1),
+                                    })
+                                    if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                                        break
+                            if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                                break
+                if top_k > 1 and not is_cancelled():
+                    eval_build(cur_units, buff, dim_slot, score_seeds=30, collect_k=top_k)
 
-        if best_overall is None or (cur_mc["av10"], cur_mc["median"]) > (best_overall[0]["av10"], best_overall[0]["median"]):
-            best_overall = (cur_mc, cur_units, buff, cur_path)
+            if best_overall is None or (cur_mc["av10"], cur_mc["median"]) > (best_overall[0]["av10"], best_overall[0]["median"]):
+                best_overall = (cur_mc, cur_units, buff, cur_path, dim_slot)
 
     if best_overall is None or not clear_pool:
         return {"cleared": False, "elapsed": round(time.time() - t0, 1), "message": f"No clear found within {max_av:.0f} AV."}
@@ -2787,23 +2861,31 @@ def run_bilevel_job(
 
     emit({"type": "status", "msg": f"Verifying top {len(ranked_pool)} distinct clear(s) across {verify_seeds} seeds..."})
     rotations = []
-    for _, r_units, r_buff, r_path in ranked_pool:
-        v_mc = verify_universal_mc(r_units, r_path, as_buff=r_buff, tech_starter=tech_starter, seeds=verify_seeds, max_av=max_av)
+    for _, r_units, r_buff, r_path, r_dim in ranked_pool:
+        v_mc = verify_universal_mc(
+            r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
+            use_tech=use_tech, active_dim_slot=r_dim, seeds=verify_seeds, max_av=max_av,
+        )
         v_tl = replay_timeline(
             r_units,
             r_path,
             as_buff=r_buff,
             tech_starter=tech_starter,
+            use_tech=use_tech,
+            active_dim_slot=r_dim,
             seed=v_mc.get("sample_seed", 5),
             max_av=max_av,
         )
         unit_subs = [u.est_total_subs() for u in r_units]
+        u_names = [u.name for u in r_units]
         rotations.append({
             "as_buff": r_buff,
+            "dim_name": r_units[r_dim].name if r_dim >= 0 else "",
             "speeds": [round(u.panel_spd, 1) for u in r_units],
-            "unit_names": [u.name for u in r_units],
+            "unit_names": u_names,
             "unit_subs": unit_subs,
             "max_unit_subs": max(unit_subs),
+            "hit_targets": _extract_hit_targets(v_tl, u_names),
             "mc": v_mc,
             "steps": v_tl,
         })
