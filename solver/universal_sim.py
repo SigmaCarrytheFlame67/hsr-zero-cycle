@@ -249,6 +249,8 @@ class UniversalSim:
 
         # Evanescia / Aha resources
         self.eva_fox_acc = 0.0
+        self.eva_party = 0.0
+        self.eva_overflow = 0.0
         self.aha_wish = 5 if (self.aha_slot >= 0 and units[self.aha_slot].eidolon >= 1) else 0
         self.ascend = 0
         self.aha_threshold = False
@@ -353,12 +355,14 @@ class UniversalSim:
             base += self.temp_cb_amt
         return base
 
-    def gain_cb(self, i: int, amt: int, temp: bool = False):
+    def gain_cb(self, i: int, amt: int, temp: bool = False, couple: bool = True):
         if amt <= 0 or i < 0:
             return
         if i == self.pe_slot:
             cap = 75 if self.ascend > 0 else 50
             self.pearl_cb = min(cap, self.pearl_cb + amt)
+            if self.eva_slot >= 0 and i != self.eva_slot and couple:
+                self.gain_cb(self.eva_slot, int(0.5 * amt), couple=True)
             return
         if temp:
             self.temp_cb_unit = i
@@ -367,7 +371,13 @@ class UniversalSim:
             dur = 3 if i == self.yg_slot else 2
             self.cb_layers[i].append([amt, dur])
             if i == self.eva_slot:
-                self.gain_energy(i, min(100, amt))
+                if self.ascend > 0:
+                    self.eva_party += amt
+                if couple:
+                    self.gain_energy(i, min(100, amt), couple=False)
+            elif self.eva_slot >= 0 and couple:
+                # Evanescia A2 Watch All Revels: +50% of teammates' CB gain
+                self.gain_cb(self.eva_slot, int(0.5 * amt), couple=True)
 
     def gain_mmr(self, amt: int):
         if amt <= 0 or self.sw_slot < 0:
@@ -398,15 +408,23 @@ class UniversalSim:
             self.aha_cd_buff = 3
             self.aha_wish = min(10, self.aha_wish + 1)
 
-    def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0):
+    def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0, couple: bool = True):
         if i < 0 or i in (self.sw_slot, self.aha_slot):
             return
         u = self.units[i]
         err = u.err + (0.12 if (u.cone_name == "When She Decided to See" and self.fortune > 0) else 0.0)
         gain = base * err + fixed
-        self.energy[i] = min(u.max_energy, self.energy[i] + gain)
         if i == self.eva_slot and gain > 0:
+            if self.ascend > 0:
+                spill = max(0.0, self.energy[i] + gain - u.max_energy)
+                cap_ov = 240.0 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 60.0
+                self.eva_overflow = min(cap_ov, self.eva_overflow + spill)
+            self.energy[i] = min(u.max_energy, self.energy[i] + gain)
             self.eva_fox_acc += min(240.0, gain)
+            if couple:
+                self.gain_cb(i, int(min(100.0, gain)), couple=False)
+            return
+        self.energy[i] = min(u.max_energy, self.energy[i] + gain)
 
     def live_targets(self) -> list[str | Add]:
         out: list[str | Add] = []
@@ -656,6 +674,43 @@ class UniversalSim:
                 self._spawn_phase(2)
             else:
                 self.cleared = True
+                return
+        # Evanescia Master Fox follow-up (every 240 accumulated Energy)
+        if self.eva_slot >= 0 and not self.cleared:
+            guard = 0
+            while self.eva_fox_acc >= 240.0 and not self.cleared and guard < 6:
+                guard += 1
+                self.eva_fox_acc -= 240.0
+                ev = self.eva_slot
+                self.fox_vuln = 3
+                live = self.live_targets()
+                if live:
+                    pts = self.cb(ev)
+                    for t in live:
+                        self._deal_hit(ev, t, 1.00, kind="ordinary", tough_dmg=10.0)
+                        if pts > 0:
+                            self._deal_hit(ev, t, 0.25, kind="elation", points=pts)
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(ev, live)
+                self.gain_energy(ev, 10.0)
+                # E1: after Master Fox attacks, trigger 1 standalone Elation Skill
+                if self.units[ev].eidolon >= 1 and not self.cleared:
+                    if self.units[ev].cone_name == "Until the Flowers Bloom Again":
+                        self.eva_cone_vuln = 2
+                    lv2 = self.live_targets()
+                    if lv2:
+                        pts2 = self.cb(ev)
+                        for t in lv2:
+                            self._deal_hit(ev, t, 1.10, kind="elation", points=pts2, tough_dmg=15.0)
+                        self._post_attack_procs(ev, lv2)
+                    self.gain_cb(ev, 15)
+                    self.gain_energy(ev, 5.0)
+                if self.boss_hp <= 0:
+                    if self.phase == 1:
+                        self._spawn_phase(2)
+                    else:
+                        self.cleared = True
+                        break
 
     def _top_loot_box(self, embedded: bool = False, fixed_cb: int | None = None):
         if self.sw_slot < 0:
@@ -930,23 +985,31 @@ class UniversalSim:
                 self.gauge[target] = max(0.0, self.gauge[target] - adv)
         elif i == self.eva_slot:
             self.energy[i] = 0.0
+            if self.eva_overflow > 0:
+                ov = self.eva_overflow
+                self.eva_overflow = 0.0
+                self.gain_energy(i, fixed=ov, couple=False)
             self.gain_energy(i, 5.0)
             if ban:
                 self.gain_punchline(ban)
+            boost_k = 1.0
+            if self.ascend > 0 and self.eva_party >= 480.0:
+                self.eva_party -= 480.0
+                boost_k = 2.5 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 1.75
             live = self.live_targets()
             if live:
                 pts = max(self.cb(i), 480)
                 for t in live:
-                    self._deal_hit(i, t, 1.60, kind="ordinary", is_ult=True, tough_dmg=20.0)
-                    self._deal_hit(i, t, 0.24, kind="elation", points=pts)
+                    self._deal_hit(i, t, 1.60, kind="ordinary", original=boost_k, is_ult=True, tough_dmg=20.0)
+                    self._deal_hit(i, t, 0.24, kind="elation", original=boost_k, points=pts)
                 n_b = 5 + (4 if len(live) == 1 else (2 if len(live) == 2 else 1))
                 for _ in range(n_b):
                     lv = self.live_targets()
                     if not lv:
                         break
                     rt = self.rng.choice(lv)
-                    self._deal_hit(i, rt, 1.20, kind="ordinary", is_ult=True, tough_dmg=5.0)
-                    self._deal_hit(i, rt, 0.28, kind="elation", points=pts)
+                    self._deal_hit(i, rt, 1.20, kind="ordinary", original=boost_k, is_ult=True, tough_dmg=5.0)
+                    self._deal_hit(i, rt, 0.28, kind="elation", original=boost_k, points=pts)
                 self._tally_adds(live, True)
                 self._post_attack_procs(i, live)
         elif i == self.aha_slot:

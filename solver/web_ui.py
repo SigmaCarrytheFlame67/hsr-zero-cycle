@@ -110,7 +110,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   </label>
   <label class="ctl">
     Beam Width
-    <input id="beam_width" type="number" value="20" min="8" max="64" style="width:74px" />
+    <input id="beam_width" type="number" value="32" min="8" max="64" style="width:74px" />
   </label>
   <label class="ctl">
     Verify Seeds
