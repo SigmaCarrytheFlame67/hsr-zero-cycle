@@ -23,6 +23,7 @@ def run_golden(seed: int = 2, verbose: bool = True) -> U.UniversalSim:
         ("ult", 0, 0),
         ("ult", 0, 0),
         ("ult", 2, 2),
+        ("ult", 0, 0),
     ]
     for a in p1_seq:
         if sim.phase == 2:

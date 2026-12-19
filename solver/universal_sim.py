@@ -1433,10 +1433,15 @@ class UniversalSim:
                     else:
                         self.cleared = True
                         break
-                # If no Extra Turn is already queued ahead of it and Phase 2 opening isn't pending,
-                # fire E1 Elation Skill immediately; otherwise settle() will run it in exact queue order
-                # (after a pre-queued Pearl Extra Turn, or right at Phase 2 start before Potent Foam Soap!).
-                if not self.extras and not self.p2_opening_pending and not self.cleared:
+                # Do NOT force E1 Elation Skill ahead of ready Player Ults or queued Extra Turns;
+                # settle() resolves pending_e1_elation in exact HSR priority order (and carries it
+                # into Phase 2 before Potent Foam Soap if Ults finish Phase 1 first!).
+                if (
+                    not self.extras
+                    and not self.p2_opening_pending
+                    and not self.cleared
+                    and not any(self.can_ult(k) for k in range(4))
+                ):
                     self._fire_e1_elation()
 
     def _fire_e1_elation(self):
@@ -1457,6 +1462,7 @@ class UniversalSim:
             self.gain_cb(ev, 15)
             self.gain_energy(ev, 5.0)
             self._resolve_pommy()
+            self.declined_mask = 0
             if self.boss_hp <= 0:
                 if self.phase == 1:
                     self._spawn_phase(2)
@@ -2061,12 +2067,11 @@ class UniversalSim:
                     continue
                 self._flush_p2_opening()
                 continue
-            if self.pending_e1_elation > 0 and not self.extras and self.active_unit < 0:
-                self._fire_e1_elation()
-                continue
             if any(self.can_ult(i) for i in range(4)):
                 if self.pending_instants:
                     self.ult_window = "before queued Aha Instant"
+                elif self.pending_e1_elation > 0:
+                    self.ult_window = "before queued E1 Elation Skill"
                 return
             if self.pending_instants:
                 pl = self.pending_instants.pop(0)
@@ -2085,6 +2090,9 @@ class UniversalSim:
                 self.declined_mask = 0
                 self._start_turn(u, extra=True, kind=kind)
                 return
+            if self.pending_e1_elation > 0:
+                self._fire_e1_elation()
+                continue
             cands = [(self.gauge[i] / self.spd[i], -self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
             if self.n_elation > 0:
                 cands.append((self.aha_gauge / self.aha_spd, 0, "aha", -1))
