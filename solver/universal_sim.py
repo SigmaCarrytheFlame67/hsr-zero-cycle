@@ -2477,8 +2477,14 @@ def beam_search_top_k(
     width: int = 24,
     max_av: float = 200.0,
     top_k: int = 5,
+    should_stop: Callable[[], bool] | None = None,
 ) -> list[tuple[float, list[tuple]]]:
-    """Return up to top_k distinct clearing (rem_av, path) tuples."""
+    """Return up to top_k distinct clearing (rem_av, path) tuples.
+
+    should_stop is called before each node is expanded. It may block (a paused job) and returns True to stop;
+    the clears found so far are still returned.
+    """
+    stop = should_stop or (lambda: False)
     clears: dict[tuple, float] = {}
     pool_limit = max(top_k * 2, top_k + 4)
 
@@ -2504,6 +2510,8 @@ def beam_search_top_k(
             else:
                 av_cap = horizon
             for st, path in frontier:
+                if stop():
+                    return
                 if st.wiped:
                     continue
                 if st.cleared:
@@ -2544,7 +2552,7 @@ def beam_search_top_k(
     # Fast 0-AV horizon probe first so higher-AV branches cannot evict 0-AV Ult chains.
     if max_av > 1.0:
         _run_pass(0.1)
-    if len(clears) < top_k:
+    if len(clears) < top_k and not stop():
         _run_pass(max_av)
     ranked = sorted(((rem, list(p)) for p, rem in clears.items()), key=lambda x: x[0], reverse=True)
     return ranked[:pool_limit]
@@ -2581,10 +2589,15 @@ def verify_universal_mc(
     active_dim_slot: int = -1,
     seeds: int = 100,
     max_av: float = 200.0,
+    wait: Callable[[], None] | None = None,
 ) -> dict:
+    """wait() is called before each seed; a paused job blocks there. It never cuts the run short, so the
+    stats always cover all seeds."""
     rems_with_seed = []
     wiped_cnt = 0
     for s in range(1, seeds + 1):
+        if wait is not None:
+            wait()
         sim = UniversalSim(
             units,
             as_buff=as_buff,
@@ -2699,11 +2712,34 @@ def run_bilevel_job(
     payload: dict,
     progress_cb: Callable[[dict], None] | None = None,
     cancel_event=None,
+    pause_event=None,
 ) -> dict:
-    """Entry point called by Web UI or CLI."""
+    """Entry point called by Web UI or CLI.
+
+    cancel_event set = stop (finish with the clears found so far). pause_event set = pause: the search blocks
+    at its next checkpoint until the event is cleared or the job is stopped. Paused time is left out of every
+    reported elapsed time.
+    """
     t0 = time.time()
     emit = progress_cb or (lambda _e: None)
-    is_cancelled = (lambda: bool(cancel_event.is_set())) if cancel_event is not None else (lambda: False)
+
+    def _stopped() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
+
+    def wait_if_paused() -> None:
+        nonlocal t0
+        if pause_event is None or not pause_event.is_set() or _stopped():
+            return
+        paused_at = time.time()
+        emit({"type": "paused", "elapsed": round(paused_at - t0, 1)})
+        while pause_event.is_set() and not _stopped():
+            time.sleep(0.05)
+        t0 += time.time() - paused_at            # paused time doesn't count
+        emit({"type": "resumed", "elapsed": round(time.time() - t0, 1)})
+
+    def is_cancelled() -> bool:
+        wait_if_paused()
+        return _stopped()
 
     max_subs = max(25.0, min(54.0, float(payload.get("max_subs", 40.0))))
     units = [UnitSpec.from_ui(i, raw, max_subs=max_subs) for i, raw in enumerate(payload["units"])]
@@ -2823,6 +2859,7 @@ def run_bilevel_job(
                 width=width,
                 max_av=max_av,
                 top_k=collect_k,
+                should_stop=is_cancelled,
             )
             for _, path in found_list:
                 if is_cancelled():
@@ -2834,6 +2871,7 @@ def run_bilevel_job(
                 mc = verify_universal_mc(
                     cand_units, path, as_buff=buff, tech_starter=tech_starter,
                     use_tech=use_tech, active_dim_slot=dim_slot, seeds=score_seeds, max_av=max_av,
+                    wait=wait_if_paused,
                 )
                 _record_clear(mc, cand_units, buff, path, dim_slot)
                 if best_local is None or (mc["av10"], mc["rate10"], mc["median"]) > (
@@ -2935,6 +2973,7 @@ def run_bilevel_job(
         v_mc = verify_universal_mc(
             r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
             use_tech=use_tech, active_dim_slot=r_dim, seeds=verify_seeds, max_av=max_av,
+            wait=wait_if_paused,
         )
         v_tl = replay_timeline(
             r_units,
