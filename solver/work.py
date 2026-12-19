@@ -1,9 +1,8 @@
 import sys
 import builds as B, damage_sim as S, phase1_check as P
 def factors(label, target):
-    st=S.ults()[label][1]; first=label=="Phase 1 Ult 1"
-    cd=B.eva_crit_dmg()-(B.DREAMLIT_CD if first else 0)
-    el=B.eva_elation()-(0.2*B.DREAMLIT_CD+0.2*B.DREAMLIT_EL if first else 0)
+    st=S.ults()[label][1]
+    cd,el=P.eva_cd_el(label,st)
     ign=st["def_ignore"]; pen=0.20+st["res_pen"]
     if target=="fire add": red,br,tough=0.25,0.0,0.9
     else:

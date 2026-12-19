@@ -265,3 +265,34 @@ With round CRIT DMG values and the regular multiplier left free, the largest mis
   about +13% DMG Boost (1.63 instead of 1.50). Its source is also unknown.
 - **The same fit predicts Ult 2's bounce at 116,868 against the video's 116,366 (+0.43%).** That's about 14 less
   Certified Banger held at 1:12.
+
+---
+
+## 11. Update (2026-12-18): a real code bug fixed — Aha's +40% CRIT DMG wasn't up yet at Ult 1
+
+Gemini (reviewing section 10 plus the verbatim code) found that `phase1_check.py`'s `per_coef()` only ever
+subtracted Dreamlit's CRIT DMG for "first" (Ult 1); Aha's +40% CRIT DMG buff (`AHA_PUNCHLINE_CD`) stayed baked
+into Evanescia's CRIT DMG even at Ult 1. That's wrong: the transcript (`POMPOM_ACTIONS.md` line 81) has the
+team's Punchline hitting 40 **at 0:40**, ten seconds *after* Ult 1 at 0:30 — so Aha's CRIT DMG buff cannot be up
+yet at Ult 1. This was a real bug, not a modeling choice, and it's now fixed (both `phase1_check.py` and
+`work.py`, which had its own duplicate copy of the same logic — refactored into one shared `eva_cd_el()`).
+
+**With the fix, Ult 1's ratios now line up almost exactly with Ults 3 and 4:**
+
+| Ult | Regular ratio (video ÷ computed) | Elation ratio |
+|---|---:|---:|
+| 1 (0:30, Fire add, Aha's 40% now correctly excluded) | 1.173 | 1.112 |
+| 3 (1:18, boss) | 1.113 | 1.109 |
+| 4 (1:31, boss) | 1.113 | 1.109 |
+
+(Ult 1's own ratios run a bit higher than Ults 3–4 even after the fix — about 1.17 vs 1.11 for regular, 1.112 vs
+1.109 for Elation — but all four are now in the same narrow band, not 1.07/0.98 split in opposite directions
+like before.)
+
+**The missing-factor fit from section 10 still applies and is now consistent across all four Ults**: about
++33.5% CRIT DMG (feeding 20% into Elation, per the Talent) plus a ×1.086 multiplier on regular hits only,
+fits Ult 1, 3 and 4 to within ~0.04–0.1%. **This is the one remaining open question**: what in the build supplies
+roughly +33.5% CRIT DMG and roughly +8.6% extra on regular-hit damage (ATK, or a DMG Boost not yet in the model)
+that isn't in `builds.py` or anywhere we've found in the game data for this team.
+
+Still unresolved, still worth a screenshot of Evanescia's in-battle panel if one exists in the video.
