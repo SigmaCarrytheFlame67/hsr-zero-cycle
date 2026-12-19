@@ -630,19 +630,25 @@ class UniversalSim:
             self._grant_party_shield(0.18 * pe_def + 350.0)
         if self.n_elation > 0:
             self.gain_punchline(self.n_elation)
-        # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
+        # Evanescia Technique + 50% AS starting Energy (240 E) triggers opening Master Fox before YG Tech / Aha Instant!
         if self.eva_slot >= 0 and self.use_tech[self.eva_slot]:
             self.gain_cb(self.eva_slot, 20)
+            if self.energy[self.eva_slot] >= 240.0:
+                self.eva_fox_acc = 240.0
+                self._resolve_triggers()
         # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999 with Technique on
         if self.sw_slot >= 0 and self.use_tech[self.sw_slot] and self.tech_starter == self.sw_slot:
             self._top_loot_box(embedded=False, fixed_cb=99)
         if self.yg_slot >= 0 and self.use_tech[self.yg_slot]:
             self.gain_punchline(3)
             self.gain_energy(self.yg_slot, 30.0)
+            self._log("[TECH] Yao Guang SKILL (+3 PL, +30 E)")
         # Aeon ★ Aha Technique (Special Dimension): opening 20-Punchline Aha Instant at 0.0 AV!
         if self.aha_slot >= 0 and self.use_tech[self.aha_slot] and self.active_dim_slot in (-1, self.aha_slot):
             self.do_instant(fixed=20)
             self.gain_punchline(self.n_elation)
+        if self.pending_e1_elation > 0:
+            self._fire_e1_elation()
         # Waveflair Technique: +2 Fervor, +20 CB, 100% ATK AoE Quantum
         if self.waven_slot >= 0 and self.use_tech[self.waven_slot]:
             self.gain_cb(self.waven_slot, 20)
@@ -815,7 +821,7 @@ class UniversalSim:
                 self.eva_overflow = min(cap_ov, self.eva_overflow + spill)
             self.energy[i] = min(u.max_energy, self.energy[i] + gain)
             if count_fox:
-                self.eva_fox_acc += min(240.0, gain)
+                self.eva_fox_acc = min(240.0, self.eva_fox_acc + min(240.0, gain))
             if couple:
                 self.gain_cb(i, int(min(100.0, gain)), couple=False)
             return
@@ -1129,7 +1135,7 @@ class UniversalSim:
                 fill = max(0.0, u.max_energy - self.energy[i])
                 self.energy[i] = u.max_energy
                 if fill > 0:
-                    self.eva_fox_acc += min(240.0, fill)
+                    self.eva_fox_acc = min(240.0, self.eva_fox_acc + min(240.0, fill))
             else:
                 self.energy[i] = u.max_energy
 

@@ -8,7 +8,7 @@ import universal_sim as U
 
 def run_golden(seed: int = 2, verbose: bool = True) -> U.UniversalSim:
     units = [U.UnitSpec.from_ui(i, m) for i, m in enumerate(roster.presets()[1]["units"])]
-    sim = U.UniversalSim(units, as_buff="banana", seed=seed, max_av=0.1)
+    sim = U.UniversalSim(units, as_buff="banana", seed=seed, max_av=0.1, forced_hits=[1])
     sim.record = True
     sim.settle(0.1)
 
