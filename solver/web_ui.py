@@ -221,43 +221,41 @@ function buildCards() {
       filterSelect(document.getElementById(`cone-${i}`), DB.light_cones, e.target.value, coneLabel);
     });
     document.getElementById(`char-${i}`).addEventListener('change', () => onCharChange(i));
-    document.getElementById(`auto-spd-${i}`).addEventListener('change', () => syncSlotSpeedUI(i));
+    document.getElementById(`auto-spd-${i}`).addEventListener('change', () => {
+      // Unchecking/checking any slot switches top dropdown to custom/all-auto/all-fixed automatically
+      const checks = [0,1,2,3].map(k => document.getElementById(`auto-spd-${k}`).checked);
+      const sel = document.getElementById('speed_mode');
+      if (checks.every(Boolean)) sel.value = 'auto_all';
+      else if (checks.every(x => !x)) sel.value = 'fixed';
+      else sel.value = 'custom';
+      syncSlotSpeedUI(i);
+    });
   }
 }
 
 function syncSlotSpeedUI(i) {
-  const mode = document.getElementById('speed_mode').value;
   const chk = document.getElementById(`auto-spd-${i}`);
   const inp = document.getElementById(`spd-${i}`);
-  if (mode === 'auto_all') {
-    chk.checked = true;
-    chk.disabled = true;
-    inp.disabled = true;
-    inp.dataset.saved = inp.value || inp.dataset.saved || '';
+  chk.disabled = false;
+  inp.disabled = chk.checked;
+  if (chk.checked) {
+    if (inp.value) inp.dataset.saved = inp.value;
     inp.value = '';
     inp.placeholder = 'Auto';
-  } else if (mode === 'fixed') {
-    chk.checked = false;
-    chk.disabled = true;
-    inp.disabled = false;
+  } else {
     if (!inp.value && inp.dataset.saved) inp.value = inp.dataset.saved;
     inp.placeholder = 'SPD';
-  } else {
-    chk.disabled = false;
-    inp.disabled = chk.checked;
-    if (chk.checked) {
-      if (inp.value) inp.dataset.saved = inp.value;
-      inp.value = '';
-      inp.placeholder = 'Auto';
-    } else {
-      if (!inp.value && inp.dataset.saved) inp.value = inp.dataset.saved;
-      inp.placeholder = 'SPD';
-    }
   }
 }
 
 function syncAllSpeedUI() {
-  for (let i = 0; i < 4; i++) syncSlotSpeedUI(i);
+  const mode = document.getElementById('speed_mode').value;
+  for (let i = 0; i < 4; i++) {
+    const chk = document.getElementById(`auto-spd-${i}`);
+    if (mode === 'auto_all') chk.checked = true;
+    else if (mode === 'fixed') chk.checked = false;
+    syncSlotSpeedUI(i);
+  }
 }
 
 function onCharChange(i) {
