@@ -461,7 +461,7 @@ class UniversalSim:
         self.tingyun_bene_turns = 0
         self.tingyun_ult_dmg = 0
         self._in_reactive_proc = False
-        self.p2_first: tuple[str, int] | None = None
+        self.p2_first: tuple[tuple[str, int], ...] = ()
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
@@ -2165,8 +2165,8 @@ class UniversalSim:
 
     def step(self, act: tuple):
         kind, u_idx, arg = act
-        if self.phase == 2 and self.p2_first is None and kind != "wait":
-            self.p2_first = (kind, u_idx)
+        if self.phase == 2 and len(self.p2_first) < 2 and kind != "wait":
+            self.p2_first = self.p2_first + ((kind, u_idx),)
         if kind == "ult":
             tgt_s = self._target_label(arg, actor=u_idx)
             self._log(f"[ULT] {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
@@ -2736,15 +2736,16 @@ def beam_search_top_k(
             for idx_item, item in overflow[: max(0, width - len(selected))]:
                 selected.append(item)
                 picked_ids.add(idx_item)
-            # Additive Phase-2 opening lanes (never stealing from `width`): guarantee up to
-            # `lane_cap` diverse states per distinct non-basic Phase-2 opening action (e.g.
-            # Aha Skill vs Eva Skill vs YG Ult vs Eva Ult) all the way to victory so immediate
-            # Ult-spam cannot evict Hold-Ult turn-first lines.
-            lane_cap = max(4, width // 4)
-            p2_lane_cnt: dict[tuple[str, int], int] = {}
+            # Additive Phase-2 opening lanes (never stealing from `width`): guarantee diverse
+            # states per distinct non-basic Phase-2 opening (1st action, plus 2nd action after a
+            # non-Ult 1st action such as Aha Skill -> Eva Skill vs Aha Skill -> YG Ult) all the
+            # way to victory so immediate Ult-spam cannot evict Hold-Ult turn-first lines.
+            lane_cap_1 = max(4, width // 4)
+            lane_cap_2 = max(4, width // 6)
+            p2_lane_cnt: dict[tuple, int] = {}
             for item in selected:
                 pf = item[0].p2_first
-                if pf is not None:
+                if pf:
                     p2_lane_cnt[pf] = p2_lane_cnt.get(pf, 0) + 1
             extra_pool = [item for idx_item, item in enumerate(nxt) if idx_item not in picked_ids] + shortcut_nxt
             extra_pool.sort(key=lambda x: _heuristic(x[0]), reverse=True)
@@ -2752,7 +2753,19 @@ def beam_search_top_k(
             for item in extra_pool:
                 st_e = item[0]
                 pf = st_e.p2_first
-                if pf is not None and pf[0] != "basic" and p2_lane_cnt.get(pf, 0) < lane_cap:
+                if not pf:
+                    continue
+                if len(pf) == 1:
+                    if pf[0][0] == "basic":
+                        continue
+                    cap = lane_cap_1
+                else:
+                    # Only branch 2-step lanes when the 1st P2 action wasn't an Ult (keeps beam fast)
+                    # and neither step is a Basic.
+                    if pf[0][0] == "ult" or pf[0][0] == "basic" or pf[1][0] == "basic":
+                        continue
+                    cap = lane_cap_2
+                if p2_lane_cnt.get(pf, 0) < cap:
                     lk = (
                         pf,
                         round(st_e.boss_hp, -4),
@@ -2782,7 +2795,7 @@ def beam_search_top_k(
     p2_heads, p2_rest, seen_pf = [], [], set()
     for it in raw_items:
         pf_key = (round(it[0], 1), it[2])
-        if it[2] is not None and pf_key not in seen_pf:
+        if it[2] and pf_key not in seen_pf:
             seen_pf.add(pf_key)
             p2_heads.append((it[0], it[1]))
         else:
