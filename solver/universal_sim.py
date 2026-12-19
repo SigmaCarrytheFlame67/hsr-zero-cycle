@@ -1,0 +1,1524 @@
+"""Universal King Pom-Pom Difficulty IV simulator + cold-start Bilevel Search.
+
+Supports ANY 4 characters (all 99 in starrailres), ANY light cone (all 172),
+and ANY cavern (34) + planar (30) relic set, with:
+- Exact full-kit mechanics for 4.7 Elation units (SW999, Yao Guang, Sparxie, Pearl, Evanescia, Aeon Aha)
+- Data-driven Lv 80 multipliers, scopes, elements, paths, and flat gear stats for all other units/cones/sets
+- Encounter registry (currently `as_pompom_iv`, extensible to future bosses)
+- Real-time progress callback for streaming UI updates.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+import time
+from dataclasses import dataclass, field
+from random import Random
+from typing import Callable
+
+import roster
+
+E80 = 7535.107
+BIG_ATK, BIG_DEF, BIG_SPD, BIG_CD = 300.0, 240.0, 12.0, 0.30
+
+BOSS_HP = {1: 19_357_998.0, 2: 23_229_598.0}
+BOSS_TOUGH = {1: 440.0, 2: 770.0}
+ANTIBAC_STACKS = {1: 2, 2: 4}
+ANTIBAC_DR = {1: 0.44, 2: 0.22}
+POMMY_TRUE = {1: 292_835.0, 2: 174_221.0}
+BOSS_SPD = 175.4
+
+ADD_SPECS = {
+    1: [("Physical", 2_350_000.0), ("Fire", 2_350_000.0)],
+    2: [
+        ("Physical", 2_350_000.0),
+        ("Fire", 2_350_000.0),
+        ("Quantum", 2_050_000.0),
+        ("Imaginary", 2_050_000.0),
+    ],
+}
+
+
+def def_mult(ignore: float, enemy_lv: int = 90, atk_lv: int = 80) -> float:
+    return 1000.0 / (1000.0 + (200.0 + 10.0 * enemy_lv) * max(0.0, 1.0 - ignore))
+
+
+def punchline_mult(p: float) -> float:
+    return 1.0 + 5.0 * p / (p + 240.0)
+
+
+@dataclass
+class UnitSpec:
+    slot: int
+    char_id: str
+    name: str
+    element: str
+    path: str
+    eidolon: int
+    max_energy: float
+    cone_id: str
+    cone_name: str
+    superimposition: int
+    cavern_id: str
+    cavern_name: str
+    planar_id: str
+    planar_name: str
+    panel_spd: float
+    cr: float        # fraction e.g. 0.661
+    cd: float        # fraction e.g. 2.195
+    atk: float
+    defense: float
+    full_kit: bool
+    skill_profile: dict
+    trace_elation: float = 0.0
+    cone_elation: float = 0.0
+    cone_cd: float = 0.0
+    err: float = 1.0
+
+    @classmethod
+    def from_ui(cls, slot: int, raw: dict) -> UnitSpec:
+        c = roster.character_by_id(raw["char_id"])
+        lc = roster.light_cone_by_id(raw["cone_id"])
+        cavs, plns = roster.all_relic_sets()
+        cav = next((x for x in cavs if x["id"] == str(raw["cavern_id"])), cavs[0])
+        pln = next((x for x in plns if x["id"] == str(raw["planar_id"])), plns[0])
+
+        sup = max(1, min(5, int(raw.get("superimposition", 1))))
+        eid = max(0, min(6, int(raw.get("eidolon", 0))))
+        cr = float(raw.get("cr", c["default_panel"]["cr"] * 100.0))
+        if cr > 1.5:
+            cr /= 100.0
+        cd = float(raw.get("cd", c["default_panel"]["cd"] * 100.0))
+        if cd > 10.0:
+            cd /= 100.0
+
+        # ERR: Vonwacq/Lushaka +5%, support paths default to ERR rope (+19.44%)
+        err = 1.0
+        if pln["name"] in ("Sprightly Vonwacq", "Lushaka, the Sunken Seas"):
+            err += 0.05
+        if c["id"] in ("1502", "1503", "1505") or c["path"] in ("Harmony", "Preservation", "Abundance"):
+            err += 0.1944
+        if lc["name"] == "Until the Flowers Bloom Again":
+            err += 0.208
+
+        # Cone flat Elation (e.g. Mushy S1=12% .. S5=20%)
+        cone_el = 0.0
+        if lc["name"] == "Mushy Shroomy's Adventures":
+            cone_el = 0.12 + 0.02 * (sup - 1)
+        elif "ElationDamageAddedRatioBase" in lc["flat_s1"]:
+            s1 = lc["flat_s1"]["ElationDamageAddedRatioBase"]
+            s5 = lc["flat_s5"].get("ElationDamageAddedRatioBase", s1)
+            cone_el = s1 + (s5 - s1) * (sup - 1) / 4.0
+
+        return cls(
+            slot=slot,
+            char_id=c["id"],
+            name=c["name"],
+            element=c["element"],
+            path=c["path"],
+            eidolon=eid,
+            max_energy=float(c["max_energy"] or 120),
+            cone_id=lc["id"],
+            cone_name=lc["name"],
+            superimposition=sup,
+            cavern_id=cav["id"],
+            cavern_name=cav["name"],
+            planar_id=pln["id"],
+            planar_name=pln["name"],
+            panel_spd=float(raw.get("spd", c["default_panel"]["spd"])),
+            cr=cr,
+            cd=cd,
+            atk=float(raw.get("atk", c["default_panel"]["atk"])),
+            defense=float(raw.get("defense", c["default_panel"]["defense"])),
+            full_kit=c["full_kit"],
+            skill_profile=c["skill_profile"],
+            trace_elation=float(c["trace_stats"].get("ElationDamageAddedRatioBase", 0.0)),
+            cone_elation=cone_el,
+            err=err,
+        )
+
+
+@dataclass
+class Add:
+    elem: str
+    max_hp: float
+    hp: float
+    ff: bool = True
+    tally: int = 0
+    disheartened: bool = False
+    dead: bool = False
+    gauge: float = 10000.0
+    spd: float = 158.0
+
+
+class UniversalSim:
+    """Action-steppable King Pom-Pom Difficulty IV simulator for any 4 UnitSpecs."""
+
+    def __init__(
+        self,
+        units: list[UnitSpec],
+        *,
+        as_buff: str = "magic",
+        tech_starter: int = 0,
+        seed: int = 1,
+        max_av: float = 200.0,
+    ):
+        self.units = units
+        self.as_buff = as_buff
+        self.tech_starter = tech_starter
+        self.rng = Random(seed)
+        self.max_av = max_av
+
+        self.spd = [u.panel_spd + BIG_SPD for u in units]
+        self.elation_slots = [i for i, u in enumerate(units) if u.path == "Elation"]
+        self.n_elation = len(self.elation_slots)
+
+        # Find special full-kit unit slots (-1 if not on team)
+        self.sw_slot = self._find("1506")
+        self.yg_slot = self._find("1502")
+        self.sp_slot = self._find("1501")
+        self.pe_slot = self._find("1503")
+        self.eva_slot = self._find("1505")
+        self.aha_slot = self._find("1511")
+
+        # Aha Instant SPD
+        s_sorted = sorted(self.spd, reverse=True)
+        base_ispd = 106.0 if self.aha_slot >= 0 else 80.0
+        self.aha_spd = base_ispd + (
+            0.20 * s_sorted[0] + 0.10 * s_sorted[1] + 0.05 * s_sorted[2] + 0.025 * s_sorted[3]
+        )
+
+        # Gauges (Vonwacq -> 6000)
+        self.gauge = [
+            6000.0 if (u.planar_name == "Sprightly Vonwacq" and self.spd[i] >= 120.0) else 10000.0
+            for i, u in enumerate(units)
+        ]
+        self.aha_gauge = 10000.0 if self.n_elation > 0 else float("inf")
+        self.boss_gauge = 10000.0
+        self.av = 0.0
+
+        # Shared & per-unit resources
+        self.sp = 5
+        self.thrill = 0
+        self.points = 0
+        self.punchline_total = 0
+        self.pommy = 0
+        self.energy = [
+            0.0 if u.char_id in ("1506", "1511") else (0.5 * u.max_energy + (15.0 if u.cone_name == "When She Decided to See" else 0.0))
+            for u in units
+        ]
+        self.mmr = 0
+        self.god = 0
+        self.e2_bank = 0
+        self.e2_given = 0
+        self.city_ready = True
+        self.city_basics = 0
+        self.box_rate = 1.0
+        self.item_weights = [1.0, 1.0, 1.0]
+        self.ruinous_sw_ready = False
+
+        # Evanescia / Aha resources
+        self.eva_fox_acc = 0.0
+        self.aha_wish = 5 if (self.aha_slot >= 0 and units[self.aha_slot].eidolon >= 1) else 0
+        self.ascend = 0
+        self.aha_threshold = False
+        self.aha_cd_buff = 0
+
+        # CB tracking
+        self.cb_layers: list[list[list[int]]] = [[], [], [], []]
+        self.pearl_cb = 20 if self.pe_slot >= 0 else 0
+        self.pearl_turn_cb = 0
+        self.temp_cb_unit = -1
+        self.temp_cb_amt = 0
+        self.temp_pl_amt = 0
+
+        # Buffs / debuffs
+        self.zone = 3 if self.yg_slot >= 0 else 0
+        self.fortune = 3 if any(u.cone_name == "When She Decided to See" for u in units) else 0
+        self.diviner = False
+        self.converging = False
+        self.dream_cd = 0
+        self.dream_target = -1
+        self.keel_count = sum(1 for u in units if u.planar_name == "Broken Keel")
+        self.lushaka_count = sum(1 for u in units if u.planar_name == "Lushaka, the Sunken Seas")
+        self.respen = [0, 0, 0, 0]
+        self.woe = 0
+        self.fox_vuln = 0
+        self.eva_cone_vuln = 0
+        self.mushy_stacks = 0
+        self.mushy_timer = 0
+        self.generic_team_dmg = 0.0
+        self.generic_team_cd = 0.0
+        self.pearl_proc = [False, False, False, False]
+        self.learn = 2 if self.pe_slot >= 0 else 0
+        self.archetype = tech_starter if (self.pe_slot >= 0 and tech_starter != self.pe_slot) else (0 if self.pe_slot != 0 else 1)
+        self.firewall = self.archetype if self.pe_slot >= 0 else -1
+
+        self.extras: list[tuple[int, str]] = []
+        self.pending_instants: list[int] = []
+        self.pending_pommy = 0
+
+        self.active_unit = -1
+        self.active_extra = False
+        self.active_kind = ""
+        self.declined_mask = 0
+        self.initialized = False
+
+        # Encounter (King Pom-Pom Difficulty IV)
+        self.phase = 1
+        self.boss_hp = BOSS_HP[1]
+        self.boss_tough = BOSS_TOUGH[1]
+        self.stacks = ANTIBAC_STACKS[1]
+        self.steam_wash = True
+        self.broken = False
+        self.duty_prep_used = False
+        self.duty_prep_active = False
+        self.adds: list[Add] = []
+        self.cleared = False
+        self._spawn_phase(1)
+
+    def _find(self, cid: str) -> int:
+        for i, u in enumerate(self.units):
+            if u.char_id == cid:
+                return i
+        return -1
+
+    def clone(self) -> UniversalSim:
+        return copy.deepcopy(self)
+
+    def init_battle(self):
+        if self.initialized:
+            return
+        self.initialized = True
+        for i in self.elation_slots:
+            if i != self.pe_slot:
+                self.gain_cb(i, 20)
+        if self.n_elation > 0:
+            self.gain_punchline(self.n_elation)
+        # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999
+        if self.sw_slot >= 0 and self.tech_starter == self.sw_slot:
+            self._top_loot_box(embedded=False, fixed_cb=99)
+        if self.yg_slot >= 0:
+            self.gain_punchline(3)
+            self.gain_energy(self.yg_slot, 30.0)
+        self._resolve_triggers()
+
+    def _spawn_phase(self, phase: int):
+        self.phase = phase
+        self.boss_hp = BOSS_HP[phase]
+        self.boss_tough = BOSS_TOUGH[phase]
+        self.stacks = ANTIBAC_STACKS[phase]
+        self.steam_wash = True
+        self.broken = False
+        self.duty_prep_used = False
+        self.duty_prep_active = False
+        self.boss_gauge = 10000.0
+        self.adds = [Add(e, hp, hp) for e, hp in ADD_SPECS[phase]]
+
+    def cb(self, i: int) -> int:
+        if i == self.pe_slot:
+            return self.pearl_cb
+        base = sum(a for a, _ in self.cb_layers[i])
+        if self.temp_cb_unit == i:
+            base += self.temp_cb_amt
+        return base
+
+    def gain_cb(self, i: int, amt: int, temp: bool = False):
+        if amt <= 0 or i < 0:
+            return
+        if i == self.pe_slot:
+            cap = 75 if self.ascend > 0 else 50
+            self.pearl_cb = min(cap, self.pearl_cb + amt)
+            return
+        if temp:
+            self.temp_cb_unit = i
+            self.temp_cb_amt += amt
+        else:
+            dur = 3 if i == self.yg_slot else 2
+            self.cb_layers[i].append([amt, dur])
+            if i == self.eva_slot:
+                self.gain_energy(i, min(100, amt))
+
+    def gain_mmr(self, amt: int):
+        if amt <= 0 or self.sw_slot < 0:
+            return
+        cap = 420 if self.ascend > 0 else 300
+        before = self.mmr
+        self.mmr = min(cap, self.mmr + amt)
+        delta = self.mmr - before
+        if self.god > 0 and delta > 0 and self.units[self.sw_slot].eidolon >= 2:
+            self.e2_bank += delta
+            while self.e2_bank >= 120 * (self.e2_given + 1):
+                self.e2_given += 1
+                self.god += 1
+                self.extras.append((self.sw_slot, "e2"))
+
+    def gain_punchline(self, n: int, temp: bool = False):
+        if n <= 0:
+            return
+        self.points += n
+        self.punchline_total += n
+        self.pommy += n
+        if temp:
+            self.temp_pl_amt += n
+        else:
+            self.gain_mmr(n)
+        if self.aha_slot >= 0 and self.points >= 40 and not self.aha_threshold:
+            self.aha_threshold = True
+            self.aha_cd_buff = 3
+            self.aha_wish = min(10, self.aha_wish + 1)
+
+    def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0):
+        if i < 0 or i in (self.sw_slot, self.aha_slot):
+            return
+        u = self.units[i]
+        err = u.err + (0.12 if (u.cone_name == "When She Decided to See" and self.fortune > 0) else 0.0)
+        gain = base * err + fixed
+        self.energy[i] = min(u.max_energy, self.energy[i] + gain)
+        if i == self.eva_slot and gain > 0:
+            self.eva_fox_acc += min(240.0, gain)
+
+    def live_targets(self) -> list[str | Add]:
+        out: list[str | Add] = []
+        if self.boss_hp > 0:
+            out.append("boss")
+        for a in self.adds:
+            if not a.dead:
+                out.append(a)
+        return out
+
+    def boss_weakness_protected(self) -> bool:
+        return self.duty_prep_active or any(a.ff and not a.dead for a in self.adds)
+
+    def boss_immune(self, elem: str) -> bool:
+        return any(a.ff and not a.dead and a.elem == elem for a in self.adds)
+
+    def elation_stat(self, i: int) -> float:
+        u = self.units[i]
+        magic = 0.0
+        if self.as_buff == "magic":
+            magic = (0.0, 0.10, 0.20, 0.30, 0.60)[min(4, self.n_elation)]
+        div = 0.10 if (self.diviner and any(x.cavern_name == "Diviner of Distant Reach" for x in self.units)) else 0.0
+        dream = 0.16 if (self.dream_target == i) else 0.0
+
+        def _own(idx: int) -> float:
+            ux = self.units[idx]
+            val = ux.trace_elation + ux.cone_elation
+            if ux.planar_name == "Punklorde Stage Zero":
+                val += 0.08
+            if idx == self.sw_slot and self.spd[idx] >= 160.0:
+                val += 0.50 + min(100, math.floor(self.spd[idx] - 160.0)) * 0.02
+            elif idx == self.yg_slot and self.spd[idx] >= 120.0:
+                val += 0.30 + min(200, math.floor(self.spd[idx] - 120.0)) * 0.01
+            elif idx == self.sp_slot:
+                val += min(0.80, max(0, math.floor((ux.atk + BIG_ATK - 2000.0) / 100.0)) * 0.05)
+            elif idx == self.pe_slot and (ux.defense + BIG_DEF) >= 2400.0:
+                val += 0.32 + min(36, math.floor((ux.defense + BIG_DEF - 2400.0) / 100.0)) * 0.03
+            elif idx == self.aha_slot:
+                val += 1.50 if self.spd[idx] >= 150.0 else (1.20 if self.spd[idx] >= 125.0 else 0.0)
+            elif idx == self.eva_slot:
+                _, cd_eva = self.crit_stats(idx)
+                val += 0.20 * cd_eva
+            return val
+
+        yg_direct = (_own(self.yg_slot) + div + magic + (0.16 if self.dream_target == self.yg_slot else 0.0)) if self.yg_slot >= 0 else 0.0
+        if i == self.yg_slot:
+            return yg_direct * (1.20 if self.zone > 0 else 1.0)
+        zone_share = 0.20 * yg_direct if (self.yg_slot >= 0 and self.zone > 0) else 0.0
+        return _own(i) + div + magic + dream + zone_share
+
+    def crit_stats(self, i: int) -> tuple[float, float]:
+        u = self.units[i]
+        cr = u.cr + (0.10 if self.fortune > 0 else 0.0)
+        cd = u.cd + BIG_CD + (0.30 if self.fortune > 0 else 0.0)
+        cd += 0.10 * self.keel_count + (0.12 if self.dream_cd > 0 else 0.0) + (0.40 if self.aha_cd_buff > 0 else 0.0)
+        cd += self.generic_team_cd
+        if self.sp_slot >= 0:
+            cd += min(0.80, 0.08 * self.points)
+        if self.converging and any(x.planar_name == "City of Converging Stars" for x in self.units):
+            cd += 0.12
+        if u.planar_name == "Punklorde Stage Zero":
+            cd += 0.32
+        if i == self.sw_slot:
+            used = min(self.mmr, max(0, math.ceil((1.0 - cr) / 0.004 - 1e-9)))
+            cr = min(1.0, cr + 0.004 * used)
+            cd += 0.008 * (self.mmr - used) + (0.40 if self.ascend > 0 else 0.0)
+        elif i == self.yg_slot:
+            if u.cavern_name == "Diviner of Distant Reach":
+                cr += 0.18 if u.panel_spd >= 160.0 else (0.10 if u.panel_spd >= 120.0 else 0.0)
+            cd += 0.60
+        elif i == self.eva_slot:
+            cr += 0.30
+        elif i == self.aha_slot and self.ascend > 0:
+            cr += 0.20 if u.eidolon >= 2 else 0.12
+        return min(1.0, cr), cd
+
+    def _deal_hit(
+        self,
+        unit: int,
+        target: str | Add,
+        coef: float,
+        *,
+        kind: str = "elation",
+        elem: str | None = None,
+        points: int | None = None,
+        original: float = 1.0,
+        merry: float = 0.0,
+        is_skill: bool = False,
+        is_ult: bool = False,
+        stat_unit: int | None = None,
+        tough_dmg: float = 0.0,
+    ) -> float:
+        su = unit if stat_unit is None else stat_unit
+        u = self.units[su]
+        el = self.units[unit].element if elem is None else elem
+
+        if target == "boss":
+            if self.boss_hp <= 0 or self.boss_immune(el):
+                return 0.0
+            res = 0.0 if el in ("Physical", "Fire", "Quantum", "Imaginary") else 0.60
+            dr = 1.0 - (1.0 - (0.50 if not self.broken else 0.0)) * (1.0 - ANTIBAC_DR[self.phase] * self.stacks)
+            vuln = (
+                (0.16 if self.woe > 0 else 0.0)
+                + (0.20 if (self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1 and self.god > 0) else 0.0)
+                + (0.12 if self.fox_vuln > 0 else 0.0)
+                + (0.15 if self.eva_cone_vuln > 0 else 0.0)
+                + (1.00 if self.broken else 0.0)
+            )
+            tough_mult = 1.0 if (self.broken or (self.phase == 2 and not self.steam_wash)) else 0.9
+        else:
+            assert isinstance(target, Add)
+            if target.dead or (target.ff and target.elem == el):
+                return 0.0
+            res = (0.80 if target.elem == el else 0.0) - (0.60 if target.disheartened and target.elem == el else 0.0)
+            dr = 0.75 if target.ff else 0.0
+            vuln = (
+                (0.16 if self.woe > 0 else 0.0)
+                + (0.20 if (self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1 and self.god > 0) else 0.0)
+                + (0.30 if target.disheartened else 0.0)
+            )
+            tough_mult = 0.9
+
+        res_pen = (0.20 if self.respen[su] > 0 else 0.0) + (0.20 if (su == self.eva_slot and u.eidolon >= 1) else 0.0)
+        cr, cd = self.crit_stats(su)
+        crit_m = (1.0 + cd) if (cr >= 1.0 or self.rng.random() < cr) else 1.0
+
+        if kind == "elation":
+            vuln += 0.15 + (0.10 * self.mushy_stacks if self.mushy_timer > 0 else 0.0)
+            ign = 0.0
+            if self.yg_slot >= 0 and self.units[self.yg_slot].eidolon >= 1:
+                ign += 0.20
+            if u.cavern_name == "Ever-Glorious Magical Girl":
+                ign += 0.10 + min(10, self.punchline_total // 5) * 0.01
+            if u.cone_name == "Welcome to the Cosmic City":
+                ign += 0.20 + 0.04 * (u.superimposition - 1)
+            if su == self.eva_slot and self.ascend > 0:
+                ign += 0.24 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 0.10
+            if su == self.aha_slot and self.ascend > 0:
+                ign += 0.60 if u.eidolon >= 2 else 0.30
+            if self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 1:
+                merry += 0.15
+            pts = self.cb(su) if points is None else points
+            el_val = self.elation_stat(su)
+            dmg = (
+                E80 * coef * original * crit_m * (1.0 + el_val) * punchline_mult(pts)
+                * (1.0 + merry) * def_mult(ign) * (1.0 - (res - res_pen))
+                * (1.0 + vuln) * (1.0 - dr) * tough_mult
+            )
+        else:
+            if is_skill:
+                vuln += 0.25
+            boost = (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0) + self.generic_team_dmg
+            base_stat = (u.defense + BIG_DEF) if su == self.pe_slot else (u.atk + BIG_ATK + (110.0 * self.lushaka_count if su == 0 else 0.0))
+            dmg = (
+                base_stat * coef * original * crit_m * (1.0 + boost)
+                * def_mult(0.0) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr) * tough_mult
+            )
+
+        self._apply_dmg(target, dmg, tough_dmg=tough_dmg if (target == "boss" and el in ("Physical", "Fire", "Quantum", "Imaginary")) else 0.0)
+        return dmg
+
+    def _apply_dmg(self, target: str | Add, dmg: float, tough_dmg: float = 0.0, bypass_wp: bool = False):
+        if target == "boss":
+            if self.boss_hp <= 0:
+                return
+            self.boss_hp = max(0.0, self.boss_hp - dmg)
+            if tough_dmg > 0 and not self.broken and (bypass_wp or not self.boss_weakness_protected()):
+                self.boss_tough = max(0.0, self.boss_tough - tough_dmg)
+                if self.boss_tough <= 1e-6:
+                    self._break_boss()
+            if (
+                self.phase == 2
+                and not self.steam_wash
+                and not self.broken
+                and not self.duty_prep_used
+                and self.boss_hp > 0
+                and self.boss_hp <= 0.50 * BOSS_HP[2]
+            ):
+                self.duty_prep_used = True
+                self.duty_prep_active = True
+        else:
+            assert isinstance(target, Add)
+            if target.dead:
+                return
+            target.hp = max(0.0, target.hp - dmg)
+            if target.hp <= 0.0:
+                target.dead = True
+                target.ff = False
+                self.converging = True
+                self.pending_pommy += 1
+
+    def _break_boss(self):
+        self.broken = True
+        self.duty_prep_active = False
+        self.boss_gauge = 150.0 * BOSS_SPD
+        for i, u in enumerate(self.units):
+            if i == self.sw_slot:
+                self.mmr = max(self.mmr, 60)
+                self.ruinous_sw_ready = True
+            elif i == self.aha_slot:
+                self.aha_wish = max(self.aha_wish, 8)
+            else:
+                self.energy[i] = u.max_energy
+
+    def _tally_adds(self, targets: list[str | Add], elation_atk: bool):
+        inc = 2 if elation_atk else 1
+        for t in targets:
+            if isinstance(t, Add) and not t.dead and t.ff:
+                t.tally += inc
+                if t.tally >= 16:
+                    t.ff = False
+                    t.disheartened = True
+                    t.hp = max(1.0, t.hp - 0.30 * t.max_hp)
+
+    def _post_attack_procs(self, unit: int, hit_targets: list[str | Add], spent_sp: bool = False):
+        if self.pearl_proc[unit] and hit_targets:
+            self.pearl_proc[unit] = False
+            pts = self.cb(unit)
+            if pts > 0:
+                coef = (0.10, 0.15, 0.20, 0.40)[min(3, max(0, self.n_elation - 1))]
+                for t in hit_targets:
+                    self._deal_hit(unit, t, coef, kind="elation", points=pts)
+        if self.yg_slot >= 0 and self.cb(self.yg_slot) > 0 and hit_targets:
+            yg_cb = self.cb(self.yg_slot)
+            for _ in range(2 if spent_sp else 1):
+                lv = [t for t in hit_targets if (self.boss_hp > 0 if t == "boss" else not t.dead)]
+                if not lv:
+                    break
+                tgt = self.rng.choice(lv)
+                su = unit if self.elation_stat(unit) >= self.elation_stat(self.yg_slot) else self.yg_slot
+                self._deal_hit(unit, tgt, 0.20, kind="elation", points=yg_cb, stat_unit=su, elem=self.units[unit].element)
+
+    def _resolve_triggers(self):
+        while (self.pommy >= 80 or self.pending_pommy > 0) and self.boss_hp > 0:
+            if self.pending_pommy > 0:
+                self.pending_pommy -= 1
+            else:
+                self.pommy -= 80
+            self._apply_dmg("boss", POMMY_TRUE[self.phase], tough_dmg=100.0, bypass_wp=True)
+            if self.stacks > 0:
+                self.stacks -= 1
+                if self.stacks == 0:
+                    self._apply_dmg("boss", math.floor(0.10 * BOSS_HP[self.phase]), tough_dmg=0.0)
+                    self.steam_wash = False
+        if self.boss_hp <= 0:
+            if self.phase == 1:
+                self._spawn_phase(2)
+            else:
+                self.cleared = True
+
+    def _top_loot_box(self, embedded: bool = False, fixed_cb: int | None = None):
+        if self.sw_slot < 0:
+            return
+        live = self.live_targets()
+        if not live:
+            return
+        w = list(self.item_weights)
+        w[1] *= 10.0 if self.sp <= 1 else (0.001 if self.sp >= 5 else (0.1 if self.sp >= 4 else 1.0))
+        w[2] *= 10.0 if self.mmr < 60 else (0.001 if self.mmr >= 300 else (0.1 if self.mmr >= 120 else 1.0))
+        r = self.rng.random() * sum(w)
+        item = 0 if r < w[0] else (1 if r < w[0] + w[1] else 2)
+        self.item_weights = [1.0, 1.0, 1.0]
+        self.item_weights[item] = 0.01 * w[item]
+
+        orig = 1.0 + (0.15 * min(2, self.mmr // 60) if embedded else 0.0)
+        pts = self.cb(self.sw_slot) if fixed_cb is None else fixed_cb
+        coef = 0.90 / len(live)
+        tot = 0.0
+        for t in live:
+            tot += self._deal_hit(self.sw_slot, t, coef, kind="elation", points=pts, original=orig, tough_dmg=0.0 if embedded else 10.0)
+        if item == 0 and tot > 0:
+            lv2 = self.live_targets()
+            if lv2:
+                hi = max(lv2, key=lambda t: self.boss_hp if t == "boss" else t.hp)
+                self._apply_dmg(hi, 0.20 * tot)
+        elif item == 1:
+            self.sp = min(5, self.sp + 2)
+        else:
+            self.gain_punchline(3)
+        if not embedded:
+            self._tally_adds(live, True)
+            self._post_attack_procs(self.sw_slot, live)
+
+    def _sp_trigger_box(self):
+        if self.sw_slot >= 0 and self.god > 0 and self.cb(self.sw_slot) > 0:
+            if self.box_rate >= 1.0 or self.rng.random() < self.box_rate:
+                self.box_rate *= 0.2
+                self._top_loot_box(embedded=False)
+                self._resolve_triggers()
+
+    def _sw_eba(self):
+        sw = self.sw_slot
+        pts = self.cb(sw)
+        kind = "elation" if pts > 0 else "ordinary"
+        orig = 1.0 + 0.15 * min(2, self.mmr // 60)
+        for n_b in (33, 33, 34):
+            live = self.live_targets()
+            if not live:
+                break
+            if len(live) == 1:
+                self._deal_hit(sw, live[0], 0.024 * n_b, kind=kind, points=pts, original=orig, tough_dmg=10.0 if live[0] == "boss" else 0.0)
+            else:
+                cnts = [0] * len(live)
+                for _ in range(n_b):
+                    cnts[self.rng.randrange(len(live))] += 1
+                for idx, c in enumerate(cnts):
+                    if c > 0:
+                        t = live[idx]
+                        self._deal_hit(sw, t, 0.024 * c, kind=kind, points=pts, original=orig, tough_dmg=(10.0 * c / n_b) if t == "boss" else 0.0)
+            self._top_loot_box(embedded=True)
+            orig = 1.0 + 0.15 * min(2, self.mmr // 60)
+            self._resolve_triggers()
+            if self.cleared:
+                return
+        live = self.live_targets()
+        if live:
+            for t in live:
+                self._deal_hit(sw, t, 1.0 / len(live), kind=kind, points=pts, original=orig)
+            self._tally_adds(live, pts > 0)
+            self._post_attack_procs(sw, live)
+            self._resolve_triggers()
+        self.god -= 1
+        if not self.city_ready:
+            self.city_basics += 1
+            if self.city_basics >= 3:
+                self.city_ready, self.city_basics = True, 0
+        if self.god <= 0:
+            self.god = 0
+            self.mmr = int(0.20 * self.mmr) if self.units[sw].eidolon >= 1 else 0
+            self.e2_bank = self.e2_given = 0
+
+    def do_instant(self, fixed: int = 0):
+        n = fixed if fixed > 0 else self.points
+        if fixed == 0:
+            self.points = 0
+            self.aha_gauge = 10000.0
+        mushy_used = 0
+        total_inst_dmg = 0.0
+        for i in self.elation_slots:
+            if self.cleared:
+                return
+            u = self.units[i]
+            if u.cone_name == "Mushy Shroomy's Adventures":
+                mushy_used += 1
+                self.mushy_stacks = max(self.mushy_stacks, mushy_used)
+                self.mushy_timer = 2
+            merry = 0.0
+            if self.as_buff == "empire" and i == 0:
+                self.gain_punchline(10)
+                merry = 0.20
+            if i == self.pe_slot:
+                self.pearl_proc = [True, True, True, True]
+                self.gain_energy(i, 5.0)
+            elif i == self.yg_slot:
+                self.diviner = True
+                self.woe = 3
+                live = self.live_targets()
+                if live:
+                    for t in live:
+                        total_inst_dmg += self._deal_hit(i, t, 1.00, kind="elation", points=n, merry=merry, tough_dmg=15.0)
+                    for _ in range(5):
+                        lv = self.live_targets()
+                        if not lv:
+                            break
+                        total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.20, kind="elation", points=n, merry=merry, tough_dmg=5.0)
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(i, live)
+                self.sp = min(5, self.sp + 1)
+                self.gain_energy(i, 5.0)
+            elif i == self.sp_slot:
+                live = self.live_targets()
+                if live:
+                    for t in live:
+                        total_inst_dmg += self._deal_hit(i, t, 0.50, kind="elation", points=n, merry=merry, tough_dmg=10.0)
+                    for _ in range(20):
+                        lv = self.live_targets()
+                        if not lv:
+                            break
+                        total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.25, kind="elation", points=n, merry=merry, tough_dmg=1.5)
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(i, live)
+                self.thrill += 2
+                self.gain_energy(i, 5.0)
+            elif i == self.sw_slot:
+                if self.god > 0:
+                    live = self.live_targets()
+                    for _ in range(6):
+                        lv = self.live_targets()
+                        if not lv:
+                            break
+                        total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.90, kind="elation", points=n, merry=merry, tough_dmg=5.0)
+                    if live:
+                        self._tally_adds(live, True)
+                        self._post_attack_procs(i, live)
+                    self.box_rate = 1.0
+                else:
+                    self.gain_mmr(15)
+                self.gain_mmr((20 if n >= 20 else 0) + (20 if n >= 40 else 0))
+            elif i == self.eva_slot:
+                if u.cone_name == "Until the Flowers Bloom Again":
+                    self.eva_cone_vuln = 2
+                live = self.live_targets()
+                for t in live:
+                    total_inst_dmg += self._deal_hit(i, t, 1.10, kind="elation", points=n, merry=merry, tough_dmg=15.0)
+                if live:
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(i, live)
+                self.gain_cb(i, 15 if u.eidolon >= 1 else 5)
+                self.gain_energy(i, 5.0)
+            elif i == self.aha_slot:
+                live = self.live_targets()
+                for t in live:
+                    total_inst_dmg += self._deal_hit(i, t, 0.60, kind="elation", points=n, merry=merry, tough_dmg=10.0)
+                if live and total_inst_dmg > 0:
+                    for t in live:
+                        self._apply_dmg(t, 0.20 * total_inst_dmg / len(live))
+                if live:
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(i, live)
+                self.aha_wish = min(10, self.aha_wish + 1)
+            else:
+                # Generic Elation character
+                live = self.live_targets()
+                coef = max(0.5, u.skill_profile.get("elation_coef", 0.8))
+                for t in live:
+                    total_inst_dmg += self._deal_hit(i, t, coef, kind="elation", points=n, merry=merry, tough_dmg=10.0)
+                if live:
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(i, live)
+                self.gain_energy(i, 5.0)
+            self._resolve_triggers()
+
+        for i in self.elation_slots:
+            self.gain_cb(i, n)
+        if fixed == 0:
+            self.aha_threshold = False
+            self.gain_punchline(self.n_elation)
+        self._resolve_triggers()
+
+    def can_ult(self, i: int) -> bool:
+        if self.declined_mask & (1 << i):
+            return False
+        if i == self.sw_slot:
+            return self.god == 0 and (self.mmr >= 60 or self.ruinous_sw_ready)
+        if i == self.aha_slot:
+            return self.aha_wish >= 8
+        return self.energy[i] >= self.units[i].max_energy - 1e-6
+
+    def cast_ult(self, i: int, target: int = 0):
+        self.declined_mask = 0
+        u = self.units[i]
+        ban = 10 if self.as_buff == "banana" else 0
+        if u.cavern_name == "Eagle of Twilight Line" and i != self.sw_slot:
+            self.gauge[i] = max(0.0, self.gauge[i] - 2500.0)
+        if u.cone_name == "Dance! Dance! Dance!":
+            adv = 1600.0 + 200.0 * (u.superimposition - 1)
+            for k in range(4):
+                self.gauge[k] = max(0.0, self.gauge[k] - adv)
+        if self.pe_slot >= 0 and i == self.firewall:
+            self.gain_energy(self.pe_slot, fixed=90.0)
+            self.firewall = -1
+
+        if i == self.sw_slot:
+            self.ruinous_sw_ready = False
+            self.god = 3
+            self.box_rate = 1.0
+            if u.eidolon >= 2:
+                if self.respen[i] > 0:
+                    self.respen[i] += 1
+                for layer in self.cb_layers[i]:
+                    layer[1] += 1
+                self.e2_bank = self.mmr
+                self.e2_given = 0
+            self.gain_mmr(20)
+            if u.cone_name == "Welcome to the Cosmic City" and self.city_ready:
+                self.city_ready = False
+                self.gain_punchline(20 + 5 * (u.superimposition - 1))
+            if ban:
+                self.gain_punchline(ban)
+            self.gauge[i] = 0.0
+        elif i == self.yg_slot:
+            if u.cone_name == "When She Decided to See":
+                self.fortune = 3
+            self.energy[i] = 0.0
+            self.gain_energy(i, 5.0)
+            self.respen = [3, 3, 3, 3]
+            self.gain_punchline(5 + ban)
+            self.pending_instants.append(40 if u.eidolon >= 1 else 20)
+        elif i == self.sp_slot:
+            self.energy[i] = 0.0
+            self.gain_energy(i, 5.0)
+            a4_pl = 8 if self.n_elation >= 3 else (4 if self.n_elation == 2 else 2)
+            self.gain_punchline(2 + a4_pl + ban)
+            self.thrill += 4 if self.n_elation >= 3 else 1
+            live = self.live_targets()
+            if live:
+                atk_coef = 0.60 * self.elation_stat(i) + 0.50
+                pts = self.cb(i)
+                for t in live:
+                    self._deal_hit(i, t, atk_coef, kind="ordinary", is_ult=True, tough_dmg=20.0)
+                    if pts > 0:
+                        self._deal_hit(i, t, 0.48, kind="elation", points=pts)
+                self._tally_adds(live, pts > 0)
+                self._post_attack_procs(i, live)
+        elif i == self.pe_slot:
+            self.energy[i] = 0.0
+            self.gain_energy(i, 5.0)
+            self.gain_cb(i, 20)
+            self.archetype = target
+            self.firewall = target
+            self.learn = 3
+            if u.cavern_name == "Dreamlit Actor":
+                self.dream_target = target
+                self.dream_cd = 3
+            if ban:
+                self.gain_punchline(ban)
+            if self.n_elation >= 4:
+                self.extras.append((target, "pearl"))
+            else:
+                adv = 3000.0 if self.n_elation >= 3 else (1500.0 if self.n_elation == 2 else 1000.0)
+                self.gauge[target] = max(0.0, self.gauge[target] - adv)
+        elif i == self.eva_slot:
+            self.energy[i] = 0.0
+            self.gain_energy(i, 5.0)
+            if ban:
+                self.gain_punchline(ban)
+            live = self.live_targets()
+            if live:
+                pts = max(self.cb(i), 480)
+                for t in live:
+                    self._deal_hit(i, t, 1.60, kind="ordinary", is_ult=True, tough_dmg=20.0)
+                    self._deal_hit(i, t, 0.24, kind="elation", points=pts)
+                n_b = 5 + (4 if len(live) == 1 else (2 if len(live) == 2 else 1))
+                for _ in range(n_b):
+                    lv = self.live_targets()
+                    if not lv:
+                        break
+                    rt = self.rng.choice(lv)
+                    self._deal_hit(i, rt, 1.20, kind="ordinary", is_ult=True, tough_dmg=5.0)
+                    self._deal_hit(i, rt, 0.28, kind="elation", points=pts)
+                self._tally_adds(live, True)
+                self._post_attack_procs(i, live)
+        elif i == self.aha_slot:
+            self.aha_wish -= 8
+            self.ascend = 3
+            self.aha_gauge = max(0.0, self.aha_gauge - 2000.0)
+            if ban:
+                self.gain_punchline(ban)
+            live = self.live_targets()
+            pts = self.cb(i)
+            for t in live:
+                self._deal_hit(i, t, 2.00, kind="elation", points=pts, tough_dmg=20.0)
+            for _ in range(5):
+                lv = self.live_targets()
+                if not lv:
+                    break
+                self._deal_hit(i, self.rng.choice(lv), 0.60, kind="elation", points=pts, tough_dmg=5.0)
+            if live:
+                self._tally_adds(live, True)
+                self._post_attack_procs(i, live)
+        else:
+            # Data-driven generic Ultimate
+            self.energy[i] = 0.0
+            self.gain_energy(i, 5.0)
+            if ban:
+                self.gain_punchline(ban)
+            sp = u.skill_profile
+            if sp["ult_scope"] in ("Support", "Enhance", "Defence"):
+                self.generic_team_dmg = min(0.80, self.generic_team_dmg + 0.30)
+                self.generic_team_cd = min(0.80, self.generic_team_cd + 0.25)
+            else:
+                live = self.live_targets()
+                tgts = live if sp["ult_scope"] == "AoEAttack" else live[:1]
+                for t in tgts:
+                    self._deal_hit(i, t, sp["ult_coef"], kind="ordinary", is_ult=True, tough_dmg=25.0)
+                if tgts:
+                    self._tally_adds(tgts, False)
+                    self._post_attack_procs(i, tgts)
+        self._resolve_triggers()
+
+    def _start_turn(self, i: int, extra: bool = False, kind: str = ""):
+        if not extra:
+            if i == self.yg_slot:
+                self.zone = max(0, self.zone - 1)
+            if i == self.pe_slot:
+                self.pearl_turn_cb = 0
+            if i == self.aha_slot:
+                self.ascend = max(0, self.ascend - 1)
+            self.gauge[i] = 10000.0
+        if self.pe_slot >= 0 and self.pearl_turn_cb < 50:
+            self.gain_cb(self.pe_slot, 5)
+            self.pearl_turn_cb += 5
+        if extra and kind == "pearl":
+            self.gain_cb(i, 30, temp=True)
+            self.gain_punchline(60, temp=True)
+            self._resolve_triggers()
+
+    def _end_turn(self, i: int, extra: bool = False):
+        if extra:
+            if self.temp_cb_unit == i:
+                self.temp_cb_unit = -1
+                self.temp_cb_amt = 0
+                self.points = max(0, self.points - self.temp_pl_amt)
+                self.temp_pl_amt = 0
+            return
+        if i != self.pe_slot:
+            self.cb_layers[i] = [[a, d - 1] for a, d in self.cb_layers[i] if d > 1]
+        if self.respen[i] > 0:
+            self.respen[i] -= 1
+        if i == self.yg_slot and self.fortune > 0:
+            self.fortune -= 1
+
+    def settle(self, max_av: float):
+        self.init_battle()
+        while not self.cleared and self.av < max_av:
+            if self.pending_instants:
+                pl = self.pending_instants.pop(0)
+                self.do_instant(fixed=pl)
+                self.declined_mask = 0
+                continue
+            if any(self.can_ult(i) for i in range(4)):
+                return
+            if self.active_unit >= 0:
+                return
+            if self.extras:
+                u, kind = self.extras.pop(0)
+                self.active_unit = u
+                self.active_extra = True
+                self.active_kind = kind
+                self.declined_mask = 0
+                self._start_turn(u, extra=True, kind=kind)
+                return
+            cands = [(self.gauge[i] / self.spd[i], "ally", i) for i in range(4)]
+            if self.n_elation > 0:
+                cands.append((self.aha_gauge / self.aha_spd, "aha", -1))
+            cands.append((self.boss_gauge / BOSS_SPD, "boss", -1))
+            for idx, a in enumerate(self.adds):
+                if not a.dead:
+                    cands.append((a.gauge / a.spd, "add", idx))
+            dt, etype, eid = min(cands, key=lambda x: x[0])
+            if self.av + dt > max_av:
+                self.av = max_av
+                return
+            self.av += dt
+            for i in range(4):
+                self.gauge[i] = max(0.0, self.gauge[i] - dt * self.spd[i])
+            if self.n_elation > 0:
+                self.aha_gauge = max(0.0, self.aha_gauge - dt * self.aha_spd)
+            self.boss_gauge = max(0.0, self.boss_gauge - dt * BOSS_SPD)
+            for a in self.adds:
+                if not a.dead:
+                    a.gauge = max(0.0, a.gauge - dt * a.spd)
+            self.declined_mask = 0
+            if etype == "aha":
+                self.do_instant(fixed=0)
+            elif etype == "ally":
+                self.active_unit = eid
+                self.active_extra = False
+                self.active_kind = ""
+                self._start_turn(eid, extra=False)
+                return
+            elif etype == "boss":
+                self.boss_gauge = 10000.0
+                if self.broken:
+                    self.broken = False
+                    self.boss_tough = BOSS_TOUGH[self.phase]
+                self.duty_prep_active = False
+                self.woe = max(0, self.woe - 1)
+                if self.mushy_timer > 0:
+                    self.mushy_timer -= 1
+                    if self.mushy_timer == 0:
+                        self.mushy_stacks = 0
+                for k in range(4):
+                    self.gain_energy(k, 10.0)
+                if self.phase == 2:
+                    self.gain_punchline(2)
+                self._resolve_triggers()
+            else:
+                a = self.adds[eid]
+                a.gauge = 10000.0
+                self.gain_energy(self.rng.randrange(4), 10.0)
+
+    def legal_actions(self) -> list[tuple]:
+        acts: list[tuple] = []
+        any_ult = False
+        for i in range(4):
+            if self.can_ult(i):
+                if i == self.pe_slot:
+                    for tgt in range(4):
+                        if tgt != i:
+                            acts.append(("ult", i, tgt))
+                else:
+                    acts.append(("ult", i, i))
+                any_ult = True
+        if any_ult:
+            acts.append(("wait", -1, -1))
+            return acts
+        i = self.active_unit
+        if i < 0:
+            return acts
+        if i == self.sw_slot:
+            if self.god > 0:
+                acts.append(("eba", i, -1))
+            else:
+                if self.sp > 0:
+                    acts.append(("skill", i, -1))
+                acts.append(("basic", i, -1))
+        elif i == self.sp_slot:
+            if self.thrill > 0 or self.sp > 0:
+                acts.append(("farm", i, 20))
+            acts.append(("farm", i, 0))
+        elif i == self.pe_slot:
+            if self.learn > 0:
+                acts.append(("eba", i, -1))
+            else:
+                if self.sp > 0:
+                    acts.append(("skill", i, -1))
+                acts.append(("basic", i, -1))
+        else:
+            if self.sp > 0:
+                acts.append(("skill", i, -1))
+            acts.append(("basic", i, -1))
+        return acts
+
+    def step(self, act: tuple):
+        kind, u_idx, arg = act
+        if kind == "ult":
+            self.cast_ult(u_idx, target=arg)
+            return
+        if kind == "wait":
+            for k in range(4):
+                if self.can_ult(k):
+                    self.declined_mask |= 1 << k
+            return
+
+        i = self.active_unit
+        extra = self.active_extra
+        self.active_unit = -1
+        self.active_extra = False
+        self.active_kind = ""
+        self.declined_mask = 0
+        live = self.live_targets()
+
+        if live:
+            if i == self.sw_slot and kind == "eba":
+                self._sw_eba()
+            elif i == self.sw_slot and kind == "skill":
+                self.sp -= 1
+                self.gain_punchline(5)
+                pts = self.cb(i)
+                for t in live:
+                    self._deal_hit(i, t, 1.60, kind="ordinary", is_skill=True, tough_dmg=10.0)
+                    if pts > 0:
+                        self._deal_hit(i, t, 0.40, kind="elation", points=pts)
+                self._tally_adds(live, pts > 0)
+                self._post_attack_procs(i, live, spent_sp=True)
+                self._resolve_triggers()
+            elif i == self.yg_slot and kind == "skill":
+                self.sp -= 1
+                self.zone = 3
+                self.gain_energy(i, 30.0)
+                self.gain_punchline(3)
+                self._sp_trigger_box()
+                self._resolve_triggers()
+            elif i == self.yg_slot and kind == "basic":
+                self.sp = min(5, self.sp + 1)
+                self.gain_energy(i, 30.0)
+                self.gain_punchline(3)
+                self._deal_hit(i, live[0], 0.90, kind="ordinary", tough_dmg=10.0)
+                for adj in live[1:3]:
+                    self._deal_hit(i, adj, 0.30, kind="ordinary")
+                self._tally_adds(live[:3], False)
+                self._post_attack_procs(i, live[:3])
+                self._resolve_triggers()
+            elif i == self.sp_slot and kind == "farm":
+                clicks = 0
+                while clicks < arg and (self.thrill > 0 or self.sp > 0):
+                    if self.thrill > 0:
+                        self.thrill -= 1
+                    else:
+                        self.sp -= 1
+                    clicks += 1
+                    if self.rng.random() < 0.5:
+                        self.gain_punchline(2)
+                        self.sp = min(5, self.sp + 2)
+                    else:
+                        self.gain_punchline(1)
+                    self._sp_trigger_box()
+                    if self.cleared:
+                        break
+                if not self.cleared:
+                    lv = self.live_targets()
+                    if lv:
+                        pts = self.cb(i)
+                        self._deal_hit(i, lv[0], 1.0 + 0.20 * clicks, kind="ordinary", tough_dmg=20.0)
+                        if pts > 0:
+                            self._deal_hit(i, lv[0], 0.40, kind="elation", points=pts)
+                        for adj in lv[1:3]:
+                            self._deal_hit(i, adj, 0.50 + 0.10 * clicks, kind="ordinary")
+                            if pts > 0:
+                                self._deal_hit(i, adj, 0.20, kind="elation", points=pts)
+                        if pts > 0 and clicks > 0:
+                            blast = lv[:3]
+                            for _ in range(clicks):
+                                bl = [t for t in blast if (self.boss_hp > 0 if t == "boss" else not t.dead)]
+                                if not bl:
+                                    break
+                                self._deal_hit(i, self.rng.choice(bl), 0.20, kind="elation", points=pts)
+                        self._tally_adds(lv[:3], pts > 0)
+                        self._post_attack_procs(i, lv[:3], spent_sp=(clicks > 0))
+                    self.gain_energy(i, 30.0 if clicks > 0 else 20.0)
+                    if clicks == 0:
+                        self.sp = min(5, self.sp + 1)
+                    self._resolve_triggers()
+            elif i == self.pe_slot and kind == "eba":
+                self.learn -= 1
+                self.sp = min(5, self.sp + 1)
+                self.gain_energy(i, 30.0)
+                pts_pe = self.cb(i)
+                pts_ar = self.cb(self.archetype)
+                for t in live:
+                    self._deal_hit(i, t, 1.00, kind="ordinary")
+                    if pts_pe > 0:
+                        self._deal_hit(i, t, 0.15, kind="elation", points=pts_pe)
+                    if pts_ar > 0:
+                        self._deal_hit(i, t, 0.60, kind="elation", elem="Ice", points=pts_ar, stat_unit=self.archetype)
+                self._tally_adds(live, True)
+                self._post_attack_procs(i, live)
+                self._resolve_triggers()
+            elif kind == "skill":
+                self.sp -= 1
+                self.gain_energy(i, 30.0)
+                if i == self.eva_slot:
+                    self.gain_punchline(10)
+                    pts = self.cb(i)
+                    self._deal_hit(i, live[0], 3.00, kind="ordinary", is_skill=True, tough_dmg=20.0)
+                    if pts > 0:
+                        self._deal_hit(i, live[0], 0.16, kind="elation", points=pts)
+                    for adj in live[1:3]:
+                        self._deal_hit(i, adj, 1.50, kind="ordinary", is_skill=True)
+                        if pts > 0:
+                            self._deal_hit(i, adj, 0.16, kind="elation", points=pts)
+                    self._tally_adds(live[:3], pts > 0)
+                    self._post_attack_procs(i, live[:3], spent_sp=True)
+                elif i == self.aha_slot:
+                    pts = self.cb(i)
+                    for t in live:
+                        self._deal_hit(i, t, 0.50, kind="elation", points=pts, tough_dmg=15.0)
+                    self._tally_adds(live, True)
+                    self._post_attack_procs(i, live, spent_sp=True)
+                    self.sp = min(5, self.sp + 1)
+                    self.aha_wish = min(10, self.aha_wish + 1)
+                else:
+                    sp_prof = self.units[i].skill_profile
+                    if sp_prof["skill_scope"] in ("Support", "Enhance", "Defence"):
+                        self.generic_team_dmg = min(0.80, self.generic_team_dmg + 0.25)
+                        if i == self.pe_slot:
+                            self.gain_cb(i, 15)
+                    else:
+                        tgts = live if sp_prof["skill_scope"] == "AoEAttack" else live[:1]
+                        for t in tgts:
+                            self._deal_hit(i, t, sp_prof["skill_coef"], kind="ordinary", is_skill=True, tough_dmg=20.0)
+                        self._tally_adds(tgts, False)
+                        self._post_attack_procs(i, tgts, spent_sp=True)
+                self._sp_trigger_box()
+                self._resolve_triggers()
+            else:  # basic
+                self.sp = min(5, self.sp + 1)
+                self.gain_energy(i, 20.0)
+                if i == self.sw_slot and not self.city_ready:
+                    self.city_basics += 1
+                    if self.city_basics >= 3:
+                        self.city_ready, self.city_basics = True, 0
+                coef = self.units[i].skill_profile["basic_coef"]
+                self._deal_hit(i, live[0], coef, kind="ordinary", tough_dmg=10.0)
+                if i == self.sw_slot and self.cb(i) > 0:
+                    self._deal_hit(i, live[0], 0.40, kind="elation", points=self.cb(i))
+                self._tally_adds([live[0]], i == self.sw_slot and self.cb(i) > 0)
+                self._post_attack_procs(i, [live[0]])
+                self._resolve_triggers()
+        self._end_turn(i, extra)
+
+
+def _heuristic(s: UniversalSim, av_pen: float = 0.28) -> float:
+    if s.cleared:
+        return 1000.0 - av_pen * s.av
+    rem_hp_m = ((s.boss_hp + BOSS_HP[2]) if s.phase == 1 else s.boss_hp) * 1e-6
+    ff_rem = sum(max(0, 16 - a.tally) for a in s.adds if not a.dead and a.ff)
+    alive_adds = sum(1 for a in s.adds if not a.dead)
+    progress = (
+        -(rem_hp_m + av_pen * s.av)
+        - 0.012 * s.boss_tough
+        - 1.8 * s.stacks
+        - 0.12 * ff_rem
+        - 0.8 * alive_adds
+        + (4.0 if s.broken else 0.0)
+    )
+    econ = (
+        0.015 * s.pommy
+        + 0.008 * sum(s.energy)
+        + 0.012 * s.mmr
+        + 0.010 * min(200, s.points)
+        + 1.6 * len(s.extras)
+        + 1.8 * len(s.pending_instants)
+        + 0.7 * s.god
+    )
+    return progress + econ
+
+
+def _div_key(s: UniversalSim) -> tuple:
+    return (
+        s.phase,
+        int(s.av // 6.0),
+        s.stacks,
+        s.god,
+        len(s.extras),
+        s.active_unit,
+        int(s.energy[0] // 60),
+        int(s.energy[3] // 60),
+        s.broken,
+    )
+
+
+def beam_search_universal(
+    units: list[UnitSpec],
+    *,
+    as_buff: str,
+    tech_starter: int = 0,
+    seed: int = 5,
+    width: int = 24,
+    max_av: float = 200.0,
+) -> tuple[float, list[tuple]] | None:
+    root = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=max_av)
+    root.settle(max_av)
+    frontier = [(root, [])]
+    best_clear: tuple[float, list[tuple]] | None = None
+
+    for _ in range(120):
+        if not frontier:
+            break
+        nxt = []
+        av_cap = min(max_av, 2000.0 - best_clear[0]) if best_clear else max_av
+        for st, path in frontier:
+            if st.cleared:
+                rem = 2000.0 - st.av
+                if best_clear is None or rem > best_clear[0]:
+                    best_clear = (rem, path)
+                continue
+            if st.av >= av_cap:
+                continue
+            for act in st.legal_actions():
+                ch = st.clone()
+                ch.step(act)
+                ch.settle(av_cap)
+                npath = path + [act]
+                if ch.cleared:
+                    rem = 2000.0 - ch.av
+                    if best_clear is None or rem > best_clear[0]:
+                        best_clear = (rem, npath)
+                elif ch.av < av_cap:
+                    nxt.append((ch, npath))
+        nxt.sort(key=lambda x: _heuristic(x[0]), reverse=True)
+        selected, overflow, seen = [], [], set()
+        div_cap = int(width * 0.8)
+        for item in nxt:
+            k = _div_key(item[0])
+            if len(selected) < div_cap and k not in seen:
+                seen.add(k)
+                selected.append(item)
+            else:
+                overflow.append(item)
+        selected.extend(overflow[: max(0, width - len(selected))])
+        frontier = selected
+    return best_clear
+
+
+def verify_universal_mc(
+    units: list[UnitSpec],
+    path: list[tuple],
+    *,
+    as_buff: str,
+    tech_starter: int = 0,
+    seeds: int = 100,
+    max_av: float = 200.0,
+) -> dict:
+    rems = []
+    for s in range(1, seeds + 1):
+        sim = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=s, max_av=max_av)
+        sim.settle(max_av)
+        idx, steps = 0, 0
+        while not sim.cleared and sim.av < max_av and steps < 260:
+            steps += 1
+            legal = sim.legal_actions()
+            if not legal:
+                break
+            if idx < len(path) and path[idx] in legal:
+                act = path[idx]
+                idx += 1
+            else:
+                act = next((a for a in legal if a[0] != "wait"), legal[0])
+            sim.step(act)
+            sim.settle(max_av)
+        rems.append((2000.0 - sim.av) if sim.cleared else -1.0)
+    rems.sort(reverse=True)
+    k10 = max(1, math.ceil(0.10 * seeds))
+    av10 = rems[k10 - 1]
+    rate10 = sum(1 for x in rems if x >= av10 - 1e-6) / seeds
+    clear_rate = sum(1 for x in rems if x > 0) / seeds
+    return {
+        "av10": round(av10, 1),
+        "rate10": round(rate10 * 100.0, 1),
+        "median": round(rems[seeds // 2], 1),
+        "best": round(rems[0], 1),
+        "clear_rate": round(clear_rate * 100.0, 1),
+    }
+
+
+def format_path(units: list[UnitSpec], path: list[tuple]) -> list[str]:
+    out = []
+    for k, u, arg in path:
+        if k == "ult":
+            s = f"ULT {units[u].name}" + (f" -> {units[arg].name}" if arg != u else "")
+        elif k == "wait":
+            s = "Hold Ults"
+        elif k == "farm":
+            s = f"{units[u].name}: {arg} Engagement Farming clicks + Bloom"
+        else:
+            s = f"{units[u].name} {k.upper()}"
+        out.append(s)
+    return out
+
+
+def run_bilevel_job(
+    payload: dict,
+    progress_cb: Callable[[dict], None] | None = None,
+) -> dict:
+    """Entry point called by Web UI or CLI."""
+    t0 = time.time()
+    emit = progress_cb or (lambda _e: None)
+
+    units = [UnitSpec.from_ui(i, raw) for i, raw in enumerate(payload["units"])]
+    as_buff_req = payload.get("as_buff", "auto")
+    buffs = ["magic", "banana", "empire"] if as_buff_req == "auto" else [as_buff_req]
+    opt_speeds = bool(payload.get("optimize_speeds", True))
+    width = max(8, min(64, int(payload.get("beam_width", 20))))
+    verify_seeds = max(20, min(300, int(payload.get("verify_seeds", 100))))
+    max_av = float(payload.get("max_av", 220.0))
+
+    # Enter on SW999 if present (so Funky Munch Bean triggers), else slot 0
+    tech_starter = next((i for i, u in enumerate(units) if u.char_id == "1506"), 0)
+    emit({"type": "status", "msg": f"Loaded team: {', '.join(u.name for u in units)} | Buffs: {', '.join(buffs)}"})
+
+    best_overall = None
+
+    def eval_build(cand_units: list[UnitSpec], buff: str, score_seeds: int = 30):
+        best_local = None
+        for ps in (5, 11):
+            found = beam_search_universal(cand_units, as_buff=buff, tech_starter=tech_starter, seed=ps, width=width, max_av=max_av)
+            if not found:
+                continue
+            _, path = found
+            mc = verify_universal_mc(cand_units, path, as_buff=buff, tech_starter=tech_starter, seeds=score_seeds, max_av=max_av)
+            if best_local is None or (mc["av10"], mc["median"]) > (best_local[0]["av10"], best_local[0]["median"]):
+                best_local = (mc, path)
+        return best_local
+
+    for buff in buffs:
+        emit({"type": "status", "msg": f"Searching AS buff: {buff.upper()}..."})
+        cur_units = copy.deepcopy(units)
+        res = eval_build(cur_units, buff, score_seeds=30)
+        if not res:
+            emit({"type": "status", "msg": f"  [{buff}] No clear found within {max_av:.0f} AV."})
+            continue
+        cur_mc, cur_path = res
+        emit({
+            "type": "candidate",
+            "buff": buff,
+            "speeds": [round(u.panel_spd, 1) for u in cur_units],
+            "mc": cur_mc,
+            "elapsed": round(time.time() - t0, 1),
+        })
+
+        if opt_speeds:
+            # Realistic legal speed bounds: +-15 SPD around panel, capped at sensible max
+            bounds = [
+                (max(100.0, u.panel_spd - 25.0), min(205.0 if u.char_id == "1502" else 190.0, u.panel_spd + 25.0))
+                for u in cur_units
+            ]
+            for step in (6.0, 2.0):
+                improved = True
+                while improved:
+                    improved = False
+                    for idx in range(4):
+                        lo, hi = bounds[idx]
+                        for delta in (step, -step):
+                            nv = round(cur_units[idx].panel_spd + delta, 1)
+                            if nv < lo or nv > hi:
+                                continue
+                            cand = copy.deepcopy(cur_units)
+                            cand[idx].panel_spd = nv
+                            r2 = eval_build(cand, buff, score_seeds=30)
+                            if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
+                                cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
+                                improved = True
+                                emit({
+                                    "type": "candidate",
+                                    "buff": buff,
+                                    "speeds": [round(u.panel_spd, 1) for u in cur_units],
+                                    "mc": cur_mc,
+                                    "elapsed": round(time.time() - t0, 1),
+                                })
+
+        if best_overall is None or (cur_mc["av10"], cur_mc["median"]) > (best_overall[0]["av10"], best_overall[0]["median"]):
+            best_overall = (cur_mc, cur_units, buff, cur_path)
+
+    if best_overall is None:
+        return {"cleared": False, "elapsed": round(time.time() - t0, 1), "message": f"No clear found within {max_av:.0f} AV."}
+
+    _, win_units, win_buff, win_path = best_overall
+    emit({"type": "status", "msg": f"Verifying winner ({win_buff.upper()}) across {verify_seeds} seeds..."})
+    final_mc = verify_universal_mc(win_units, win_path, as_buff=win_buff, tech_starter=tech_starter, seeds=verify_seeds, max_av=max_av)
+    result = {
+        "cleared": final_mc["av10"] > 0,
+        "encounter": payload.get("encounter", "as_pompom_iv"),
+        "as_buff": win_buff,
+        "speeds": [round(u.panel_spd, 1) for u in win_units],
+        "unit_names": [u.name for u in win_units],
+        "full_kit_flags": [u.full_kit for u in win_units],
+        "mc": final_mc,
+        "steps": format_path(win_units, win_path),
+        "elapsed": round(time.time() - t0, 1),
+    }
+    emit({"type": "done", "result": result})
+    return result
+
+
+if __name__ == "__main__":
+    p = roster.presets()[0]
+    p["as_buff"] = "banana"
+    p["optimize_speeds"] = False
+    p["beam_width"] = 16
+    p["verify_seeds"] = 40
+    res = run_bilevel_job(p, progress_cb=lambda e: print("EVENT:", e))
+    print("FINAL:", res["mc"], "steps:", len(res.get("steps", [])))

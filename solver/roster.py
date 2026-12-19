@@ -1,0 +1,400 @@
+"""Universal 4.7 StarRailRes roster, light cone, and relic/planar loader.
+
+Loads all 99 characters, 172 light cones, 34 cavern sets, and 30 planar sets from
+solver/data/starrailres/, computing exact Lv 80 base stats, trace bonuses, skill
+multipliers, and flat gear bonuses for both full-kit and data-driven simulation.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from functools import cache
+from pathlib import Path
+
+DATA = Path(__file__).with_name("data") / "starrailres"
+
+PATH_DISPLAY = {
+    "Elation": "Elation",
+    "Warrior": "Destruction",
+    "Rogue": "Hunt",
+    "Mage": "Erudition",
+    "Shaman": "Harmony",
+    "Warlock": "Nihility",
+    "Knight": "Preservation",
+    "Priest": "Abundance",
+    "Memory": "Remembrance",
+}
+
+ELEM_NORMALIZE = {
+    "Thunder": "Lightning",
+    "Physical": "Physical",
+    "Fire": "Fire",
+    "Ice": "Ice",
+    "Wind": "Wind",
+    "Quantum": "Quantum",
+    "Imaginary": "Imaginary",
+}
+
+# Characters with dedicated full-kit implementations in universal_sim.py
+FULL_KIT_CHARS = {
+    "1506",  # Silver Wolf LV.999
+    "1502",  # Yao Guang
+    "1501",  # Sparxie
+    "1503",  # Pearl
+    "1505",  # Evanescia
+    "1511",  # Aeon ★ Aha
+}
+
+# Light cones with dedicated triggered-effect implementations
+FULL_KIT_CONES = {
+    "Welcome to the Cosmic City",
+    "When She Decided to See",
+    "Mushy Shroomy's Adventures",
+    "Until the Flowers Bloom Again",
+    "Dazzled by a Flowery World",
+    'Upon the First Echo of "Aha"',
+    "Today's Good Luck",
+    "Colors for Tomorrow",
+    "Dance! Dance! Dance!",
+}
+
+# Relic/planar sets with dedicated triggered-effect implementations
+FULL_KIT_SETS = {
+    "Ever-Glorious Magical Girl",
+    "Eagle of Twilight Line",
+    "Diviner of Distant Reach",
+    "Dreamlit Actor",
+    "Punklorde Stage Zero",
+    "Sprightly Vonwacq",
+    "City of Converging Stars",
+    "Broken Keel",
+    "Lushaka, the Sunken Seas",
+}
+
+
+@cache
+def _table(name: str) -> dict:
+    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _lv80_stats(promo: dict) -> dict:
+    last = promo["values"][-1]
+    return {k: round(v["base"] + v["step"] * 79, 4) for k, v in last.items()}
+
+
+def _clean_name(name: str, cid: str, elem: str, path: str) -> str:
+    if name == "{NICKNAME}":
+        return f"Trailblazer ({PATH_DISPLAY.get(path, path)} / {ELEM_NORMALIZE.get(elem, elem)})"
+    return name
+
+
+def _extract_skill_profile(c: dict) -> dict:
+    """Extract basic/skill/ult/elation-skill coefficients and attack scopes from game data."""
+    skills_tbl = _table("character_skills")
+    prof = {
+        "basic_coef": 1.0,
+        "basic_scope": "SingleAttack",
+        "skill_coef": 1.5,
+        "skill_scope": "SingleAttack",
+        "ult_coef": 2.4,
+        "ult_scope": "AoEAttack",
+        "elation_coef": 0.0,
+        "elation_scope": "AoEAttack",
+    }
+    for sid in c.get("skills", []):
+        s = skills_tbl.get(sid)
+        if not s:
+            continue
+        stype = s.get("type", "")
+        params_list = s.get("params") or []
+        if not params_list:
+            continue
+        lvl = min(len(params_list), 6 if stype == "Normal" else 10)
+        params = params_list[lvl - 1]
+        p0 = float(params[0]) if params else 1.0
+        eff = s.get("effect", "SingleAttack")
+        if stype == "Normal" and prof["basic_coef"] == 1.0:
+            prof["basic_coef"] = p0 if 0.2 <= p0 <= 5.0 else 1.0
+            prof["basic_scope"] = eff
+        elif stype == "BPSkill":
+            prof["skill_coef"] = p0 if 0.2 <= p0 <= 6.0 else 1.5
+            prof["skill_scope"] = eff
+        elif stype == "Ultra":
+            prof["ult_coef"] = p0 if 0.2 <= p0 <= 8.0 else 2.4
+            prof["ult_scope"] = eff
+        elif stype == "ElationDamage":
+            prof["elation_coef"] = p0 if 0.1 <= p0 <= 5.0 else 0.6
+            prof["elation_scope"] = eff
+    return prof
+
+
+@cache
+def all_characters() -> list[dict]:
+    chars = _table("characters")
+    promos = _table("character_promotions")
+    trees = _table("character_skill_trees")
+    out = []
+    for cid, c in chars.items():
+        base = _lv80_stats(promos[cid])
+        trace_stats: dict[str, float] = {}
+        for tid in c.get("skill_trees", []):
+            t = trees.get(tid)
+            if not t:
+                continue
+            levels = t.get("levels") or []
+            if not levels:
+                continue
+            for prop in levels[-1].get("properties", []):
+                pt = prop["type"]
+                trace_stats[pt] = round(trace_stats.get(pt, 0.0) + prop["value"], 6)
+
+        elem = ELEM_NORMALIZE.get(c.get("element", ""), c.get("element", "Physical"))
+        path_raw = c.get("path", "")
+        path = PATH_DISPLAY.get(path_raw, path_raw)
+        name = _clean_name(c["name"], cid, c.get("element", ""), path_raw)
+        skill_prof = _extract_skill_profile(c)
+
+        # Sensible default panel estimates (Lv 80 + avg cone + SPD boots + modest substats)
+        def_spd = round(base["spd"] + trace_stats.get("SpeedDelta", 0.0) + 25.0 + 15.0, 1)
+        def_cr = round(min(0.85, base["crit_rate"] + trace_stats.get("CriticalChanceBase", 0.0) + 0.45), 3)
+        def_cd = round(base["crit_dmg"] + trace_stats.get("CriticalDamageBase", 0.0) + 0.90, 3)
+        def_atk = round((base["atk"] + 500.0) * (1.0 + trace_stats.get("AttackAddedRatio", 0.0) + 0.45) + 352.0, 0)
+        def_def = round((base["def"] + 450.0) * (1.0 + trace_stats.get("DefenceAddedRatio", 0.0) + 0.30) + 100.0, 0)
+
+        out.append(
+            {
+                "id": cid,
+                "name": name,
+                "rarity": c.get("rarity", 5),
+                "path": path,
+                "element": elem,
+                "max_energy": c.get("max_sp", 120) or 120,
+                "base_stats": base,
+                "trace_stats": trace_stats,
+                "skill_profile": skill_prof,
+                "full_kit": cid in FULL_KIT_CHARS,
+                "default_panel": {
+                    "spd": def_spd,
+                    "cr": def_cr,
+                    "cd": def_cd,
+                    "atk": def_atk,
+                    "defense": def_def,
+                },
+            }
+        )
+    # Sort: full-kit Elation first, then 5-star alphabetical, then 4-star alphabetical
+    out.sort(key=lambda x: (not x["full_kit"], -x["rarity"], x["name"].lower()))
+    return out
+
+
+@cache
+def character_by_id(cid: str) -> dict:
+    for c in all_characters():
+        if c["id"] == str(cid):
+            return c
+    raise KeyError(f"Unknown character id: {cid}")
+
+
+@cache
+def all_light_cones() -> list[dict]:
+    lcs = _table("light_cones")
+    promos = _table("light_cone_promotions")
+    ranks = _table("light_cone_ranks")
+    out = []
+    for lcid, lc in lcs.items():
+        base = _lv80_stats(promos[lcid])
+        rk = ranks.get(lcid, {})
+        props_by_s = rk.get("properties") or []
+        flat_s1 = {p["type"]: p["value"] for p in (props_by_s[0] if props_by_s else [])}
+        flat_s5 = {p["type"]: p["value"] for p in (props_by_s[-1] if props_by_s else [])}
+        params_by_s = rk.get("params") or []
+        out.append(
+            {
+                "id": lcid,
+                "name": lc["name"],
+                "rarity": lc.get("rarity", 4),
+                "path": PATH_DISPLAY.get(lc.get("path", ""), lc.get("path", "")),
+                "base_stats": base,
+                "flat_s1": flat_s1,
+                "flat_s5": flat_s5,
+                "params_by_s": params_by_s,
+                "full_kit": lc["name"] in FULL_KIT_CONES,
+            }
+        )
+    out.sort(key=lambda x: (not x["full_kit"], -x["rarity"], x["name"].lower()))
+    return out
+
+
+@cache
+def light_cone_by_id(lcid: str) -> dict:
+    for lc in all_light_cones():
+        if lc["id"] == str(lcid):
+            return lc
+    raise KeyError(f"Unknown light cone id: {lcid}")
+
+
+@cache
+def all_relic_sets() -> tuple[list[dict], list[dict]]:
+    sets = _table("relic_sets")
+    cavern, planar = [], []
+    for sid, r in sets.items():
+        props = {}
+        for tier in r.get("properties", []):
+            for p in tier:
+                props[p["type"]] = round(props.get(p["type"], 0.0) + p["value"], 6)
+        entry = {
+            "id": sid,
+            "name": r["name"],
+            "kind": "planar" if int(sid) >= 300 else "cavern",
+            "flat_stats": props,
+            "desc": r.get("desc", []),
+            "full_kit": r["name"] in FULL_KIT_SETS,
+        }
+        if entry["kind"] == "planar":
+            planar.append(entry)
+        else:
+            cavern.append(entry)
+    cavern.sort(key=lambda x: (not x["full_kit"], x["name"].lower()))
+    planar.sort(key=lambda x: (not x["full_kit"], x["name"].lower()))
+    return cavern, planar
+
+
+def find_id_by_name(items: list[dict], fragment: str) -> str:
+    q = fragment.lower()
+    for it in items:
+        if it["name"].lower() == q:
+            return it["id"]
+    for it in items:
+        if q in it["name"].lower():
+            return it["id"]
+    return items[0]["id"]
+
+
+def presets() -> list[dict]:
+    chars = all_characters()
+    lcs = all_light_cones()
+    cav, pln = all_relic_sets()
+    return [
+        {
+            "name": "User SW999 / Yao Guang / Sparxie / Pearl (King Pom-Pom)",
+            "encounter": "as_pompom_iv",
+            "as_buff": "auto",
+            "units": [
+                {
+                    "char_id": find_id_by_name(chars, "Silver Wolf LV.999"),
+                    "eidolon": 2,
+                    "cone_id": find_id_by_name(lcs, "Welcome to the Cosmic City"),
+                    "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Ever-Glorious Magical Girl"),
+                    "planar_id": find_id_by_name(pln, "Punklorde Stage Zero"),
+                    "spd": 181.0, "cr": 66.1, "cd": 219.5, "atk": 1500.0, "defense": 1400.0,
+                },
+                {
+                    "char_id": find_id_by_name(chars, "Yao Guang"),
+                    "eidolon": 1,
+                    "cone_id": find_id_by_name(lcs, "When She Decided to See"),
+                    "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Diviner of Distant Reach"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 201.0, "cr": 71.0, "cd": 79.8, "atk": 1800.0, "defense": 1400.0,
+                },
+                {
+                    "char_id": find_id_by_name(chars, "Sparxie"),
+                    "eidolon": 0,
+                    "cone_id": find_id_by_name(lcs, "Mushy Shroomy's Adventures"),
+                    "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Ever-Glorious Magical Girl"),
+                    "planar_id": find_id_by_name(pln, "City of Converging Stars"),
+                    "spd": 140.0, "cr": 80.5, "cd": 164.1, "atk": 2055.0, "defense": 1000.0,
+                },
+                {
+                    "char_id": find_id_by_name(chars, "Pearl"),
+                    "eidolon": 0,
+                    "cone_id": find_id_by_name(lcs, "Mushy Shroomy's Adventures"),
+                    "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 178.0, "cr": 10.8, "cd": 55.8, "atk": 1500.0, "defense": 1531.0,
+                },
+            ],
+        },
+        {
+            "name": "Evanescia / Yao Guang / Aeon Aha / Pearl (0-AV Record Team)",
+            "encounter": "as_pompom_iv",
+            "as_buff": "banana",
+            "units": [
+                {
+                    "char_id": find_id_by_name(chars, "Evanescia"),
+                    "eidolon": 1,
+                    "cone_id": find_id_by_name(lcs, "Until the Flowers Bloom Again"),
+                    "superimposition": 1,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Punklorde Stage Zero"),
+                    "spd": 111.0, "cr": 70.3, "cd": 277.1, "atk": 3206.0, "defense": 1000.0,
+                },
+                {
+                    "char_id": find_id_by_name(chars, "Yao Guang"),
+                    "eidolon": 1,
+                    "cone_id": find_id_by_name(lcs, "Mushy Shroomy's Adventures"),
+                    "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Diviner of Distant Reach"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 177.0, "cr": 84.2, "cd": 92.7, "atk": 1800.0, "defense": 1400.0,
+                },
+                {
+                    "char_id": find_id_by_name(chars, "Aeon ★ Aha"),
+                    "eidolon": 2,
+                    "cone_id": find_id_by_name(lcs, "Mushy Shroomy's Adventures"),
+                    "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
+                    "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
+                    "spd": 138.0, "cr": 78.8, "cd": 181.2, "atk": 1800.0, "defense": 1200.0,
+                },
+                {
+                    "char_id": find_id_by_name(chars, "Pearl"),
+                    "eidolon": 0,
+                    "cone_id": find_id_by_name(lcs, "Mushy Shroomy's Adventures"),
+                    "superimposition": 5,
+                    "cavern_id": find_id_by_name(cav, "Dreamlit Actor"),
+                    "planar_id": find_id_by_name(pln, "Broken Keel"),
+                    "spd": 166.0, "cr": 5.0, "cd": 77.2, "atk": 1500.0, "defense": 3071.0,
+                },
+            ],
+        },
+    ]
+
+
+def catalog_payload() -> dict:
+    cav, pln = all_relic_sets()
+    return {
+        "characters": all_characters(),
+        "light_cones": all_light_cones(),
+        "cavern_sets": cav,
+        "planar_sets": pln,
+        "encounters": [
+            {
+                "id": "as_pompom_iv",
+                "name": "Apocalyptic Shadow 4.7 Node 1 — King Pom-Pom (Difficulty IV)",
+                "level": 90,
+                "hp_p1": 19_357_998,
+                "hp_p2": 23_229_598,
+                "buffs": [
+                    {"id": "auto", "name": "Auto (Search All 3 AS Buffs)"},
+                    {"id": "magic", "name": "Magic Time (+60% Elation for 4 Elation)"},
+                    {"id": "banana", "name": "Go Banana (+50% Skill/Ult DMG, +10 PL per Ult)"},
+                    {"id": "empire", "name": "Empire of Wealth (Slot 1 Elation Skill: +20% Merrymake, +10 PL)"},
+                ],
+            }
+        ],
+        "presets": presets(),
+    }
+
+
+if __name__ == "__main__":
+    p = catalog_payload()
+    print(
+        f"Loaded {len(p['characters'])} chars, {len(p['light_cones'])} cones, "
+        f"{len(p['cavern_sets'])} cavern, {len(p['planar_sets'])} planar, "
+        f"{len(p['encounters'])} encounter(s), {len(p['presets'])} presets."
+    )
