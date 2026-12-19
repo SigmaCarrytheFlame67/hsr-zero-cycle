@@ -93,6 +93,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .rot-tab.active { background: rgba(99,102,241,0.22); border-color: var(--accent); color: var(--text); font-weight: 600; }
   .rng-bar { display: none; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; padding: 6px 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; color: var(--muted); }
   .rng-bar select { font-size: 11px; padding: 3px 6px; }
+  .sw-disclaimer { display: none; padding: 8px 12px; border-radius: 8px; background: rgba(251,191,36,0.10); border: 1px solid rgba(251,191,36,0.38); color: #fde68a; font-size: 12px; line-height: 1.45; }
   .slot-flags { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
   .slot-flags label { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }
   .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
@@ -165,6 +166,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
 <main>
   <div class="team-grid" id="team-grid"></div>
+  <div class="sw-disclaimer" id="sw-disclaimer">
+    <strong>SW999 RNG Note:</strong> Silver Wolf LV.999 has high micro-RNG (Top Loot Box item rolls: +20% DMG / +2 SP / +3 Punchline, decaying SP-spend trigger chances 100% &rarr; 20% &rarr; 4%, and EBA bounce spread). Because enumerating every micro-RNG branch is infeasible, clear consistency is evaluated via Monte Carlo across your Verify Seeds, and the timeline displays the exact rolled item &amp; trigger chance on the sample seed.
+  </div>
   <div class="output-wrap">
     <div class="panel">
       <h2>
@@ -328,7 +332,16 @@ function syncAllSpeedUI() {
   }
 }
 
+function syncSwDisclaimer() {
+  const hasSw = [0,1,2,3].some(k => {
+    const el = document.getElementById(`char-${k}`);
+    return el && el.value === '1506';
+  });
+  document.getElementById('sw-disclaimer').style.display = hasSw ? 'block' : 'none';
+}
+
 function onCharChange(i) {
+  syncSwDisclaimer();
   const cid = document.getElementById(`char-${i}`).value;
   const c = DB.characters.find(x => x.id === cid);
   if (!c) return;
