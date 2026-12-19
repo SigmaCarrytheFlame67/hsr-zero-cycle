@@ -173,7 +173,7 @@ Frames are in `solver/frames/`.
 **Issue 1: the HUD shows her CB doesn't drop in phase 2.**
 - **The badge is CB:** Evanescia's red badge (slot 1, bottom left) reads **632** at 1:17
   (`frames/1m17s_cb632.png`). The transcript has 631.4 there (617.4 + Master Fox's 10 Energy × ERR 1.402).
-- **It reads 999+ at 2:53 and 2:55** (`frames/2m53s_cb999_add_alive.png`). So she holds at least 999 CB at Ult 3,
+- **It reads 999+ at 2:53 and 2:55** (`frames/phase2/crops/2m53s_cb999_add_alive.png`). So she holds at least 999 CB at Ult 3,
   not the 273 the expiry rule gives.
 - **What this means:** the never-expire numbers are right, or at least close. Why the 2-turn rule doesn't remove it
   is still unexplained.
@@ -182,13 +182,13 @@ Frames are in `solver/frames/`.
 
 **Issue 2: Ult 3 is not on a lone boss, and the boss is unbroken.**
 - **The boss is unbroken:** at 2:53 its Toughness bar (thin white bar above HP) is visible and partly full
-  (`frames/2m53s_boss_bar_zoom.png`). So Toughness ×1.0 on the boss is ruled out, as Neon suggested checking.
+  (`frames/phase2/crops/2m53s_boss_bar_zoom.png`). So Toughness ×1.0 on the boss is ruled out, as Neon suggested checking.
 - **An add is alive:** one Daybreak Squadron add is on the field at 2:53–2:55. Its weakness icons are Fire, Quantum
   and Imaginary, with no Physical, so it's probably the Physical-type add (Cinderborne). It has a diamond marker on
   its HP bar, likely the Voracity Max-HP suppression.
 - **Ult 3 targets both enemies:** the 2:55 frame shows Evanescia's Ult targeting both
-  (`frames/2m55s_ult3_two_targets.png`).
-- **The add dies during Ult 3:** after it, only the boss and Pommy remain (`frames/2m56s_ult3_sheet.png`, bottom row).
+  (`frames/phase2/crops/2m55s_ult3_two_targets.png`).
+- **The add dies during Ult 3:** after it, only the boss and Pommy remain (`frames/phase2/crops/2m56s_ult3_sheet.png`, bottom row).
 - **So Ult 3 has 2 targets:** 5 + 2 = 7 bounces, split at random. The repeated **165,175** may be on the add, not the
   boss. My earlier note ("Evanescia kills Quantum, Fire, Imaginary at 2:49–2:52; boss alone") was wrong about the
   fourth add.
@@ -213,12 +213,12 @@ Contact sheets (1 frame/s) and crops are in `solver/frames/`.
 **Issue 1: the 2:58 kill gives the extra turn to the Alloy Nanny (合金保姆), not to Evanescia.**
 - **Ult 3 kills the last add at 2:58.** Stage text (TextMap 807998173330020171): "When any Daybreak Squadron
   member is defeated, our Alloy Nanny immediately gains 1 extra turn with an enhanced Basic."
-- **Action bar** (`frames/action_bar_2m01_2m22_2m58_3m00_3m01.png`):
+- **Action bar** (`frames/phase2/crops/action_bar_2m01_2m22_2m58_3m00_3m01.png`):
   - 2:22: Evanescia's extra turn (Pearl's Ult) is inserted as small portraits at the top.
   - 2:58: Evanescia acting (Ult 3); her next turn is listed at 17.
   - 3:00: the Alloy Nanny acts (that's the kill's extra turn); Evanescia's entry now has a ▲ (advanced).
   - 3:01: Evanescia's own entry, advanced to 0. A regular turn, not an inserted one.
-- **Her CB badge stays 999+ from 2:59 to 3:10** (`frames/cb_badge_2m59_to_3m10.png`), after her 3:01 turn.
+- **Her CB badge stays 999+ from 2:59 to 3:10** (`frames/phase2/crops/cb_badge_2m59_to_3m10.png`), after her 3:01 turn.
   - Per-gain 2-turn expiry, even with extra turns not counting, leaves 1,832 − 1,216 = 616 after 3:01, which
     is below 999.
   - The badge also read 632 at 1:17, which is the never-expire total (631.4).
@@ -243,7 +243,7 @@ Contact sheets (1 frame/s) and crops are in `solver/frames/`.
 
 Taken by the user in their own run of stage 420564. Their team differs (they have Silver Wolf 999, so
 "Aether Editing: Eidolon +1, DMG taken +20%" on the enemies is theirs and **not in the video**). Screens in
-`solver/frames/ingame_*`.
+`solver/frames/phase2/ingame/ingame_*`.
 
 | Effect | Who | Text (numbers as shown) |
 |---|---|---|
