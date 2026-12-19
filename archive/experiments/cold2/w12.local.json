@@ -1,0 +1,6537 @@
+{
+  "status": "INCOMPLETE",
+  "scope": "Restricted E0 model. One sampled trajectory is not a success rate or proof in the live game.",
+  "sheet_sha256": "5658699c0b174cc95eb3690106f40d828ac81787a07d8e4383abb65b091c64c1",
+  "build": {
+    "name": "4.7 AA normal King | HoS account reconstruction",
+    "source": "https://www.youtube.com/watch?v=I097o7uXkRw&t=510s",
+    "stage": 30511021,
+    "buff": 3033095,
+    "deadline": 300,
+    "level": 80,
+    "cone_level": 80,
+    "traces": "max",
+    "passives": {
+      "castorice": false,
+      "sw": true,
+      "aha": true
+    },
+    "event": {
+      "hp": 600,
+      "atk": 300,
+      "defense": 240,
+      "speed": 12,
+      "crit_dmg": 0.3
+    },
+    "units": [
+      {
+        "name": "Silver Wolf Lv.999",
+        "character_id": 1506,
+        "eidolon": 0,
+        "cone": "Today's Good Luck",
+        "superimposition": 5,
+        "hp": 2861,
+        "atk": 1291,
+        "defense": 1267,
+        "speed": 173,
+        "crit_rate": 0.793,
+        "crit_dmg": 2.435,
+        "err": 1,
+        "cavern": "Ever-Glorious Magical Girl",
+        "planar": "Punklorde Stage Zero"
+      },
+      {
+        "name": "Yao Guang",
+        "character_id": 1502,
+        "eidolon": 0,
+        "cone": "When She Decided to See",
+        "superimposition": 1,
+        "hp": 4089,
+        "atk": 1566,
+        "defense": 1305,
+        "speed": 199,
+        "crit_rate": 0.768,
+        "crit_dmg": 1.122,
+        "err": 1.364394015,
+        "cavern": "Diviner of Distant Reach",
+        "planar": "Lushaka, the Sunken Seas"
+      },
+      {
+        "name": "Pearl",
+        "character_id": 1503,
+        "eidolon": 0,
+        "cone": "Colors for Tomorrow",
+        "superimposition": 1,
+        "hp": 3729,
+        "atk": 1501,
+        "defense": 3789,
+        "speed": 160,
+        "crit_rate": 0.173,
+        "crit_dmg": 0.674,
+        "err": 1.194394015,
+        "cavern": "Dreamlit Actor",
+        "planar": "City of Converging Stars"
+      },
+      {
+        "name": "Aeon Aha",
+        "character_id": 1511,
+        "eidolon": 0,
+        "cone": "Upon the First Echo of \"Aha\"",
+        "superimposition": 1,
+        "hp": 5034,
+        "atk": 1755,
+        "defense": 1203,
+        "speed": 160,
+        "crit_rate": 0.834,
+        "crit_dmg": 1.916,
+        "err": 1,
+        "cavern": "Dreamlit Actor",
+        "planar": "God's Moment of Joy"
+      }
+    ],
+    "spd_adjustment": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "config": {
+    "seed": 1,
+    "seeds": 80,
+    "limit": 200000,
+    "width": 12,
+    "speed": "sheet",
+    "mode": "sample",
+    "seconds": 120.0,
+    "technique": true,
+    "penalty": 0.14,
+    "pearl": "original",
+    "delta": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gaze": [],
+    "passives": {}
+  },
+  "seed": 46,
+  "states": 199427,
+  "search_seconds": 120.008845,
+  "verify_seconds": 0.135257,
+  "attempts": [
+    {
+      "seed": 1,
+      "states": 2949,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 42681532,
+      "seconds": 0.87541
+    },
+    {
+      "seed": 2,
+      "states": 3623,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 39805060,
+      "seconds": 1.02418
+    },
+    {
+      "seed": 3,
+      "states": 2856,
+      "av": 272.073551,
+      "reason": "beam exhausted",
+      "hp_left": 41281634,
+      "seconds": 0.85618
+    },
+    {
+      "seed": 4,
+      "states": 2799,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 43065271,
+      "seconds": 0.92576
+    },
+    {
+      "seed": 5,
+      "states": 2929,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 46985491,
+      "seconds": 0.74141
+    },
+    {
+      "seed": 6,
+      "states": 3348,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 47063682,
+      "seconds": 0.72202
+    },
+    {
+      "seed": 7,
+      "states": 2854,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 17347818,
+      "seconds": 0.78345
+    },
+    {
+      "seed": 8,
+      "states": 2641,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 39950052,
+      "seconds": 0.82306
+    },
+    {
+      "seed": 9,
+      "states": 3375,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 48469043,
+      "seconds": 0.7147
+    },
+    {
+      "seed": 10,
+      "states": 3205,
+      "av": 269.362549,
+      "reason": "beam exhausted",
+      "hp_left": 44038914,
+      "seconds": 1.28865
+    },
+    {
+      "seed": 11,
+      "states": 3234,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 42583472,
+      "seconds": 0.83288
+    },
+    {
+      "seed": 12,
+      "states": 3326,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 41599452,
+      "seconds": 0.85051
+    },
+    {
+      "seed": 13,
+      "states": 3100,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 39881839,
+      "seconds": 0.96393
+    },
+    {
+      "seed": 14,
+      "states": 2680,
+      "av": 264.534884,
+      "reason": "beam exhausted",
+      "hp_left": 42261652,
+      "seconds": 0.68943
+    },
+    {
+      "seed": 15,
+      "states": 3609,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 42709459,
+      "seconds": 0.97291
+    },
+    {
+      "seed": 16,
+      "states": 2632,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 2827632,
+      "seconds": 0.70187
+    },
+    {
+      "seed": 17,
+      "states": 2834,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 12716298,
+      "seconds": 0.86426
+    },
+    {
+      "seed": 18,
+      "states": 3049,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 43245970,
+      "seconds": 0.74024
+    },
+    {
+      "seed": 19,
+      "states": 2307,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 7181655,
+      "seconds": 0.74974
+    },
+    {
+      "seed": 20,
+      "states": 3149,
+      "av": 293.151616,
+      "reason": "beam exhausted",
+      "hp_left": 44820046,
+      "seconds": 0.80818
+    },
+    {
+      "seed": 21,
+      "states": 2919,
+      "av": 267.047773,
+      "reason": "beam exhausted",
+      "hp_left": 44511996,
+      "seconds": 1.05454
+    },
+    {
+      "seed": 22,
+      "states": 3287,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 47615437,
+      "seconds": 1.11013
+    },
+    {
+      "seed": 23,
+      "states": 2879,
+      "av": 281.976744,
+      "reason": "beam exhausted",
+      "hp_left": 46522821,
+      "seconds": 0.68967
+    },
+    {
+      "seed": 24,
+      "states": 2606,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 44268750,
+      "seconds": 0.89579
+    },
+    {
+      "seed": 25,
+      "states": 3007,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 26097644,
+      "seconds": 0.75465
+    },
+    {
+      "seed": 26,
+      "states": 1832,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 3490431,
+      "seconds": 0.66926
+    },
+    {
+      "seed": 27,
+      "states": 3514,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 47076342,
+      "seconds": 0.9136
+    },
+    {
+      "seed": 28,
+      "states": 2704,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 12498930,
+      "seconds": 0.78657
+    },
+    {
+      "seed": 29,
+      "states": 2542,
+      "av": 255.576958,
+      "reason": "beam exhausted",
+      "hp_left": 41837687,
+      "seconds": 0.5925
+    },
+    {
+      "seed": 30,
+      "states": 3187,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 46634219,
+      "seconds": 0.77005
+    },
+    {
+      "seed": 31,
+      "states": 3946,
+      "av": 296.511628,
+      "reason": "beam exhausted",
+      "hp_left": 45455203,
+      "seconds": 1.03273
+    },
+    {
+      "seed": 32,
+      "states": 3128,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 40584636,
+      "seconds": 0.9573
+    },
+    {
+      "seed": 33,
+      "states": 3411,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 41271304,
+      "seconds": 0.91915
+    },
+    {
+      "seed": 34,
+      "states": 3103,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 18027275,
+      "seconds": 0.72479
+    },
+    {
+      "seed": 35,
+      "states": 2777,
+      "av": 272.632184,
+      "reason": "beam exhausted",
+      "hp_left": 43788145,
+      "seconds": 0.63044
+    },
+    {
+      "seed": 36,
+      "states": 2655,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 44116722,
+      "seconds": 0.7802
+    },
+    {
+      "seed": 37,
+      "states": 3484,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 41249540,
+      "seconds": 1.00515
+    },
+    {
+      "seed": 38,
+      "states": 2777,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 42305664,
+      "seconds": 0.69376
+    },
+    {
+      "seed": 39,
+      "states": 3094,
+      "av": 274.881517,
+      "reason": "beam exhausted",
+      "hp_left": 45128934,
+      "seconds": 0.6366
+    },
+    {
+      "seed": 40,
+      "states": 2494,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 33719202,
+      "seconds": 0.8536
+    },
+    {
+      "seed": 41,
+      "states": 2940,
+      "av": 262.560379,
+      "reason": "beam exhausted",
+      "hp_left": 43375348,
+      "seconds": 0.87659
+    },
+    {
+      "seed": 42,
+      "states": 2714,
+      "av": 267.779983,
+      "reason": "beam exhausted",
+      "hp_left": 42823408,
+      "seconds": 0.6998
+    },
+    {
+      "seed": 43,
+      "states": 2850,
+      "av": 287.790698,
+      "reason": "beam exhausted",
+      "hp_left": 40261424,
+      "seconds": 1.13578
+    },
+    {
+      "seed": 44,
+      "states": 2707,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 44387901,
+      "seconds": 0.68053
+    },
+    {
+      "seed": 45,
+      "states": 3602,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 40635078,
+      "seconds": 0.87141
+    },
+    {
+      "seed": 46,
+      "states": 2620,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 1090091,
+      "seconds": 0.71384
+    },
+    {
+      "seed": 47,
+      "states": 3386,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 50058274,
+      "seconds": 3.05949
+    },
+    {
+      "seed": 48,
+      "states": 3772,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 40464766,
+      "seconds": 5.3297
+    },
+    {
+      "seed": 49,
+      "states": 3361,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 47056636,
+      "seconds": 5.04636
+    },
+    {
+      "seed": 50,
+      "states": 2555,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 17756271,
+      "seconds": 3.08202
+    },
+    {
+      "seed": 51,
+      "states": 3311,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 43609825,
+      "seconds": 4.62962
+    },
+    {
+      "seed": 52,
+      "states": 3067,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 44635484,
+      "seconds": 5.76502
+    },
+    {
+      "seed": 53,
+      "states": 2981,
+      "av": 296.511628,
+      "reason": "beam exhausted",
+      "hp_left": 45051594,
+      "seconds": 3.29404
+    },
+    {
+      "seed": 54,
+      "states": 2737,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 6601254,
+      "seconds": 4.59292
+    },
+    {
+      "seed": 55,
+      "states": 3312,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 43262585,
+      "seconds": 4.04988
+    },
+    {
+      "seed": 56,
+      "states": 3364,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 41086686,
+      "seconds": 4.38843
+    },
+    {
+      "seed": 57,
+      "states": 3279,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 41011405,
+      "seconds": 3.80876
+    },
+    {
+      "seed": 58,
+      "states": 3262,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 43581537,
+      "seconds": 3.05552
+    },
+    {
+      "seed": 59,
+      "states": 2015,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 9332454,
+      "seconds": 3.10567
+    },
+    {
+      "seed": 60,
+      "states": 3212,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 47285306,
+      "seconds": 4.84625
+    },
+    {
+      "seed": 61,
+      "states": 3295,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 41913615,
+      "seconds": 3.81794
+    },
+    {
+      "seed": 62,
+      "states": 2748,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 43265603,
+      "seconds": 3.51282
+    },
+    {
+      "seed": 63,
+      "states": 2407,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 5097131,
+      "seconds": 2.90999
+    },
+    {
+      "seed": 64,
+      "states": 2643,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 40362923,
+      "seconds": 4.13845
+    },
+    {
+      "seed": 65,
+      "states": 3227,
+      "av": 300,
+      "reason": "beam exhausted",
+      "hp_left": 45742991,
+      "seconds": 3.80298
+    },
+    {
+      "seed": 66,
+      "states": 3280,
+      "av": 236.132085,
+      "reason": "beam exhausted",
+      "hp_left": 48044029,
+      "seconds": 3.81833
+    },
+    {
+      "seed": 67,
+      "states": 935,
+      "av": 157.506328,
+      "reason": "time limit",
+      "hp_left": 52998433,
+      "seconds": 1.57628
+    }
+  ],
+  "verified": true,
+  "speeds": [
+    185.0,
+    211.0,
+    172.0,
+    172.0
+  ],
+  "initial_pearl": "SW",
+  "first": 0,
+  "phase": 3,
+  "elapsed_av": 300,
+  "av_left": 0,
+  "remaining": 1090091,
+  "damage_by_packet": {
+    "sw_tech": 53116,
+    "yg_instant": 4262165,
+    "yg_bounce": 1160740,
+    "pearl_proc": 7798788,
+    "aha_instant": 2471882,
+    "aha_true": 4590666,
+    "aha_skill": 1928010,
+    "aha_extra": 1337218,
+    "yg_boon": 3863244,
+    "yg_basic": 17791,
+    "yg_adjacent": 9361,
+    "sw_instant": 8531049,
+    "sw_box": 20014199,
+    "sw_sword": 2015975,
+    "sw_bounce": 16614957,
+    "sw_finisher": 6179100,
+    "pearl_eba": 57096,
+    "pearl_extra": 62131,
+    "pearl_copy": 2318615,
+    "aha_ult": 4923910,
+    "aha_bounce": 2286754
+  },
+  "decisions": [
+    [
+      3,
+      "skill",
+      1
+    ],
+    [
+      1,
+      "basic",
+      1
+    ],
+    [
+      1,
+      "ult",
+      -1
+    ],
+    [
+      0,
+      "ult",
+      -1
+    ],
+    [
+      2,
+      "ult",
+      3
+    ],
+    [
+      3,
+      "skill",
+      1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      2,
+      "eba",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      3,
+      "skill",
+      0
+    ],
+    [
+      3,
+      "ult",
+      -1
+    ],
+    [
+      2,
+      "ult",
+      0
+    ],
+    [
+      -1,
+      "dice instant",
+      -1
+    ],
+    [
+      1,
+      "basic",
+      0
+    ],
+    [
+      2,
+      "eba",
+      -1
+    ],
+    [
+      3,
+      "skill",
+      0
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      0,
+      "ult",
+      -1
+    ],
+    [
+      -1,
+      "meme 1",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      0,
+      "eba",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      1,
+      "skill",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      2,
+      "ult",
+      0
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      0,
+      "eba",
+      -1
+    ],
+    [
+      1,
+      "ult",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      3,
+      "ult",
+      -1
+    ],
+    [
+      2,
+      "skill",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      3,
+      "skill",
+      0
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      -1,
+      "meme 0",
+      -1
+    ],
+    [
+      0,
+      "eba",
+      -1
+    ],
+    [
+      1,
+      "basic",
+      0
+    ],
+    [
+      -1,
+      "dice instant",
+      -1
+    ],
+    [
+      0,
+      "ult",
+      -1
+    ],
+    [
+      2,
+      "ult",
+      0
+    ],
+    [
+      3,
+      "ult",
+      -1
+    ],
+    [
+      -1,
+      "wait",
+      -1
+    ],
+    [
+      2,
+      "eba",
+      -1
+    ],
+    [
+      1,
+      "basic",
+      1
+    ],
+    [
+      1,
+      "ult",
+      -1
+    ],
+    [
+      3,
+      "skill",
+      0
+    ],
+    [
+      0,
+      "ult",
+      -1
+    ],
+    [
+      3,
+      "ult",
+      -1
+    ],
+    [
+      2,
+      "ult",
+      0
+    ]
+  ],
+  "transitions": [
+    [
+      100.22271714922049,
+      2
+    ],
+    [
+      201.8479504002889,
+      3
+    ]
+  ],
+  "ultimates": [
+    4,
+    3,
+    5,
+    4
+  ],
+  "ebas": 11,
+  "gaze_targets": [
+    "YG",
+    "SW"
+  ],
+  "hits": [
+    {
+      "av": 45.363818,
+      "phase": 1,
+      "move": "Punchline Analysis",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 250
+    },
+    {
+      "av": 45.363818,
+      "phase": 1,
+      "move": "Punchline Analysis",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 152.7538,
+      "after": 159.5758,
+      "unlocked": false,
+      "damage": 247
+    },
+    {
+      "av": 45.363818,
+      "phase": 1,
+      "move": "Punchline Analysis",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 5,
+      "before": 105.972,
+      "after": 111.9439,
+      "unlocked": false,
+      "damage": 130
+    },
+    {
+      "av": 45.363818,
+      "phase": 1,
+      "move": "Punchline Analysis",
+      "target": "Aha",
+      "delay": 0.05,
+      "base_energy": 5,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 256
+    },
+    {
+      "av": 54.112554,
+      "phase": 1,
+      "move": "Mocked Gaze",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 13.6439,
+      "after": 27.2879,
+      "unlocked": false,
+      "damage": 432
+    },
+    {
+      "av": 54.112554,
+      "phase": 1,
+      "move": "Existential Farce",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 313
+    },
+    {
+      "av": 54.112554,
+      "phase": 1,
+      "move": "Existential Farce",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 27.2879,
+      "after": 40.9318,
+      "unlocked": false,
+      "damage": 308
+    },
+    {
+      "av": 54.112554,
+      "phase": 1,
+      "move": "Existential Farce",
+      "target": "Pearl",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 21.9439,
+      "after": 33.8879,
+      "unlocked": false,
+      "damage": 162
+    },
+    {
+      "av": 54.112554,
+      "phase": 1,
+      "move": "Existential Farce",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 320
+    },
+    {
+      "av": 100.222717,
+      "phase": 2,
+      "move": "Die backlash",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 100.222717,
+      "phase": 2,
+      "move": "Die backlash",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 75.0417,
+      "after": 75.0417,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 100.222717,
+      "phase": 2,
+      "move": "Die backlash",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 5.972,
+      "after": 5.972,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 100.222717,
+      "phase": 2,
+      "move": "Die backlash",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 145.586535,
+      "phase": 2,
+      "move": "Punchline Analysis",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 145.586535,
+      "phase": 2,
+      "move": "Punchline Analysis",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 122.7955,
+      "after": 129.6174,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 145.586535,
+      "phase": 2,
+      "move": "Punchline Analysis",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 5,
+      "before": 57.7758,
+      "after": 63.7477,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 145.586535,
+      "phase": 2,
+      "move": "Punchline Analysis",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 154.335271,
+      "phase": 2,
+      "move": "Mocked Gaze",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 155.902004,
+      "phase": 2,
+      "move": "Meme 1",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 311
+    },
+    {
+      "av": 155.902004,
+      "phase": 2,
+      "move": "Meme 1",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 136.4394,
+      "after": 136.4394,
+      "unlocked": false,
+      "damage": 370
+    },
+    {
+      "av": 155.902004,
+      "phase": 2,
+      "move": "Meme 1",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 169.7197,
+      "after": 169.7197,
+      "unlocked": false,
+      "damage": 194
+    },
+    {
+      "av": 155.902004,
+      "phase": 2,
+      "move": "Meme 1",
+      "target": "Aha",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 384
+    },
+    {
+      "av": 179.967534,
+      "phase": 2,
+      "move": "The Game Is On",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 20,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 179.967534,
+      "phase": 2,
+      "move": "The Game Is On",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 20,
+      "before": 177.3712,
+      "after": 180,
+      "unlocked": true,
+      "damage": 260
+    },
+    {
+      "av": 179.967534,
+      "phase": 2,
+      "move": "The Game Is On",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 20,
+      "before": 169.7197,
+      "after": 180,
+      "unlocked": true,
+      "damage": 421
+    },
+    {
+      "av": 179.967534,
+      "phase": 2,
+      "move": "The Game Is On",
+      "target": "Aha",
+      "delay": 0.05,
+      "base_energy": 20,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 833
+    },
+    {
+      "av": 201.84795,
+      "phase": 2,
+      "move": "Meme 0",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 375
+    },
+    {
+      "av": 201.84795,
+      "phase": 2,
+      "move": "Meme 0",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 32.4659,
+      "after": 32.4659,
+      "unlocked": false,
+      "damage": 370
+    },
+    {
+      "av": 201.84795,
+      "phase": 2,
+      "move": "Meme 0",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 73.7477,
+      "after": 73.7477,
+      "unlocked": false,
+      "damage": 194
+    },
+    {
+      "av": 201.84795,
+      "phase": 2,
+      "move": "Meme 0",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 384
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Nihility's Joy",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 313
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Nihility's Joy",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 32.4659,
+      "after": 46.1099,
+      "unlocked": false,
+      "damage": 308
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Nihility's Joy",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 73.7477,
+      "after": 85.6917,
+      "unlocked": false,
+      "damage": 162
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Nihility's Joy",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 320
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 413
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 46.1099,
+      "after": 59.7538,
+      "unlocked": false,
+      "damage": 407
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 85.6917,
+      "after": 97.6356,
+      "unlocked": false,
+      "damage": 214
+    },
+    {
+      "av": 201.84795,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 423
+    },
+    {
+      "av": 228.904227,
+      "phase": 3,
+      "move": "Die backlash",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 375
+    },
+    {
+      "av": 228.904227,
+      "phase": 3,
+      "move": "Die backlash",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 100.6856,
+      "after": 100.6856,
+      "unlocked": false,
+      "damage": 370
+    },
+    {
+      "av": 228.904227,
+      "phase": 3,
+      "move": "Die backlash",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 97.6356,
+      "after": 97.6356,
+      "unlocked": false,
+      "damage": 194
+    },
+    {
+      "av": 228.904227,
+      "phase": 3,
+      "move": "Die backlash",
+      "target": "Aha",
+      "delay": 0.05,
+      "base_energy": 0,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 384
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Triple Contempt",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 438
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Triple Contempt",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 107.5076,
+      "after": 121.1515,
+      "unlocked": false,
+      "damage": 432
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Triple Contempt",
+      "target": "Pearl",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 113.6076,
+      "after": 125.5515,
+      "unlocked": false,
+      "damage": 227
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Triple Contempt",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 448
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "SW",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 413
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 10,
+      "before": 121.1515,
+      "after": 134.7955,
+      "unlocked": false,
+      "damage": 407
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 125.5515,
+      "after": 137.4955,
+      "unlocked": false,
+      "damage": 214
+    },
+    {
+      "av": 241.931324,
+      "phase": 3,
+      "move": "Board-Clearing Ball Game",
+      "target": "Aha",
+      "delay": 0.05,
+      "base_energy": 10,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 423
+    },
+    {
+      "av": 247.211768,
+      "phase": 3,
+      "move": "Punchline Analysis",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 175
+    },
+    {
+      "av": 247.211768,
+      "phase": 3,
+      "move": "Punchline Analysis",
+      "target": "YG",
+      "delay": 0.05,
+      "base_energy": 5,
+      "before": 134.7955,
+      "after": 141.6174,
+      "unlocked": false,
+      "damage": 247
+    },
+    {
+      "av": 247.211768,
+      "phase": 3,
+      "move": "Punchline Analysis",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 5,
+      "before": 137.4955,
+      "after": 143.4674,
+      "unlocked": false,
+      "damage": 130
+    },
+    {
+      "av": 247.211768,
+      "phase": 3,
+      "move": "Punchline Analysis",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 5,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 256
+    },
+    {
+      "av": 260.918185,
+      "phase": 3,
+      "move": "The Game Is On",
+      "target": "SW",
+      "delay": 0.1,
+      "base_energy": 20,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 0
+    },
+    {
+      "av": 260.918185,
+      "phase": 3,
+      "move": "The Game Is On",
+      "target": "YG",
+      "delay": 0.1,
+      "base_energy": 20,
+      "before": 148.4394,
+      "after": 175.7273,
+      "unlocked": false,
+      "damage": 260
+    },
+    {
+      "av": 260.918185,
+      "phase": 3,
+      "move": "The Game Is On",
+      "target": "Pearl",
+      "delay": 0.05,
+      "base_energy": 20,
+      "before": 5.972,
+      "after": 29.8599,
+      "unlocked": false,
+      "damage": 421
+    },
+    {
+      "av": 260.918185,
+      "phase": 3,
+      "move": "The Game Is On",
+      "target": "Aha",
+      "delay": 0.1,
+      "base_energy": 20,
+      "before": 0,
+      "after": 0,
+      "unlocked": false,
+      "damage": 833
+    }
+  ],
+  "scheduled_instants": 6,
+  "history": [
+    {
+      "av": 0.0,
+      "action": "Opening techniques",
+      "phase": 1,
+      "remaining": 75835390,
+      "hp": [
+        2227,
+        2841,
+        2661,
+        3314
+      ],
+      "enemy": [
+        16638870,
+        1389961,
+        1391920,
+        1380091,
+        1380091
+      ],
+      "sp": 4,
+      "yg": 152.754,
+      "pearl": 105.972,
+      "wish": 2,
+      "mmr": 41,
+      "points": 6,
+      "cb": [
+        20,
+        20,
+        40,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 735832,
+      "sources": {
+        "sw_tech": 53116,
+        "yg_instant": 252833,
+        "yg_bounce": 50567,
+        "pearl_proc": 132139,
+        "aha_instant": 143242,
+        "aha_true": 103936
+      },
+      "notes": [
+        "Phase 1, 16768365 HP",
+        "Comediologists +4"
+      ],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        17.4419
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 17.44186,
+      "action": "Turn Aha",
+      "phase": 1,
+      "remaining": 75835390,
+      "hp": [
+        2227,
+        2841,
+        2661,
+        3314
+      ],
+      "enemy": [
+        16638870,
+        1389961,
+        1391920,
+        1380091,
+        1380091
+      ],
+      "sp": 4,
+      "yg": 152.754,
+      "pearl": 105.972,
+      "wish": 2,
+      "mmr": 41,
+      "points": 6,
+      "cb": [
+        20,
+        20,
+        45,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        36.6122,
+        29.9515,
+        40.6977,
+        0.0
+      ],
+      "instant_in": 38.2374
+    },
+    {
+      "av": 17.44186,
+      "action": "Aha skill -> YG",
+      "phase": 1,
+      "remaining": 75796563,
+      "hp": [
+        2227,
+        2841,
+        2661,
+        3314
+      ],
+      "enemy": [
+        16600042,
+        1336630,
+        1350317,
+        1338488,
+        1338488
+      ],
+      "sp": 4,
+      "yg": 152.754,
+      "pearl": 105.972,
+      "wish": 3,
+      "mmr": 51,
+      "points": 16,
+      "cb": [
+        20,
+        20,
+        45,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 216968,
+      "sources": {
+        "aha_skill": 138625,
+        "aha_extra": 66615,
+        "yg_boon": 11728
+      },
+      "notes": [],
+      "queue": [
+        36.6122,
+        29.9515,
+        40.6977,
+        58.1395
+      ],
+      "instant_in": 38.2374
+    },
+    {
+      "av": 45.363818,
+      "action": "Enemy event",
+      "phase": 1,
+      "remaining": 75796563,
+      "hp": [
+        1977,
+        2594,
+        2532,
+        3057
+      ],
+      "enemy": [
+        16600042,
+        1336630,
+        1350317,
+        1338488,
+        1338488
+      ],
+      "sp": 4,
+      "yg": 159.576,
+      "pearl": 111.944,
+      "wish": 3,
+      "mmr": 51,
+      "points": 16,
+      "cb": [
+        20,
+        20,
+        38.38,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Comedian Ensemble",
+        "Punchline Analysis | SW 250 HP, +10% delay, +0.00 E, YG 247 HP, +10% delay, +6.82 E, Pearl 130 HP, +5% delay, +5.97 E, Aha 256 HP, +5% delay, +0.00 E"
+      ],
+      "queue": [
+        14.0956,
+        6.7689,
+        15.6827,
+        33.1246
+      ],
+      "instant_in": 10.3155
+    },
+    {
+      "av": 52.132701,
+      "action": "Turn YG",
+      "phase": 1,
+      "remaining": 75796563,
+      "hp": [
+        1977,
+        2594,
+        2532,
+        3057
+      ],
+      "enemy": [
+        16600042,
+        1336630,
+        1350317,
+        1338488,
+        1338488
+      ],
+      "sp": 4,
+      "yg": 159.576,
+      "pearl": 111.944,
+      "wish": 4,
+      "mmr": 51,
+      "points": 16,
+      "cb": [
+        20,
+        20,
+        43.38,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        7.3268,
+        0.0,
+        8.9138,
+        26.3557
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "YG basic -> add 1",
+      "phase": 1,
+      "remaining": 75795609,
+      "hp": [
+        1977,
+        2594,
+        2532,
+        3057
+      ],
+      "enemy": [
+        16599089,
+        1319177,
+        1349125,
+        1338488,
+        1338488
+      ],
+      "sp": 5,
+      "yg": 180,
+      "pearl": 111.944,
+      "wish": 4,
+      "mmr": 54,
+      "points": 19,
+      "cb": [
+        20,
+        20,
+        43.38,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 19599,
+      "sources": {
+        "yg_basic": 3575,
+        "yg_adjacent": 2145,
+        "yg_boon": 13878
+      },
+      "notes": [],
+      "queue": [
+        7.3268,
+        47.3934,
+        8.9138,
+        26.3557
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "YG ult",
+      "phase": 1,
+      "remaining": 75795609,
+      "hp": [
+        1977,
+        2594,
+        2532,
+        3057
+      ],
+      "enemy": [
+        16599089,
+        1319177,
+        1349125,
+        1338488,
+        1338488
+      ],
+      "sp": 5,
+      "yg": 6.822,
+      "pearl": 111.944,
+      "wish": 5,
+      "mmr": 89,
+      "points": 54,
+      "cb": [
+        20,
+        20,
+        43.38,
+        20
+      ],
+      "god": 0,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        7.3268,
+        47.3934,
+        8.9138,
+        26.3557
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "SW ult",
+      "phase": 1,
+      "remaining": 75795609,
+      "hp": [
+        1977,
+        2594,
+        2532,
+        3057
+      ],
+      "enemy": [
+        16599089,
+        1319177,
+        1349125,
+        1338488,
+        1338488
+      ],
+      "sp": 5,
+      "yg": 6.822,
+      "pearl": 180,
+      "wish": 5,
+      "mmr": 139,
+      "points": 84,
+      "cb": [
+        20,
+        20,
+        43.38,
+        20
+      ],
+      "god": 3,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        8.9138,
+        26.3557
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "Pearl ult -> Aha",
+      "phase": 1,
+      "remaining": 75795609,
+      "hp": [
+        1977,
+        2594,
+        2532,
+        3057
+      ],
+      "enemy": [
+        16599089,
+        1319177,
+        1349125,
+        1338488,
+        1338488
+      ],
+      "sp": 5,
+      "yg": 6.822,
+      "pearl": 5.972,
+      "wish": 5,
+      "mmr": 169,
+      "points": 114,
+      "cb": [
+        20,
+        20,
+        50,
+        20
+      ],
+      "god": 3,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        8.9138,
+        8.9138
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "Bonus Instant 20",
+      "phase": 1,
+      "remaining": 75123470,
+      "hp": [
+        2489,
+        3106,
+        3044,
+        3569
+      ],
+      "enemy": [
+        15926950,
+        908245,
+        766584,
+        659959,
+        753534
+      ],
+      "sp": 5,
+      "yg": 13.644,
+      "pearl": 21.944,
+      "wish": 6,
+      "mmr": 189,
+      "points": 114,
+      "cb": [
+        40,
+        40,
+        50,
+        40
+      ],
+      "god": 3,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 2929095,
+      "sources": {
+        "yg_instant": 463265,
+        "yg_bounce": 92653,
+        "pearl_proc": 688080,
+        "yg_boon": 70497,
+        "sw_instant": 906501,
+        "aha_instant": 250549,
+        "aha_true": 457551
+      },
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        8.9138,
+        8.9138
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "Extra turn Aha",
+      "phase": 1,
+      "remaining": 75123470,
+      "hp": [
+        2489,
+        3106,
+        3044,
+        3569
+      ],
+      "enemy": [
+        15926950,
+        908245,
+        766584,
+        659959,
+        753534
+      ],
+      "sp": 5,
+      "yg": 13.644,
+      "pearl": 21.944,
+      "wish": 6,
+      "mmr": 249,
+      "points": 174,
+      "cb": [
+        40,
+        40,
+        50,
+        70
+      ],
+      "god": 3,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        8.9138,
+        8.9138
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "Aha skill -> YG (extra)",
+      "phase": 1,
+      "remaining": 74958952,
+      "hp": [
+        2489,
+        3106,
+        3044,
+        3569
+      ],
+      "enemy": [
+        15762432,
+        782729,
+        638376,
+        559763,
+        625326
+      ],
+      "sp": 5,
+      "yg": 13.644,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 249,
+      "points": 114,
+      "cb": [
+        40,
+        40,
+        50,
+        40
+      ],
+      "god": 3,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 646646,
+      "sources": {
+        "aha_skill": 223525,
+        "aha_extra": 114713,
+        "yg_boon": 66813,
+        "sw_box": 201328,
+        "sw_sword": 40266
+      },
+      "notes": [
+        "Sword"
+      ],
+      "queue": [
+        0.0,
+        47.3934,
+        8.9138,
+        8.9138
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "Turn SW",
+      "phase": 1,
+      "remaining": 74958952,
+      "hp": [
+        2489,
+        3106,
+        3044,
+        3569
+      ],
+      "enemy": [
+        15762432,
+        782729,
+        638376,
+        559763,
+        625326
+      ],
+      "sp": 5,
+      "yg": 13.644,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 249,
+      "points": 114,
+      "cb": [
+        40,
+        40,
+        50,
+        40
+      ],
+      "god": 3,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        8.9138,
+        8.9138
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 52.132701,
+      "action": "SW eba",
+      "phase": 1,
+      "remaining": 74504163,
+      "hp": [
+        2489,
+        3106,
+        3044,
+        3569
+      ],
+      "enemy": [
+        15307643,
+        433794,
+        254494,
+        217833,
+        276440
+      ],
+      "sp": 5,
+      "yg": 13.644,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 255,
+      "points": 120,
+      "cb": [
+        40,
+        40,
+        50,
+        40
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 1878422,
+      "sources": {
+        "sw_bounce": 699594,
+        "sw_box": 787034,
+        "sw_sword": 52531,
+        "sw_finisher": 292869,
+        "yg_boon": 46393
+      },
+      "notes": [
+        "Punchline bean",
+        "Sword",
+        "Punchline bean"
+      ],
+      "queue": [
+        54.0541,
+        47.3934,
+        8.9138,
+        8.9138
+      ],
+      "instant_in": 3.5466
+    },
+    {
+      "av": 54.112554,
+      "action": "Enemy event",
+      "phase": 1,
+      "remaining": 74504163,
+      "hp": [
+        2176,
+        2366,
+        2882,
+        3249
+      ],
+      "enemy": [
+        15307643,
+        433794,
+        254494,
+        217833,
+        276440
+      ],
+      "sp": 5,
+      "yg": 40.932,
+      "pearl": 33.888,
+      "wish": 7,
+      "mmr": 255,
+      "points": 120,
+      "cb": [
+        40,
+        40,
+        38.49,
+        40
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Asat",
+        "Mocked Gaze | YG 432 HP, +5% delay, +13.64 E",
+        "Existential Farce | SW 313 HP, +5% delay, +0.00 E, YG 308 HP, +10% delay, +13.64 E, Pearl 162 HP, +10% delay, +11.94 E, Aha 320 HP, +10% delay, +0.00 E"
+      ],
+      "queue": [
+        54.7769,
+        52.5225,
+        12.7479,
+        12.7479
+      ],
+      "instant_in": 1.5667
+    },
+    {
+      "av": 55.679287,
+      "action": "Scheduled Instant",
+      "phase": 1,
+      "remaining": 71581661,
+      "hp": [
+        2688,
+        2878,
+        3394,
+        3761
+      ],
+      "enemy": [
+        12385141,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 49.86,
+      "wish": 8,
+      "mmr": 295,
+      "points": 0,
+      "cb": [
+        160,
+        160,
+        50,
+        160
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 4105063,
+      "sources": {
+        "yg_instant": 892215,
+        "yg_bounce": 177928,
+        "pearl_proc": 276890,
+        "yg_boon": 95185,
+        "sw_instant": 1854581,
+        "aha_instant": 99294,
+        "aha_true": 708969
+      },
+      "notes": [
+        "Kill credit YG +5",
+        "Kill credit YG +5",
+        "Kill credit YG +5",
+        "Kill credit SW +5"
+      ],
+      "queue": [
+        53.2102,
+        50.9558,
+        11.1812,
+        11.1812
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 65.876153,
+      "action": "Enemy event",
+      "phase": 1,
+      "remaining": 71581661,
+      "hp": [
+        2688,
+        2878,
+        3394,
+        3761
+      ],
+      "enemy": [
+        12385141,
+        1537100,
+        1537100,
+        1537100,
+        1537100
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 49.86,
+      "wish": 8,
+      "mmr": 295,
+      "points": 0,
+      "cb": [
+        160,
+        160,
+        50,
+        160
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Take the Stage",
+        "Comediologists +4"
+      ],
+      "queue": [
+        43.0133,
+        40.7589,
+        0.9843,
+        0.9843
+      ],
+      "instant_in": 45.4824
+    },
+    {
+      "av": 66.860465,
+      "action": "Turn Pearl",
+      "phase": 1,
+      "remaining": 71581661,
+      "hp": [
+        2688,
+        2878,
+        3394,
+        3761
+      ],
+      "enemy": [
+        12385141,
+        1537100,
+        1537100,
+        1537100,
+        1537100
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 49.86,
+      "wish": 8,
+      "mmr": 295,
+      "points": 0,
+      "cb": [
+        160,
+        160,
+        50,
+        160
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        42.029,
+        39.7746,
+        0.0,
+        0.0
+      ],
+      "instant_in": 44.4981
+    },
+    {
+      "av": 66.860465,
+      "action": "Pearl eba",
+      "phase": 1,
+      "remaining": 71456227,
+      "hp": [
+        3301,
+        4104,
+        4007,
+        4374
+      ],
+      "enemy": [
+        12259707,
+        1406597,
+        1402930,
+        1405433,
+        1411666
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 85.692,
+      "wish": 8,
+      "mmr": 295,
+      "points": 0,
+      "cb": [
+        160,
+        160,
+        50,
+        160
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 647207,
+      "sources": {
+        "pearl_eba": 17529,
+        "pearl_extra": 21555,
+        "pearl_copy": 558530,
+        "pearl_proc": 40858,
+        "yg_boon": 8736
+      },
+      "notes": [],
+      "queue": [
+        42.029,
+        39.7746,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 44.4981
+    },
+    {
+      "av": 66.860465,
+      "action": "Turn Aha",
+      "phase": 1,
+      "remaining": 71456227,
+      "hp": [
+        3301,
+        4104,
+        4007,
+        4374
+      ],
+      "enemy": [
+        12259707,
+        1406597,
+        1402930,
+        1405433,
+        1411666
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 85.692,
+      "wish": 8,
+      "mmr": 295,
+      "points": 0,
+      "cb": [
+        160,
+        160,
+        50,
+        160
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        42.029,
+        39.7746,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 44.4981
+    },
+    {
+      "av": 66.860465,
+      "action": "Aha skill -> SW",
+      "phase": 1,
+      "remaining": 71011733,
+      "hp": [
+        3301,
+        4104,
+        4007,
+        4374
+      ],
+      "enemy": [
+        11815213,
+        1138404,
+        1097980,
+        1137240,
+        1143473
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 85.692,
+      "wish": 9,
+      "mmr": 295,
+      "points": 0,
+      "cb": [
+        160,
+        160,
+        50,
+        140
+      ],
+      "god": 2,
+      "ascend": 0,
+      "himeko": 0.0,
+      "damage": 1554025,
+      "sources": {
+        "aha_skill": 459463,
+        "aha_extra": 463950,
+        "yg_boon": 129547,
+        "sw_box": 417555,
+        "sw_sword": 83511
+      },
+      "notes": [
+        "Sword"
+      ],
+      "queue": [
+        42.029,
+        39.7746,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 44.4981
+    },
+    {
+      "av": 66.860465,
+      "action": "Aha ult",
+      "phase": 1,
+      "remaining": 70460153,
+      "hp": [
+        3301,
+        4104,
+        4007,
+        4374
+      ],
+      "enemy": [
+        11263632,
+        459535,
+        546399,
+        585659,
+        665436
+      ],
+      "sp": 5,
+      "yg": 68.22,
+      "pearl": 175.692,
+      "wish": 1,
+      "mmr": 300,
+      "points": 30,
+      "cb": [
+        160,
+        160,
+        50,
+        140
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 2811646,
+      "sources": {
+        "aha_ult": 2121463,
+        "aha_bounce": 636439,
+        "yg_boon": 53744
+      },
+      "notes": [],
+      "queue": [
+        42.029,
+        39.7746,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 33.3623
+    },
+    {
+      "av": 100.222717,
+      "action": "Scheduled Instant",
+      "phase": 1,
+      "remaining": 68688978,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        9492457,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 180,
+      "wish": 3,
+      "mmr": 329,
+      "points": 3,
+      "cb": [
+        190,
+        190,
+        75,
+        170
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 4028205,
+      "sources": {
+        "yg_instant": 495027,
+        "yg_bounce": 99005,
+        "pearl_proc": 1103808,
+        "yg_boon": 129348,
+        "sw_instant": 1406435,
+        "aha_instant": 69668,
+        "aha_true": 724913
+      },
+      "notes": [
+        "Kill credit SW +5",
+        "Kill credit SW +5",
+        "Kill credit SW +5",
+        "Kill credit SW +5"
+      ],
+      "queue": [
+        8.6667,
+        6.4124,
+        24.7773,
+        24.7773
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "Pearl ult -> SW",
+      "phase": 1,
+      "remaining": 68688978,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        9492457,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 3,
+      "mmr": 329,
+      "points": 3,
+      "cb": [
+        190,
+        190,
+        75,
+        170
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        6.4124,
+        24.7773,
+        24.7773
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "Extra turn SW",
+      "phase": 1,
+      "remaining": 68688978,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        9492457,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 5,
+      "mmr": 395,
+      "points": 63,
+      "cb": [
+        220,
+        190,
+        75,
+        170
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        6.4124,
+        24.7773,
+        24.7773
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "SW eba (extra)",
+      "phase": 1,
+      "remaining": 63301947,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        4105427,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 5,
+      "mmr": 401,
+      "points": 15,
+      "cb": [
+        193,
+        190,
+        75,
+        170
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 5387031,
+      "sources": {
+        "sw_bounce": 2001598,
+        "sw_box": 2251777,
+        "sw_sword": 150260,
+        "sw_finisher": 837140,
+        "yg_boon": 146255
+      },
+      "notes": [
+        "Punchline bean",
+        "Sword",
+        "Punchline bean"
+      ],
+      "queue": [
+        0.0,
+        6.4124,
+        24.7773,
+        24.7773
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "Turn SW",
+      "phase": 1,
+      "remaining": 63301947,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        4105427,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 6,
+      "mmr": 401,
+      "points": 15,
+      "cb": [
+        193,
+        190,
+        75,
+        170
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        6.4124,
+        24.7773,
+        24.7773
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "SW eba",
+      "phase": 2,
+      "remaining": 59196520,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        18109834,
+        1537100,
+        1537100,
+        1537100,
+        1537100
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 6,
+      "mmr": 404,
+      "points": 18,
+      "cb": [
+        193,
+        190,
+        75,
+        170
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 4105427,
+      "sources": {
+        "sw_bounce": 1914602,
+        "sw_box": 2047368,
+        "sw_sword": 143458
+      },
+      "notes": [
+        "Sword",
+        "Punchline bean",
+        "Sword",
+        "Phase 2, 18109834 HP",
+        "Comediologists +4"
+      ],
+      "queue": [
+        54.0541,
+        6.4124,
+        24.7773,
+        24.7773
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "dice instant",
+      "phase": 2,
+      "remaining": 59196520,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        18109834,
+        1537100,
+        1537100,
+        1537100,
+        1537100
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 6,
+      "mmr": 404,
+      "points": 18,
+      "cb": [
+        193,
+        190,
+        75.0,
+        170
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "dice instant",
+        "Die backlash | SW 0 HP, +5% delay, +0.00 E, YG 0 HP, +5% delay, +0.00 E, Pearl 0 HP, +5% delay, +0.00 E, Aha 0 HP, +10% delay, +0.00 E"
+      ],
+      "queue": [
+        56.7568,
+        8.782,
+        27.6843,
+        30.5912
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "SW EBA continuation",
+      "phase": 2,
+      "remaining": 59049853,
+      "hp": [
+        3461,
+        4613,
+        4329,
+        4883
+      ],
+      "enemy": [
+        17963167,
+        1537100,
+        1537100,
+        1537100,
+        1537100
+      ],
+      "sp": 5,
+      "yg": 75.042,
+      "pearl": 5.972,
+      "wish": 6,
+      "mmr": 0,
+      "points": 18,
+      "cb": [
+        193,
+        190,
+        75.0,
+        170
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 146667,
+      "sources": {
+        "sw_finisher": 0,
+        "yg_boon": 146667
+      },
+      "notes": [],
+      "queue": [
+        56.7568,
+        8.782,
+        27.6843,
+        30.5912
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 100.222717,
+      "action": "Bonus Instant 20",
+      "phase": 2,
+      "remaining": 58640141,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5392
+      ],
+      "enemy": [
+        17553455,
+        1086655,
+        1155601,
+        1100902,
+        1137368
+      ],
+      "sp": 5,
+      "yg": 81.864,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 39,
+      "points": 18,
+      "cb": [
+        213,
+        210,
+        75,
+        190
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 2077586,
+      "sources": {
+        "yg_instant": 440629,
+        "yg_bounce": 91165,
+        "pearl_proc": 867309,
+        "yg_boon": 108206,
+        "aha_instant": 310060,
+        "aha_true": 260217
+      },
+      "notes": [],
+      "queue": [
+        56.7568,
+        8.782,
+        27.6843,
+        30.5912
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 109.004739,
+      "action": "Turn YG",
+      "phase": 2,
+      "remaining": 58640141,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5392
+      ],
+      "enemy": [
+        17553455,
+        1086655,
+        1155601,
+        1100902,
+        1137368
+      ],
+      "sp": 5,
+      "yg": 81.864,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 39,
+      "points": 18,
+      "cb": [
+        213,
+        210,
+        75,
+        190
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        47.9747,
+        0.0,
+        18.9022,
+        21.8092
+      ],
+      "instant_in": 46.8973
+    },
+    {
+      "av": 109.004739,
+      "action": "YG basic -> boss",
+      "phase": 2,
+      "remaining": 58592007,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5392
+      ],
+      "enemy": [
+        17505321,
+        1084959,
+        1155601,
+        1100902,
+        1137368
+      ],
+      "sp": 5,
+      "yg": 122.795,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 42,
+      "points": 21,
+      "cb": [
+        213,
+        210,
+        75,
+        190
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 49830,
+      "sources": {
+        "yg_basic": 4240,
+        "yg_adjacent": 1696,
+        "yg_boon": 43894
+      },
+      "notes": [],
+      "queue": [
+        47.9747,
+        47.3934,
+        18.9022,
+        21.8092
+      ],
+      "instant_in": 46.8973
+    },
+    {
+      "av": 127.906977,
+      "action": "Turn Pearl",
+      "phase": 2,
+      "remaining": 58592007,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5392
+      ],
+      "enemy": [
+        17505321,
+        1084959,
+        1155601,
+        1100902,
+        1137368
+      ],
+      "sp": 5,
+      "yg": 122.795,
+      "pearl": 21.944,
+      "wish": 7,
+      "mmr": 42,
+      "points": 21,
+      "cb": [
+        213,
+        210,
+        75,
+        190
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        29.0725,
+        28.4911,
+        0.0,
+        2.907
+      ],
+      "instant_in": 27.995
+    },
+    {
+      "av": 127.906977,
+      "action": "Pearl eba",
+      "phase": 2,
+      "remaining": 58365781,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        17279095,
+        834444,
+        929375,
+        842051,
+        906073
+      ],
+      "sp": 5,
+      "yg": 122.795,
+      "pearl": 57.776,
+      "wish": 7,
+      "mmr": 42,
+      "points": 21,
+      "cb": [
+        213,
+        210,
+        75,
+        190
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 1193114,
+      "sources": {
+        "pearl_eba": 22598,
+        "pearl_extra": 17718,
+        "pearl_copy": 1053706,
+        "pearl_proc": 66468,
+        "yg_boon": 32625
+      },
+      "notes": [],
+      "queue": [
+        29.0725,
+        28.4911,
+        58.1395,
+        2.907
+      ],
+      "instant_in": 27.995
+    },
+    {
+      "av": 130.813953,
+      "action": "Turn Aha",
+      "phase": 2,
+      "remaining": 58365781,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        17279095,
+        834444,
+        929375,
+        842051,
+        906073
+      ],
+      "sp": 5,
+      "yg": 122.795,
+      "pearl": 57.776,
+      "wish": 7,
+      "mmr": 42,
+      "points": 21,
+      "cb": [
+        213,
+        210,
+        75,
+        190
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        26.1655,
+        25.5842,
+        55.2326,
+        0.0
+      ],
+      "instant_in": 25.0881
+    },
+    {
+      "av": 130.813953,
+      "action": "Aha skill -> SW",
+      "phase": 2,
+      "remaining": 58160510,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        17073824,
+        629173,
+        664388,
+        636780,
+        700802
+      ],
+      "sp": 5,
+      "yg": 122.795,
+      "pearl": 57.776,
+      "wish": 8,
+      "mmr": 52,
+      "points": 31,
+      "cb": [
+        213,
+        210,
+        75,
+        50
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 1086070,
+      "sources": {
+        "aha_skill": 598889,
+        "aha_extra": 427466,
+        "yg_boon": 59715
+      },
+      "notes": [],
+      "queue": [
+        26.1655,
+        25.5842,
+        55.2326,
+        58.1395
+      ],
+      "instant_in": 25.0881
+    },
+    {
+      "av": 145.586535,
+      "action": "Enemy event",
+      "phase": 2,
+      "remaining": 58160510,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        17073824,
+        629173,
+        664388,
+        636780,
+        700802
+      ],
+      "sp": 5,
+      "yg": 129.617,
+      "pearl": 63.748,
+      "wish": 8,
+      "mmr": 52,
+      "points": 31,
+      "cb": [
+        213,
+        210,
+        75.0,
+        50
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Comedian Ensemble",
+        "Punchline Analysis | SW 0 HP, +10% delay, +0.00 E, YG 0 HP, +10% delay, +6.82 E, Pearl 0 HP, +5% delay, +5.97 E, Aha 0 HP, +10% delay, +0.00 E"
+      ],
+      "queue": [
+        16.7983,
+        15.5509,
+        43.367,
+        49.1809
+      ],
+      "instant_in": 10.3155
+    },
+    {
+      "av": 154.335271,
+      "action": "Enemy event",
+      "phase": 2,
+      "remaining": 58160510,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        17073824,
+        629173,
+        664388,
+        636780,
+        700802
+      ],
+      "sp": 5,
+      "yg": 129.617,
+      "pearl": 63.748,
+      "wish": 8,
+      "mmr": 52,
+      "points": 31,
+      "cb": [
+        213,
+        210,
+        75.0,
+        50
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Asat",
+        "Mocked Gaze | SW 0 HP, +5% delay, +0.00 E",
+        "Meme Setup"
+      ],
+      "queue": [
+        10.7523,
+        6.8022,
+        34.6182,
+        40.4322
+      ],
+      "instant_in": 1.5667
+    },
+    {
+      "av": 155.902004,
+      "action": "Scheduled Instant",
+      "phase": 2,
+      "remaining": 57783571,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        16696885,
+        181480,
+        209653,
+        241760,
+        326482
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 79.72,
+      "wish": 9,
+      "mmr": 96,
+      "points": 3,
+      "cb": [
+        244,
+        241,
+        75,
+        81
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 2048707,
+      "sources": {
+        "yg_instant": 500246,
+        "yg_bounce": 96599,
+        "pearl_proc": 702294,
+        "yg_boon": 112388,
+        "aha_instant": 352012,
+        "aha_true": 285168
+      },
+      "notes": [],
+      "queue": [
+        9.1856,
+        5.2354,
+        33.0515,
+        38.8654
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 155.902004,
+      "action": "SW ult",
+      "phase": 2,
+      "remaining": 57783571,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        16696885,
+        181480,
+        209653,
+        241760,
+        326482
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 169.72,
+      "wish": 9,
+      "mmr": 116,
+      "points": 3,
+      "cb": [
+        244,
+        241,
+        75,
+        81
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        5.2354,
+        33.0515,
+        38.8654
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 155.902004,
+      "action": "meme 1",
+      "phase": 2,
+      "remaining": 57783571,
+      "hp": [
+        3150,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        16696885,
+        181480,
+        209653,
+        241760,
+        326482
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 169.72,
+      "wish": 9,
+      "mmr": 116,
+      "points": 3,
+      "cb": [
+        244,
+        241,
+        65.55,
+        81
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "meme 1",
+        "Meme 1 | SW 311 HP, +10% delay, +0.00 E, YG 370 HP, +5% delay, +0.00 E, Pearl 194 HP, +5% delay, +0.00 E, Aha 384 HP, +5% delay, +0.00 E"
+      ],
+      "queue": [
+        5.4054,
+        7.6051,
+        35.9585,
+        41.7724
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 157.506328,
+      "action": "Enemy event",
+      "phase": 2,
+      "remaining": 57783571,
+      "hp": [
+        3150,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        16696885,
+        181480,
+        209653,
+        241760,
+        326482
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 169.72,
+      "wish": 9,
+      "mmr": 116,
+      "points": 3,
+      "cb": [
+        244,
+        241,
+        65.55,
+        81
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Take the Stage",
+        "Comediologists +0"
+      ],
+      "queue": [
+        3.8011,
+        6.0008,
+        34.3541,
+        40.1681
+      ],
+      "instant_in": 54.075
+    },
+    {
+      "av": 161.30741,
+      "action": "Turn SW",
+      "phase": 2,
+      "remaining": 57783571,
+      "hp": [
+        3150,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        16696885,
+        181480,
+        209653,
+        241760,
+        326482
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 169.72,
+      "wish": 10,
+      "mmr": 116,
+      "points": 3,
+      "cb": [
+        244,
+        241,
+        70.55,
+        81
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        2.1997,
+        30.5531,
+        36.367
+      ],
+      "instant_in": 50.2739
+    },
+    {
+      "av": 161.30741,
+      "action": "SW eba",
+      "phase": 2,
+      "remaining": 54835074,
+      "hp": [
+        3150,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        13748388,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 169.72,
+      "wish": 10,
+      "mmr": 122,
+      "points": 9,
+      "cb": [
+        204,
+        241,
+        70.55,
+        81
+      ],
+      "god": 2,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 3907872,
+      "sources": {
+        "sw_bounce": 1327591,
+        "sw_box": 1522469,
+        "sw_sword": 101685,
+        "sw_finisher": 641052,
+        "pearl_proc": 197247,
+        "yg_boon": 117828
+      },
+      "notes": [
+        "Kill credit SW +5",
+        "Punchline bean",
+        "Kill credit SW +5",
+        "Kill credit SW +5",
+        "Kill credit SW +5",
+        "Sword",
+        "Punchline bean"
+      ],
+      "queue": [
+        54.0541,
+        2.1997,
+        30.5531,
+        36.367
+      ],
+      "instant_in": 50.2739
+    },
+    {
+      "av": 163.507109,
+      "action": "Turn YG",
+      "phase": 2,
+      "remaining": 54835074,
+      "hp": [
+        3150,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        13748388,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 136.439,
+      "pearl": 169.72,
+      "wish": 10,
+      "mmr": 122,
+      "points": 9,
+      "cb": [
+        204,
+        241,
+        75,
+        81
+      ],
+      "god": 2,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        51.8544,
+        0.0,
+        28.3534,
+        34.1673
+      ],
+      "instant_in": 48.0742
+    },
+    {
+      "av": 163.507109,
+      "action": "YG skill",
+      "phase": 2,
+      "remaining": 54216110,
+      "hp": [
+        3150,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        13129424,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 4,
+      "yg": 177.371,
+      "pearl": 169.72,
+      "wish": 10,
+      "mmr": 125,
+      "points": 12,
+      "cb": [
+        204,
+        221,
+        75,
+        81
+      ],
+      "god": 2,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 618965,
+      "sources": {
+        "sw_box": 417238,
+        "sw_sword": 83448,
+        "yg_boon": 118279
+      },
+      "notes": [
+        "Sword"
+      ],
+      "queue": [
+        51.8544,
+        47.3934,
+        28.3534,
+        34.1673
+      ],
+      "instant_in": 48.0742
+    },
+    {
+      "av": 179.967534,
+      "action": "Enemy event",
+      "phase": 2,
+      "remaining": 54216110,
+      "hp": [
+        3150,
+        4059,
+        3714,
+        4417
+      ],
+      "enemy": [
+        13129424,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 4,
+      "yg": 180,
+      "pearl": 180,
+      "wish": 10,
+      "mmr": 125,
+      "points": 12,
+      "cb": [
+        204,
+        221,
+        63.64,
+        81
+      ],
+      "god": 2,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "The Game Is On",
+        "The Game Is On | SW 0 HP, +5% delay, +0.00 E, YG 260 HP, +10% delay, +2.63 E, Pearl 421 HP, +5% delay, +10.28 E, Aha 833 HP, +5% delay, +0.00 E"
+      ],
+      "queue": [
+        38.0966,
+        35.6723,
+        14.7999,
+        20.6139
+      ],
+      "instant_in": 31.6138
+    },
+    {
+      "av": 179.967534,
+      "action": "Pearl ult -> SW",
+      "phase": 2,
+      "remaining": 54216110,
+      "hp": [
+        3150,
+        4059,
+        3714,
+        4417
+      ],
+      "enemy": [
+        13129424,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 4,
+      "yg": 180,
+      "pearl": 5.972,
+      "wish": 10,
+      "mmr": 125,
+      "points": 12,
+      "cb": [
+        204,
+        221,
+        75,
+        81
+      ],
+      "god": 2,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        21.8804,
+        35.6723,
+        14.7999,
+        20.6139
+      ],
+      "instant_in": 31.6138
+    },
+    {
+      "av": 179.967534,
+      "action": "Extra turn SW",
+      "phase": 2,
+      "remaining": 54216110,
+      "hp": [
+        3150,
+        4059,
+        3714,
+        4417
+      ],
+      "enemy": [
+        13129424,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 4,
+      "yg": 180,
+      "pearl": 5.972,
+      "wish": 10,
+      "mmr": 191,
+      "points": 72,
+      "cb": [
+        234,
+        221,
+        75,
+        81
+      ],
+      "god": 2,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        21.8804,
+        35.6723,
+        14.7999,
+        20.6139
+      ],
+      "instant_in": 31.6138
+    },
+    {
+      "av": 179.967534,
+      "action": "SW eba (extra)",
+      "phase": 2,
+      "remaining": 49774148,
+      "hp": [
+        3150,
+        4059,
+        3714,
+        4417
+      ],
+      "enemy": [
+        8687462,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 180,
+      "pearl": 5.972,
+      "wish": 10,
+      "mmr": 194,
+      "points": 21,
+      "cb": [
+        207,
+        221,
+        75,
+        81
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 4441961,
+      "sources": {
+        "sw_bounce": 1648996,
+        "sw_box": 1855121,
+        "sw_sword": 123675,
+        "sw_finisher": 689497,
+        "yg_boon": 124672
+      },
+      "notes": [
+        "SP bomb",
+        "Sword",
+        "Punchline bean"
+      ],
+      "queue": [
+        21.8804,
+        35.6723,
+        14.7999,
+        20.6139
+      ],
+      "instant_in": 31.6138
+    },
+    {
+      "av": 179.967534,
+      "action": "YG ult",
+      "phase": 2,
+      "remaining": 49774148,
+      "hp": [
+        3150,
+        4059,
+        3714,
+        4417
+      ],
+      "enemy": [
+        8687462,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 18.822,
+      "pearl": 5.972,
+      "wish": 10,
+      "mmr": 209,
+      "points": 36,
+      "cb": [
+        207,
+        221,
+        75,
+        81
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        21.8804,
+        35.6723,
+        14.7999,
+        20.6139
+      ],
+      "instant_in": 31.6138
+    },
+    {
+      "av": 179.967534,
+      "action": "Bonus Instant 20",
+      "phase": 2,
+      "remaining": 47408728,
+      "hp": [
+        3461,
+        4567,
+        4223,
+        4926
+      ],
+      "enemy": [
+        6322042,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 21.944,
+      "wish": 10,
+      "mmr": 233,
+      "points": 36,
+      "cb": [
+        227,
+        241,
+        75,
+        101
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 2365420,
+      "sources": {
+        "yg_instant": 75970,
+        "yg_bounce": 75970,
+        "pearl_proc": 353169,
+        "yg_boon": 235354,
+        "sw_instant": 1190105,
+        "aha_instant": 62012,
+        "aha_true": 372839
+      },
+      "notes": [],
+      "queue": [
+        21.8804,
+        35.6723,
+        14.7999,
+        20.6139
+      ],
+      "instant_in": 31.6138
+    },
+    {
+      "av": 194.767442,
+      "action": "Turn Pearl",
+      "phase": 2,
+      "remaining": 47408728,
+      "hp": [
+        3461,
+        4567,
+        4223,
+        4926
+      ],
+      "enemy": [
+        6322042,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 21.944,
+      "wish": 10,
+      "mmr": 233,
+      "points": 36,
+      "cb": [
+        227,
+        241,
+        75,
+        101
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        7.0805,
+        20.8724,
+        0.0,
+        5.814
+      ],
+      "instant_in": 16.8138
+    },
+    {
+      "av": 194.767442,
+      "action": "Aha ult",
+      "phase": 2,
+      "remaining": 46419997,
+      "hp": [
+        3461,
+        4567,
+        4223,
+        4926
+      ],
+      "enemy": [
+        5333311,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 21.944,
+      "wish": 2,
+      "mmr": 233,
+      "points": 36,
+      "cb": [
+        227,
+        241,
+        75,
+        101
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 988731,
+      "sources": {
+        "aha_ult": 370375,
+        "aha_bounce": 555562,
+        "yg_boon": 62794
+      },
+      "notes": [],
+      "queue": [
+        7.0805,
+        20.8724,
+        0.0,
+        5.814
+      ],
+      "instant_in": 5.678
+    },
+    {
+      "av": 194.767442,
+      "action": "Pearl skill",
+      "phase": 2,
+      "remaining": 45693148,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        4606462,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 4,
+      "yg": 25.644,
+      "pearl": 57.776,
+      "wish": 3,
+      "mmr": 233,
+      "points": 36,
+      "cb": [
+        227,
+        241,
+        75,
+        101
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 726849,
+      "sources": {
+        "sw_box": 493622,
+        "sw_sword": 98724,
+        "yg_boon": 134503
+      },
+      "notes": [
+        "Sword"
+      ],
+      "queue": [
+        7.0805,
+        20.8724,
+        58.1395,
+        5.814
+      ],
+      "instant_in": 5.678
+    },
+    {
+      "av": 200.445434,
+      "action": "Scheduled Instant",
+      "phase": 2,
+      "remaining": 42918092,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        1831406,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 73.748,
+      "wish": 4,
+      "mmr": 263,
+      "points": 3,
+      "cb": [
+        263,
+        277,
+        75,
+        137
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 2775056,
+      "sources": {
+        "yg_instant": 90651,
+        "yg_bounce": 90651,
+        "pearl_proc": 375292,
+        "yg_boon": 246458,
+        "sw_instant": 1458312,
+        "aha_instant": 73995,
+        "aha_true": 439698
+      },
+      "notes": [],
+      "queue": [
+        1.4025,
+        15.1944,
+        52.4615,
+        0.136
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 200.581395,
+      "action": "Turn Aha",
+      "phase": 2,
+      "remaining": 42918092,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        1831406,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 73.748,
+      "wish": 4,
+      "mmr": 263,
+      "points": 3,
+      "cb": [
+        263,
+        277,
+        75,
+        137
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        1.2666,
+        15.0584,
+        52.3256,
+        0.0
+      ],
+      "instant_in": 55.5433
+    },
+    {
+      "av": 200.581395,
+      "action": "Aha skill -> SW",
+      "phase": 2,
+      "remaining": 41836691,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        750005,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 73.748,
+      "wish": 5,
+      "mmr": 263,
+      "points": 3,
+      "cb": [
+        263,
+        277,
+        75,
+        87
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 1081401,
+      "sources": {
+        "aha_skill": 105135,
+        "aha_extra": 119447,
+        "yg_boon": 211805,
+        "sw_box": 537512,
+        "sw_sword": 107502
+      },
+      "notes": [
+        "Sword"
+      ],
+      "queue": [
+        1.2666,
+        15.0584,
+        52.3256,
+        58.1395
+      ],
+      "instant_in": 55.5433
+    },
+    {
+      "av": 201.84795,
+      "action": "Turn SW",
+      "phase": 2,
+      "remaining": 41836691,
+      "hp": [
+        3461,
+        4689,
+        4329,
+        5634
+      ],
+      "enemy": [
+        750005,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 73.748,
+      "wish": 6,
+      "mmr": 263,
+      "points": 3,
+      "cb": [
+        263,
+        277,
+        75,
+        87
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        13.7919,
+        51.059,
+        56.873
+      ],
+      "instant_in": 54.2768
+    },
+    {
+      "av": 201.84795,
+      "action": "meme 0",
+      "phase": 2,
+      "remaining": 41836691,
+      "hp": [
+        3086,
+        4319,
+        4135,
+        5250
+      ],
+      "enemy": [
+        750005,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 73.748,
+      "wish": 6,
+      "mmr": 263,
+      "points": 3,
+      "cb": [
+        263,
+        277,
+        65.07,
+        87
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "meme 0",
+        "Meme 0 | SW 375 HP, +10% delay, +0.00 E, YG 370 HP, +5% delay, +0.00 E, Pearl 194 HP, +5% delay, +0.00 E, Aha 384 HP, +10% delay, +0.00 E"
+      ],
+      "queue": [
+        5.4054,
+        16.1615,
+        53.966,
+        62.6869
+      ],
+      "instant_in": 54.2768
+    },
+    {
+      "av": 201.84795,
+      "action": "SW eba",
+      "phase": 3,
+      "remaining": 41086686,
+      "hp": [
+        2360,
+        3603,
+        3759,
+        4507
+      ],
+      "enemy": [
+        24901022,
+        1537100,
+        1537100,
+        1537100,
+        1537100
+      ],
+      "sp": 5,
+      "yg": 59.754,
+      "pearl": 97.636,
+      "wish": 6,
+      "mmr": 266,
+      "points": 6,
+      "cb": [
+        263,
+        277,
+        45.87,
+        87
+      ],
+      "god": 1,
+      "ascend": 2,
+      "himeko": 30.0,
+      "damage": 750005,
+      "sources": {
+        "sw_bounce": 614913,
+        "sw_box": 135091
+      },
+      "notes": [
+        "Punchline bean",
+        "Phase 3, 24901022 HP",
+        "Comediologists +4",
+        "Nihility's Joy | SW 313 HP, +5% delay, +0.00 E, YG 308 HP, +5% delay, +13.64 E, Pearl 162 HP, +5% delay, +11.94 E, Aha 320 HP, +10% delay, +0.00 E",
+        "Board-Clearing Ball Game | SW 413 HP, +5% delay, +0.00 E, YG 407 HP, +10% delay, +13.64 E, Pearl 214 HP, +5% delay, +11.94 E, Aha 423 HP, +10% delay, +0.00 E",
+        "SW global Firewall"
+      ],
+      "queue": [
+        59.4595,
+        23.2705,
+        59.78,
+        74.3148
+      ],
+      "instant_in": 54.2768
+    },
+    {
+      "av": 201.84795,
+      "action": "SW EBA continuation",
+      "phase": 3,
+      "remaining": 40046589,
+      "hp": [
+        2360,
+        3603,
+        3759,
+        4507
+      ],
+      "enemy": [
+        24006315,
+        766614,
+        857376,
+        819988,
+        876070
+      ],
+      "sp": 5,
+      "yg": 59.754,
+      "pearl": 97.636,
+      "wish": 6,
+      "mmr": 0,
+      "points": 9,
+      "cb": [
+        263,
+        277,
+        45.87,
+        87
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 32.0,
+      "damage": 3723059,
+      "sources": {
+        "sw_bounce": 1252508,
+        "sw_box": 1402061,
+        "sw_sword": 140206,
+        "sw_finisher": 781440,
+        "yg_boon": 146844
+      },
+      "notes": [
+        "Sword",
+        "Punchline bean"
+      ],
+      "queue": [
+        59.4595,
+        23.2705,
+        59.78,
+        74.3148
+      ],
+      "instant_in": 54.2768
+    },
+    {
+      "av": 225.118483,
+      "action": "Turn YG",
+      "phase": 3,
+      "remaining": 40046589,
+      "hp": [
+        2360,
+        3603,
+        3759,
+        4507
+      ],
+      "enemy": [
+        24006315,
+        766614,
+        857376,
+        819988,
+        876070
+      ],
+      "sp": 5,
+      "yg": 59.754,
+      "pearl": 97.636,
+      "wish": 6,
+      "mmr": 0,
+      "points": 9,
+      "cb": [
+        263,
+        277,
+        50.87,
+        87
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 50.616,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        36.1889,
+        0.0,
+        36.5094,
+        51.0443
+      ],
+      "instant_in": 31.0062
+    },
+    {
+      "av": 225.118483,
+      "action": "YG basic -> boss",
+      "phase": 3,
+      "remaining": 39985343,
+      "hp": [
+        2360,
+        3603,
+        3759,
+        4507
+      ],
+      "enemy": [
+        23953630,
+        764918,
+        857376,
+        819988,
+        876070
+      ],
+      "sp": 5,
+      "yg": 100.686,
+      "pearl": 97.636,
+      "wish": 6,
+      "mmr": 3,
+      "points": 12,
+      "cb": [
+        263,
+        87,
+        50.87,
+        87
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 52.616,
+      "damage": 54381,
+      "sources": {
+        "yg_basic": 4240,
+        "yg_adjacent": 1696,
+        "yg_boon": 48445
+      },
+      "notes": [],
+      "queue": [
+        36.1889,
+        47.3934,
+        36.5094,
+        51.0443
+      ],
+      "instant_in": 31.0062
+    },
+    {
+      "av": 228.904227,
+      "action": "Enemy event",
+      "phase": 3,
+      "remaining": 39985343,
+      "hp": [
+        2360,
+        3603,
+        3759,
+        4507
+      ],
+      "enemy": [
+        23953630,
+        764918,
+        857376,
+        819988,
+        876070
+      ],
+      "sp": 5,
+      "yg": 100.686,
+      "pearl": 97.636,
+      "wish": 6,
+      "mmr": 3,
+      "points": 12,
+      "cb": [
+        263,
+        87,
+        50.87,
+        87
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 55.645,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Gambit"
+      ],
+      "queue": [
+        32.4032,
+        43.6076,
+        32.7237,
+        47.2586
+      ],
+      "instant_in": 27.2205
+    },
+    {
+      "av": 228.904227,
+      "action": "dice instant",
+      "phase": 3,
+      "remaining": 39985343,
+      "hp": [
+        1985,
+        3233,
+        3565,
+        4122
+      ],
+      "enemy": [
+        23953630,
+        764918,
+        857376,
+        819988,
+        876070
+      ],
+      "sp": 5,
+      "yg": 100.686,
+      "pearl": 97.636,
+      "wish": 6,
+      "mmr": 3,
+      "points": 12,
+      "cb": [
+        263,
+        87,
+        40.94,
+        87
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 55.645,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "dice instant",
+        "Die backlash | SW 375 HP, +10% delay, +0.00 E, YG 370 HP, +5% delay, +0.00 E, Pearl 194 HP, +5% delay, +0.00 E, Aha 384 HP, +5% delay, +0.00 E"
+      ],
+      "queue": [
+        37.8086,
+        45.9773,
+        35.6307,
+        50.1655
+      ],
+      "instant_in": 27.2205
+    },
+    {
+      "av": 228.904227,
+      "action": "Bonus Instant 20",
+      "phase": 3,
+      "remaining": 39673504,
+      "hp": [
+        2491,
+        3740,
+        4071,
+        4628
+      ],
+      "enemy": [
+        23685382,
+        506405,
+        632901,
+        578494,
+        600205
+      ],
+      "sp": 5,
+      "yg": 107.508,
+      "pearl": 113.608,
+      "wish": 7,
+      "mmr": 42,
+      "points": 12,
+      "cb": [
+        283,
+        107,
+        60.94,
+        107
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 59.645,
+      "damage": 1268595,
+      "sources": {
+        "yg_instant": 0,
+        "yg_bounce": 82259,
+        "pearl_proc": 603033,
+        "yg_boon": 73510,
+        "aha_instant": 290694,
+        "aha_true": 219099
+      },
+      "notes": [],
+      "queue": [
+        37.8086,
+        45.9773,
+        35.6307,
+        50.1655
+      ],
+      "instant_in": 27.2205
+    },
+    {
+      "av": 241.931324,
+      "action": "Enemy event",
+      "phase": 3,
+      "remaining": 39673504,
+      "hp": [
+        1641,
+        2901,
+        3631,
+        3757
+      ],
+      "enemy": [
+        23685382,
+        506405,
+        632901,
+        578494,
+        600205
+      ],
+      "sp": 5,
+      "yg": 134.795,
+      "pearl": 137.495,
+      "wish": 7,
+      "mmr": 42,
+      "points": 12,
+      "cb": [
+        283,
+        107,
+        38.44,
+        107
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 70.067,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Asat",
+        "Triple Contempt | SW 438 HP, +10% delay, +0.00 E, YG 432 HP, +5% delay, +13.64 E, Pearl 227 HP, +10% delay, +11.94 E, Aha 448 HP, +10% delay, +0.00 E",
+        "Board-Clearing Ball Game | SW 413 HP, +5% delay, +0.00 E, YG 407 HP, +10% delay, +13.64 E, Pearl 214 HP, +5% delay, +11.94 E, Aha 423 HP, +5% delay, +0.00 E"
+      ],
+      "queue": [
+        32.8896,
+        40.0592,
+        31.3245,
+        45.8594
+      ],
+      "instant_in": 14.1934
+    },
+    {
+      "av": 247.211768,
+      "action": "Enemy event",
+      "phase": 3,
+      "remaining": 39673504,
+      "hp": [
+        1465,
+        2654,
+        3501,
+        3501
+      ],
+      "enemy": [
+        23685382,
+        506405,
+        632901,
+        578494,
+        600205
+      ],
+      "sp": 5,
+      "yg": 141.617,
+      "pearl": 143.467,
+      "wish": 7,
+      "mmr": 42,
+      "points": 12,
+      "cb": [
+        283,
+        107,
+        32.38,
+        107
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 74.291,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Comedian Ensemble",
+        "Punchline Analysis | SW 175 HP, +10% delay, +0.00 E, YG 247 HP, +5% delay, +6.82 E, Pearl 130 HP, +5% delay, +5.97 E, Aha 256 HP, +10% delay, +0.00 E"
+      ],
+      "queue": [
+        33.0146,
+        37.1484,
+        28.951,
+        46.3929
+      ],
+      "instant_in": 8.913
+    },
+    {
+      "av": 252.521914,
+      "action": "Enemy event",
+      "phase": 3,
+      "remaining": 39673504,
+      "hp": [
+        1465,
+        2654,
+        3501,
+        3501
+      ],
+      "enemy": [
+        23685382,
+        506405,
+        632901,
+        578494,
+        600205
+      ],
+      "sp": 5,
+      "yg": 141.617,
+      "pearl": 143.467,
+      "wish": 7,
+      "mmr": 42,
+      "points": 12,
+      "cb": [
+        283,
+        107,
+        32.38,
+        107
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 78.539,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Take the Stage",
+        "Comediologists +0"
+      ],
+      "queue": [
+        27.7044,
+        31.8383,
+        23.6409,
+        41.0827
+      ],
+      "instant_in": 3.6028
+    },
+    {
+      "av": 256.124722,
+      "action": "Scheduled Instant",
+      "phase": 3,
+      "remaining": 39311569,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        23374040,
+        130082,
+        314487,
+        260080,
+        281791
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 159.439,
+      "wish": 8,
+      "mmr": 60,
+      "points": 1,
+      "cb": [
+        295,
+        119,
+        44.38,
+        119
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 85.421,
+      "damage": 1642906,
+      "sources": {
+        "yg_instant": 367771,
+        "yg_bounce": 76091,
+        "pearl_proc": 657769,
+        "yg_boon": 73933,
+        "aha_instant": 259933,
+        "aha_true": 207409
+      },
+      "notes": [],
+      "queue": [
+        24.1016,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 256.124722,
+      "action": "SW ult",
+      "phase": 3,
+      "remaining": 39311569,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        23374040,
+        130082,
+        314487,
+        260080,
+        281791
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 180,
+      "wish": 8,
+      "mmr": 80,
+      "points": 1,
+      "cb": [
+        295,
+        119,
+        44.38,
+        119
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 85.421,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 256.124722,
+      "action": "Pearl ult -> SW",
+      "phase": 3,
+      "remaining": 39311569,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        23374040,
+        130082,
+        314487,
+        260080,
+        281791
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 5.972,
+      "wish": 8,
+      "mmr": 80,
+      "points": 1,
+      "cb": [
+        295,
+        119,
+        64.38,
+        119
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 85.421,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 256.124722,
+      "action": "Aha ult",
+      "phase": 3,
+      "remaining": 38178742,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        22399565,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 5.972,
+      "wish": 0,
+      "mmr": 80,
+      "points": 1,
+      "cb": [
+        295,
+        119,
+        64.38,
+        119
+      ],
+      "god": 3,
+      "ascend": 3,
+      "himeko": 87.421,
+      "damage": 1960916,
+      "sources": {
+        "aha_ult": 1358378,
+        "aha_bounce": 557906,
+        "yg_boon": 44632
+      },
+      "notes": [
+        "Kill credit Aha +5",
+        "Kill credit Aha +5",
+        "Kill credit Aha +5",
+        "Kill credit Aha +5"
+      ],
+      "queue": [
+        0.0,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 44.5434
+    },
+    {
+      "av": 256.124722,
+      "action": "Extra turn SW",
+      "phase": 3,
+      "remaining": 38178742,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        22399565,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 5.972,
+      "wish": 2,
+      "mmr": 146,
+      "points": 61,
+      "cb": [
+        325,
+        119,
+        69.38,
+        119
+      ],
+      "god": 3,
+      "ascend": 3,
+      "himeko": 87.421,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 44.5434
+    },
+    {
+      "av": 256.124722,
+      "action": "SW eba (extra)",
+      "phase": 3,
+      "remaining": 32391933,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        17421664,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 5.972,
+      "wish": 2,
+      "mmr": 149,
+      "points": 10,
+      "cb": [
+        298,
+        119,
+        69.38,
+        119
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 89.421,
+      "damage": 4977901,
+      "sources": {
+        "sw_bounce": 1731967,
+        "sw_box": 1948414,
+        "sw_sword": 259949,
+        "sw_finisher": 723418,
+        "pearl_proc": 222590,
+        "yg_boon": 91562
+      },
+      "notes": [
+        "Sword",
+        "Punchline bean",
+        "Sword"
+      ],
+      "queue": [
+        0.0,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 44.5434
+    },
+    {
+      "av": 256.124722,
+      "action": "Turn SW",
+      "phase": 3,
+      "remaining": 32391933,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        17421664,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 5.972,
+      "wish": 3,
+      "mmr": 149,
+      "points": 10,
+      "cb": [
+        298,
+        119,
+        74.38,
+        119
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 89.421,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 44.5434
+    },
+    {
+      "av": 256.124722,
+      "action": "SW eba",
+      "phase": 3,
+      "remaining": 27131724,
+      "hp": [
+        1972,
+        3160,
+        4007,
+        4007
+      ],
+      "enemy": [
+        12896754,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 148.439,
+      "pearl": 5.972,
+      "wish": 3,
+      "mmr": 155,
+      "points": 16,
+      "cb": [
+        94,
+        119,
+        74.38,
+        119
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 91.421,
+      "damage": 4524911,
+      "sources": {
+        "sw_bounce": 1692642,
+        "sw_box": 1904199,
+        "sw_sword": 127103,
+        "sw_finisher": 708727,
+        "yg_boon": 92239
+      },
+      "notes": [
+        "Punchline bean",
+        "Sword",
+        "Punchline bean"
+      ],
+      "queue": [
+        54.0541,
+        28.2355,
+        20.0381,
+        37.4799
+      ],
+      "instant_in": 44.5434
+    },
+    {
+      "av": 260.918185,
+      "action": "Enemy event",
+      "phase": 3,
+      "remaining": 27131724,
+      "hp": [
+        1972,
+        2900,
+        3587,
+        3174
+      ],
+      "enemy": [
+        12896754,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 29.86,
+      "wish": 3,
+      "mmr": 155,
+      "points": 16,
+      "cb": [
+        94,
+        119,
+        63.02,
+        119
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 95.256,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "The Game Is On",
+        "The Game Is On | SW 0 HP, +10% delay, +0.00 E, YG 260 HP, +10% delay, +27.29 E, Pearl 421 HP, +5% delay, +23.89 E, Aha 833 HP, +10% delay, +0.00 E"
+      ],
+      "queue": [
+        54.666,
+        28.1813,
+        18.1516,
+        38.5004
+      ],
+      "instant_in": 39.75
+    },
+    {
+      "av": 264.979264,
+      "action": "Enemy event",
+      "phase": 3,
+      "remaining": 27131724,
+      "hp": [
+        1972,
+        2900,
+        3587,
+        3174
+      ],
+      "enemy": [
+        12896754,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 29.86,
+      "wish": 3,
+      "mmr": 155,
+      "points": 16,
+      "cb": [
+        94,
+        119,
+        63.02,
+        119
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 98.505,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Formation",
+        "Meme Setup"
+      ],
+      "queue": [
+        50.6049,
+        24.1203,
+        14.0905,
+        34.4393
+      ],
+      "instant_in": 35.6889
+    },
+    {
+      "av": 279.069767,
+      "action": "Turn Pearl",
+      "phase": 3,
+      "remaining": 24918300,
+      "hp": [
+        1972,
+        2900,
+        3587,
+        3174
+      ],
+      "enemy": [
+        10683329,
+        10683329,
+        10683329,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 29.86,
+      "wish": 3,
+      "mmr": 155,
+      "points": 16,
+      "cb": [
+        94,
+        119,
+        68.02,
+        119
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 0.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [
+        "Void Slash, all three faces exposed",
+        "Party advanced"
+      ],
+      "queue": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Pearl eba",
+      "phase": 3,
+      "remaining": 23970429,
+      "hp": [
+        2578,
+        3506,
+        4193,
+        4386
+      ],
+      "enemy": [
+        9867957,
+        9867957,
+        9867957,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 65.692,
+      "wish": 4,
+      "mmr": 155,
+      "points": 16,
+      "cb": [
+        94,
+        119,
+        68.02,
+        119
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 2.0,
+      "damage": 815373,
+      "sources": {
+        "pearl_eba": 16969,
+        "pearl_extra": 22858,
+        "pearl_copy": 706380,
+        "pearl_proc": 36326,
+        "yg_boon": 32839
+      },
+      "notes": [],
+      "queue": [
+        0.0,
+        0.0,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Turn SW",
+      "phase": 3,
+      "remaining": 23970429,
+      "hp": [
+        2578,
+        3506,
+        4193,
+        4386
+      ],
+      "enemy": [
+        9867957,
+        9867957,
+        9867957,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 65.692,
+      "wish": 5,
+      "mmr": 155,
+      "points": 16,
+      "cb": [
+        94,
+        119,
+        73.02,
+        119
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 2.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        0.0,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "SW eba",
+      "phase": 3,
+      "remaining": 19219848,
+      "hp": [
+        2578,
+        3506,
+        4193,
+        4386
+      ],
+      "enemy": [
+        5781435,
+        5781435,
+        5781435,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 65.692,
+      "wish": 5,
+      "mmr": 0,
+      "points": 19,
+      "cb": [
+        0,
+        119,
+        73.02,
+        119
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 4.0,
+      "damage": 4086521,
+      "sources": {
+        "sw_bounce": 1471105,
+        "sw_box": 1654952,
+        "sw_sword": 220795,
+        "sw_finisher": 614443,
+        "yg_boon": 125226
+      },
+      "notes": [
+        "Sword",
+        "Punchline bean",
+        "Sword"
+      ],
+      "queue": [
+        54.0541,
+        0.0,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Turn YG",
+      "phase": 3,
+      "remaining": 19219848,
+      "hp": [
+        2578,
+        3506,
+        4193,
+        4386
+      ],
+      "enemy": [
+        5781435,
+        5781435,
+        5781435,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 175.727,
+      "pearl": 65.692,
+      "wish": 5,
+      "mmr": 0,
+      "points": 19,
+      "cb": [
+        0,
+        119,
+        75,
+        119
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 4.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        54.0541,
+        0.0,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "YG basic -> add 1",
+      "phase": 3,
+      "remaining": 19157373,
+      "hp": [
+        2578,
+        3506,
+        4193,
+        4386
+      ],
+      "enemy": [
+        5727694,
+        5727694,
+        5727694,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 180,
+      "pearl": 65.692,
+      "wish": 5,
+      "mmr": 3,
+      "points": 22,
+      "cb": [
+        0,
+        88,
+        75,
+        119
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 6.0,
+      "damage": 53741,
+      "sources": {
+        "yg_basic": 5736,
+        "yg_adjacent": 3824,
+        "yg_boon": 44182
+      },
+      "notes": [],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "YG ult",
+      "phase": 3,
+      "remaining": 19157373,
+      "hp": [
+        2578,
+        3506,
+        4193,
+        4386
+      ],
+      "enemy": [
+        5727694,
+        5727694,
+        5727694,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 18.822,
+      "pearl": 65.692,
+      "wish": 5,
+      "mmr": 18,
+      "points": 37,
+      "cb": [
+        0,
+        88,
+        75,
+        119
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 6.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Bonus Instant 20",
+      "phase": 3,
+      "remaining": 17554424,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        4348813,
+        4348813,
+        4348813,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 81.664,
+      "wish": 6,
+      "mmr": 57,
+      "points": 37,
+      "cb": [
+        20,
+        108,
+        75,
+        139
+      ],
+      "god": 0,
+      "ascend": 3,
+      "himeko": 10.0,
+      "damage": 1378881,
+      "sources": {
+        "yg_instant": 287762,
+        "yg_bounce": 95921,
+        "pearl_proc": 496511,
+        "yg_boon": 92125,
+        "aha_instant": 235925,
+        "aha_true": 170637
+      },
+      "notes": [],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Turn Aha",
+      "phase": 3,
+      "remaining": 17554424,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        4348813,
+        4348813,
+        4348813,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 81.664,
+      "wish": 6,
+      "mmr": 57,
+      "points": 37,
+      "cb": [
+        20,
+        108,
+        75,
+        139
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 10.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        0.0
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Aha skill -> SW",
+      "phase": 3,
+      "remaining": 16850679,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        3743440,
+        3743440,
+        3743440,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 81.664,
+      "wish": 7,
+      "mmr": 67,
+      "points": 47,
+      "cb": [
+        20,
+        108,
+        75,
+        52
+      ],
+      "god": 0,
+      "ascend": 2,
+      "himeko": 12.0,
+      "damage": 605372,
+      "sources": {
+        "aha_skill": 402374,
+        "aha_extra": 145027,
+        "yg_boon": 57972
+      },
+      "notes": [],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "SW ult",
+      "phase": 3,
+      "remaining": 16850679,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        3743440,
+        3743440,
+        3743440,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 171.664,
+      "wish": 7,
+      "mmr": 87,
+      "points": 47,
+      "cb": [
+        20,
+        108,
+        75,
+        52
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 12.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Turn SW",
+      "phase": 3,
+      "remaining": 16850679,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        3743440,
+        3743440,
+        3743440,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 171.664,
+      "wish": 8,
+      "mmr": 87,
+      "points": 47,
+      "cb": [
+        20,
+        108,
+        75,
+        52
+      ],
+      "god": 3,
+      "ascend": 2,
+      "himeko": 12.0,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 21.5984
+    },
+    {
+      "av": 279.069767,
+      "action": "Aha ult",
+      "phase": 3,
+      "remaining": 14911032,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        2074927,
+        2074927,
+        2074927,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 171.664,
+      "wish": 0,
+      "mmr": 87,
+      "points": 47,
+      "cb": [
+        20,
+        108,
+        75,
+        52
+      ],
+      "god": 3,
+      "ascend": 3,
+      "himeko": 14.0,
+      "damage": 1668513,
+      "sources": {
+        "aha_ult": 1073694,
+        "aha_bounce": 536847,
+        "yg_boon": 57972
+      },
+      "notes": [],
+      "queue": [
+        0.0,
+        47.3934,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 10.4625
+    },
+    {
+      "av": 279.069767,
+      "action": "SW eba",
+      "phase": 3,
+      "remaining": 12498930,
+      "hp": [
+        3084,
+        4012,
+        4329,
+        4893
+      ],
+      "enemy": [
+        12498930,
+        12498930,
+        12498930,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 25.644,
+      "pearl": 171.664,
+      "wish": 0,
+      "mmr": 93,
+      "points": 53,
+      "cb": [
+        20,
+        108,
+        75,
+        52
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 16.0,
+      "damage": 2074927,
+      "sources": {
+        "sw_bounce": 687254,
+        "sw_box": 773150,
+        "sw_sword": 51612,
+        "sw_finisher": 287876,
+        "pearl_proc": 275034
+      },
+      "notes": [
+        "Punchline bean",
+        "Sword",
+        "Punchline bean",
+        "Voracity refill 1, 12498930 HP"
+      ],
+      "queue": [
+        54.0541,
+        47.3934,
+        58.1395,
+        58.1395
+      ],
+      "instant_in": 10.4625
+    },
+    {
+      "av": 289.532294,
+      "action": "Scheduled Instant",
+      "phase": 3,
+      "remaining": 4590896,
+      "hp": [
+        3461,
+        4518,
+        4329,
+        5399
+      ],
+      "enemy": [
+        4590896,
+        4590896,
+        4590896,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 180,
+      "wish": 2,
+      "mmr": 148,
+      "points": 5,
+      "cb": [
+        73,
+        161,
+        75,
+        105
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 30.37,
+      "damage": 4114074,
+      "sources": {
+        "yg_instant": 395796,
+        "yg_bounce": 131932,
+        "pearl_proc": 703971,
+        "yg_boon": 202533,
+        "sw_instant": 1715116,
+        "aha_instant": 324498,
+        "aha_true": 640227
+      },
+      "notes": [],
+      "queue": [
+        43.5915,
+        36.9308,
+        47.677,
+        47.677
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 289.532294,
+      "action": "Pearl ult -> SW",
+      "phase": 3,
+      "remaining": 4590896,
+      "hp": [
+        3461,
+        4518,
+        4329,
+        5399
+      ],
+      "enemy": [
+        4590896,
+        4590896,
+        4590896,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 5.972,
+      "wish": 2,
+      "mmr": 148,
+      "points": 5,
+      "cb": [
+        73,
+        161,
+        75,
+        105
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 30.37,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        27.3753,
+        36.9308,
+        47.677,
+        47.677
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 289.532294,
+      "action": "Extra turn SW",
+      "phase": 3,
+      "remaining": 4590896,
+      "hp": [
+        3461,
+        4518,
+        4329,
+        5399
+      ],
+      "enemy": [
+        4590896,
+        4590896,
+        4590896,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 5.972,
+      "wish": 4,
+      "mmr": 214,
+      "points": 65,
+      "cb": [
+        103,
+        161,
+        75,
+        105
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 30.37,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        27.3753,
+        36.9308,
+        47.677,
+        47.677
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 289.532294,
+      "action": "SW eba (extra)",
+      "phase": 3,
+      "remaining": 4830162,
+      "hp": [
+        3461,
+        4518,
+        4329,
+        5399
+      ],
+      "enemy": [
+        4830162,
+        4830162,
+        4830162,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 5.972,
+      "wish": 4,
+      "mmr": 217,
+      "points": 14,
+      "cb": [
+        76,
+        161,
+        75,
+        105
+      ],
+      "god": 2,
+      "ascend": 3,
+      "himeko": 32.37,
+      "damage": 2326142,
+      "sources": {
+        "sw_bounce": 1080434,
+        "sw_box": 1122932,
+        "sw_sword": 122777
+      },
+      "notes": [
+        "Sword",
+        "Punchline bean",
+        "Voracity refill 2, 4830162 HP"
+      ],
+      "queue": [
+        27.3753,
+        36.9308,
+        47.677,
+        47.677
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 289.532294,
+      "action": "SW EBA continuation",
+      "phase": 3,
+      "remaining": 1090091,
+      "hp": [
+        3461,
+        4518,
+        4329,
+        5399
+      ],
+      "enemy": [
+        1090091,
+        1090091,
+        1090091,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 5.972,
+      "wish": 4,
+      "mmr": 217,
+      "points": 14,
+      "cb": [
+        76,
+        161,
+        75,
+        105
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 34.37,
+      "damage": 1897154,
+      "sources": {
+        "sw_bounce": 491752,
+        "sw_box": 542374,
+        "sw_sword": 108475,
+        "sw_finisher": 602637,
+        "yg_boon": 151916
+      },
+      "notes": [
+        "Sword"
+      ],
+      "queue": [
+        27.3753,
+        36.9308,
+        47.677,
+        47.677
+      ],
+      "instant_in": 55.6793
+    },
+    {
+      "av": 300,
+      "action": "Deadline",
+      "phase": 3,
+      "remaining": 1090091,
+      "hp": [
+        3461,
+        4518,
+        4329,
+        5399
+      ],
+      "enemy": [
+        1090091,
+        1090091,
+        1090091,
+        0,
+        0
+      ],
+      "sp": 5,
+      "yg": 32.466,
+      "pearl": 5.972,
+      "wish": 4,
+      "mmr": 217,
+      "points": 14,
+      "cb": [
+        76,
+        161,
+        75,
+        105
+      ],
+      "god": 1,
+      "ascend": 3,
+      "himeko": 42.744,
+      "damage": 0,
+      "sources": {},
+      "notes": [],
+      "queue": [
+        16.9076,
+        26.4631,
+        37.2093,
+        37.2093
+      ],
+      "instant_in": 45.2116
+    }
+  ]
+}
