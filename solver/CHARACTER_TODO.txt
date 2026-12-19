@@ -1,18 +1,22 @@
 HSR 4.7 Bilevel Optimizer — Full-Kit Character Modeling TODO
 =============================================================
 
-Modeled (11 from list + Tingyun):
-- [x] Aeon ★ Aha
-- [x] Aventurine • Waveflair (needs frame-by-frame damage verification)
-- [x] Evanescia
-- [x] Himeko • Nova (needs sig cone + frame-by-frame damage verification)
-- [x] March 7th • Hunt
-- [x] Pearl
-- [x] Robin • Summeretto (needs frame-by-frame damage verification)
-- [x] Silver Wolf LV.999
-- [x] Sparxie
-- [x] Tribbie
-- [x] Yao Guang
+Requirement:
+- "Full kit" MUST include complete E0–E6 Eidolons, all Traces/Innate Traces,
+  summons/memosprites/territories/assist skills, and signature Light Cones.
+
+Currently Modeled (11 from list + Tingyun — E3–E6 audit still needed on earlier units):
+- [x] Aeon ★ Aha (E0–E2 modeled; E3–E6 TODO)
+- [x] Aventurine • Waveflair (E0–E2 modeled; E3–E6 + damage verification TODO)
+- [x] Evanescia (E0–E1 modeled; E2–E6 TODO)
+- [x] Himeko • Nova (E0–E6 modeled; sig cone + damage verification TODO)
+- [x] March 7th • Hunt (E0–E2 modeled; E3–E6 TODO)
+- [x] Pearl (E0–E1 modeled; E2–E6 TODO)
+- [x] Robin • Summeretto (E0–E6 modeled; damage verification TODO)
+- [x] Silver Wolf LV.999 (E0–E2 modeled; E3–E6 TODO)
+- [x] Sparxie (E0 modeled; E1–E6 TODO)
+- [x] Tribbie (E0–E1 modeled; E2–E6 TODO)
+- [x] Yao Guang (E0–E1 modeled; E2–E6 TODO)
 
 Remaining TODO:
 - [ ] Acheron
