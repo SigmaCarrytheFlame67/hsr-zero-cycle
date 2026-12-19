@@ -63,7 +63,7 @@ ASSUMED = [
     "SW999 E2: buff extension covers Dreamlit, Pearl's buff, Certified and RES PEN timers only",
     "SW999 E1: 20% of MMR at Godmode exit is kept; Zone +20% DMG taken while Godmode is on",
     "Cosmic City: Enhanced Basic ATKs count toward the 3-Basic reset",
-    "Mushy: Elation DMG taken +10% lasts 2 enemy turns, refreshes, does not stack across wearers",
+    "Mushy: Elation DMG taken +10% lasts 2 enemy turns, refreshes, and stacks across wearers (verified in-game)",
 ]
 
 SKILL_LEVEL = {"Normal": 6, "MazeNormal": 1, "Maze": 1}

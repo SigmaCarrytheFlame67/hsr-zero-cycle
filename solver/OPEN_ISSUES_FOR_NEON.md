@@ -328,3 +328,22 @@ Steps: +165,175, +165,175, +165,175, +225,473.
      on Ult 3. No source found.
 - **Decisive in-game test:** hit the phase-2 boss with the same attack while it's "Raring to Go" and again after that
   ends but before it's broken. A ×1/0.9 = 1.111 difference means option 1. Also needed: the full "Raring to Go" text.
+
+
+---
+
+## Round 7 (2026-12-18): independent verification on SW999 / Yao Guang / Sparxie / Pearl run
+
+Checked the user's own King Pom-Pom Difficulty IV run (`Recording 2026-12-18 180350.mp4`, AS buff **Empire of Wealth**,
+Aha's Big Help Lv. 3) in `solver/sw999_pompom_check.py`:
+- **Phase 1 & Phase 2 broken hits** (SW999 Tech Box, Yao Guang Instant, Sparxie Instant, SW999 P1 Broken EBA + Big
+  Flipping Sword, SW999 P2 Broken `Honkai-DMG Demo` `459,972 × 6 = 2,759,832`) all match to **0.01%–0.04%**.
+- **Issue 2 independently confirmed:** at `4:28` (Phase 2 boss unbroken, Steadfast Safeguard up, Steam Wash over, same
+  debuff row as Phase 1), SW999's EBA Top Loot Box hits for `318,954` vs `285,292` with `×0.9` (**×1.118**), and
+  `316,991` with `×1.0` (**×1.006**). The Phase 2 unbroken boss consistently omits the `×0.9` unbroken toughness factor
+  across both teams.
+- **Additional rules confirmed:**
+  - **Mushy Shroomy's Adventures S5** stacks across wearers (Pearl + Sparxie = `+20%` Elation DMG taken).
+  - **Yao Guang's Zone** (`+20%` of Yao Guang's Elation) applies to Yao Guang herself (`1.43 × 1.20 = 1.716`).
+  - **Empire of Wealth** (`+10` Punchline / `+10` MMR) applies **before** `Honkai-DMG Demo` deals damage (`90 → 100`
+    MMR), whereas `True Ending Unlocked` (`+40` MMR) applies **after** (`100 → 140` MMR).
