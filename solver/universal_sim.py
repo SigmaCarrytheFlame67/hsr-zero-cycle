@@ -252,13 +252,14 @@ class UniversalSim:
         self.eva_party = 0.0
         self.eva_overflow = 0.0
         self.aha_wish = 5 if (self.aha_slot >= 0 and units[self.aha_slot].eidolon >= 1) else 0
+        self.aha_heal_used = False
         self.ascend = 0
         self.aha_threshold = False
         self.aha_cd_buff = 0
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
-        self.pearl_cb = 20 if self.pe_slot >= 0 else 0
+        self.pearl_cb = 0
         self.pearl_turn_cb = 0
         self.temp_cb_unit = -1
         self.temp_cb_amt = 0
@@ -323,16 +324,23 @@ class UniversalSim:
             return
         self.initialized = True
         for i in self.elation_slots:
-            if i != self.pe_slot:
-                self.gain_cb(i, 20)
+            self.gain_cb(i, 20)
+        if self.pe_slot >= 0:
+            self.gain_cb(self.pe_slot, 20)  # Pearl Technique (+20 CB -> feeds Eva Watch All Revels!)
         if self.n_elation > 0:
             self.gain_punchline(self.n_elation)
+        # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
+        if self.eva_slot >= 0:
+            self.gain_cb(self.eva_slot, 20)
         # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999
         if self.sw_slot >= 0 and self.tech_starter == self.sw_slot:
             self._top_loot_box(embedded=False, fixed_cb=99)
         if self.yg_slot >= 0:
             self.gain_punchline(3)
             self.gain_energy(self.yg_slot, 30.0)
+        # Aeon ★ Aha Technique: opening 20-Punchline Aha Instant at 0.0 AV!
+        if self.aha_slot >= 0:
+            self.do_instant(fixed=20)
         self._resolve_triggers()
 
     def _spawn_phase(self, phase: int):
@@ -626,6 +634,11 @@ class UniversalSim:
                 self.ruinous_sw_ready = True
             elif i == self.aha_slot:
                 self.aha_wish = max(self.aha_wish, 8)
+            elif i == self.eva_slot:
+                fill = max(0.0, u.max_energy - self.energy[i])
+                self.energy[i] = u.max_energy
+                if fill > 0:
+                    self.eva_fox_acc += min(240.0, fill)
             else:
                 self.energy[i] = u.max_energy
 
@@ -1014,8 +1027,11 @@ class UniversalSim:
                 self._post_attack_procs(i, live)
         elif i == self.aha_slot:
             self.aha_wish -= 8
+            self.aha_heal_used = False
             self.ascend = 3
             self.aha_gauge = max(0.0, self.aha_gauge - 2000.0)
+            if self.eva_slot >= 0:
+                self.gain_energy(self.eva_slot, 100.0, couple=False)
             if ban:
                 self.gain_punchline(ban)
             live = self.live_targets()
@@ -1075,7 +1091,7 @@ class UniversalSim:
                 self.points = max(0, self.points - self.temp_pl_amt)
                 self.temp_pl_amt = 0
             return
-        if i != self.pe_slot:
+        if i not in (self.pe_slot, self.eva_slot):
             self.cb_layers[i] = [[a, d - 1] for a, d in self.cb_layers[i] if d > 1]
         if self.respen[i] > 0:
             self.respen[i] -= 1
@@ -1298,6 +1314,9 @@ class UniversalSim:
                         self._deal_hit(i, t, 0.60, kind="elation", elem="Ice", points=pts_ar, stat_unit=self.archetype)
                 self._tally_adds(live, True)
                 self._post_attack_procs(i, live)
+                if self.aha_slot >= 0 and not self.aha_heal_used:
+                    self.aha_heal_used = True
+                    self.aha_wish = min(10, self.aha_wish + 1)
                 self._resolve_triggers()
             elif kind == "skill":
                 self.sp -= 1
