@@ -1719,7 +1719,7 @@ class UniversalSim:
                 self.gain_punchline(ban)
             if u.cone_name == "Rise and Sing":
                 self.sp = min(5, self.sp + 1)
-            tgt = self.waven_slot if self.waven_slot >= 0 else (0 if i != 0 else 1)
+            tgt = target if (0 <= target < 4 and target != i) else (self.waven_slot if self.waven_slot >= 0 else (0 if i != 0 else 1))
             self.robin_guest = tgt
             self.gauge[tgt] = 0.0  # 100% Action Advance!
             self.gain_energy(tgt, fixed=0.24 * self.units[tgt].max_energy)
@@ -1767,11 +1767,12 @@ class UniversalSim:
             if ban:
                 self.gain_punchline(ban)
             self.march_ult_buff = True
-            if self.boss_hp > 0:
+            etgt = self._resolve_enemy_target(target)
+            if etgt is not None:
                 self.march_swordplay = min(5, self.march_swordplay + 1)
-                self._deal_hit(i, "boss", 2.88, kind="ordinary", is_ult=True, tough_dmg=30.0)
-                self._tally_adds(["boss"], False)
-                self._post_attack_procs(i, ["boss"])
+                self._deal_hit(i, etgt, 2.88, kind="ordinary", is_ult=True, tough_dmg=30.0)
+                self._tally_adds([etgt], False)
+                self._post_attack_procs(i, [etgt])
         elif i == self.tribbie_slot:
             self.energy[i] = 0.0
             self.gain_energy(i, 5.0)
@@ -1790,7 +1791,7 @@ class UniversalSim:
             self.gain_energy(i, 5.0)
             if ban:
                 self.gain_punchline(ban)
-            tgt = self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1)
+            tgt = target if (0 <= target < 4 and target != i) else (self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1))
             self.tingyun_bene_target = tgt
             self.tingyun_ult_dmg = 2
             self.gain_energy(tgt, fixed=60.0 if u.eidolon >= 6 else 50.0)
@@ -1998,15 +1999,51 @@ class UniversalSim:
                 self._log(f"👾 ADD ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E, HP {self.ally_hp[hit_u]:.0f}/{self.ally_max_hp[hit_u]:.0f})")
                 self.ult_window = f"after {a.elem} add action"
 
+    def _enemy_target_options(self) -> list[int]:
+        """Return compact enemy target codes: -10 = King Pom-Pom, -11-k = alive add k."""
+        opts: list[int] = []
+        if self.boss_hp > 0:
+            opts.append(-10)
+        for idx, a in enumerate(self.adds):
+            if not a.dead:
+                opts.append(-11 - idx)
+        return opts or [-10]
+
+    def _resolve_enemy_target(self, code: int) -> str | Add | None:
+        if code == -10:
+            if self.boss_hp > 0:
+                return "boss"
+        elif code <= -11:
+            idx = -11 - code
+            if 0 <= idx < len(self.adds) and not self.adds[idx].dead:
+                return self.adds[idx]
+        lv = self.live_targets()
+        return lv[0] if lv else None
+
+    def _target_label(self, code: int, actor: int = -1) -> str:
+        if 0 <= code < 4 and code != actor:
+            return f" -> {self.units[code].name}"
+        if code == -10:
+            return " -> King Pom-Pom"
+        if code <= -11:
+            idx = -11 - code
+            if 0 <= idx < len(self.adds):
+                return f" -> {self.adds[idx].elem} Daybreak"
+        return ""
+
     def legal_actions(self) -> list[tuple]:
         acts: list[tuple] = []
         any_ult = False
+        e_opts = self._enemy_target_options()
         for i in range(4):
             if self.can_ult(i):
-                if i == self.pe_slot:
+                if i in (self.pe_slot, self.tingyun_slot, self.robin_slot):
                     for tgt in range(4):
                         if tgt != i:
                             acts.append(("ult", i, tgt))
+                elif i == self.march_slot:
+                    for et in e_opts[:3]:
+                        acts.append(("ult", i, et))
                 else:
                     acts.append(("ult", i, i))
                 any_ult = True
@@ -2022,7 +2059,8 @@ class UniversalSim:
             else:
                 if self.sp > 0:
                     acts.append(("skill", i, -1))
-                acts.append(("basic", i, -1))
+                for et in e_opts[:2]:
+                    acts.append(("basic", i, et))
         elif i == self.sp_slot:
             if self.thrill > 0 or self.sp > 0:
                 acts.append(("farm", i, 20))
@@ -2033,13 +2071,23 @@ class UniversalSim:
             else:
                 if self.sp > 0:
                     acts.append(("skill", i, -1))
-                acts.append(("basic", i, -1))
+                for et in e_opts[:2]:
+                    acts.append(("basic", i, et))
         elif i == self.march_slot and self.active_kind == "march_eba":
-            acts.append(("eba", i, -1))
+            for et in e_opts[:3]:
+                acts.append(("eba", i, et))
+        elif i in (self.tingyun_slot, self.march_slot):
+            if self.sp > 0:
+                for tgt in range(4):
+                    if tgt != i:
+                        acts.append(("skill", i, tgt))
+            for et in e_opts[:2]:
+                acts.append(("basic", i, et))
         else:
             if self.sp > 0:
                 acts.append(("skill", i, -1))
-            acts.append(("basic", i, -1))
+            for et in e_opts[:2]:
+                acts.append(("basic", i, et))
         # Himeko • Nova Territory: teammates can press Assist Skill (grants Extra Turn on March or E2+!)
         if self.himeko_slot >= 0 and i != self.himeko_slot and self.himeko_assist_uses[i] > 0 and self.active_kind != "himeko_assist":
             acts.append(("assist", i, -1))
@@ -2048,7 +2096,7 @@ class UniversalSim:
     def step(self, act: tuple):
         kind, u_idx, arg = act
         if kind == "ult":
-            tgt_s = f" -> {self.units[arg].name}" if arg != u_idx else ""
+            tgt_s = self._target_label(arg, actor=u_idx)
             self._log(f"⚡ ULT {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
             self.cast_ult(u_idx, target=arg)
             return
@@ -2069,7 +2117,8 @@ class UniversalSim:
         if kind == "farm":
             self._log(f"▶ {self.units[i].name}: {arg} Engagement Farming clicks + Bloom{tag}")
         else:
-            self._log(f"▶ {self.units[i].name} {kind.upper()}{tag}")
+            tgt_s = self._target_label(arg, actor=i)
+            self._log(f"▶ {self.units[i].name} {kind.upper()}{tgt_s}{tag}")
         live = self.live_targets()
 
         if live:
@@ -2169,13 +2218,17 @@ class UniversalSim:
                 hits = 6 if self.march_ult_buff else 4
                 self.march_ult_buff = False
                 self.march_shifu_cd = 2
+                etgt = self._resolve_enemy_target(arg)
                 for _ in range(hits):
-                    if self.boss_hp <= 0:
-                        break
+                    if etgt is None or (self.boss_hp <= 0 if etgt == "boss" else etgt.dead):
+                        etgt = self._resolve_enemy_target(-10)
+                        if etgt is None:
+                            break
                     self.march_swordplay = min(5, self.march_swordplay + 1)
-                    self._deal_hit(i, "boss", 1.12, kind="ordinary", original=2.0, tough_dmg=5.0)
-                self._tally_adds(["boss"], False)
-                self._post_attack_procs(i, ["boss"])
+                    self._deal_hit(i, etgt, 1.12, kind="ordinary", original=2.0, tough_dmg=5.0)
+                if etgt is not None:
+                    self._tally_adds([etgt], False)
+                    self._post_attack_procs(i, [etgt])
                 self._resolve_triggers()
             elif kind == "assist":
                 self.himeko_assist_uses[i] = max(0, self.himeko_assist_uses[i] - 1)
@@ -2238,11 +2291,11 @@ class UniversalSim:
                     self.himeko_assist_uses = [cap_a, cap_a, cap_a, cap_a]
                     self._himeko_assist_skill(caster=i)
                 elif i == self.march_slot:
-                    self.march_shifu = self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1)
+                    self.march_shifu = arg if (0 <= arg < 4 and arg != i) else (self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1))
                 elif i == self.tribbie_slot:
                     self.tribbie_num = 3
                 elif i == self.tingyun_slot:
-                    self.tingyun_bene_target = self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1)
+                    self.tingyun_bene_target = arg if (0 <= arg < 4 and arg != i) else (self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1))
                     self.tingyun_bene_turns = 3
                 elif i == self.dahlia_slot:
                     self.dahlia_zone = 3
@@ -2280,11 +2333,12 @@ class UniversalSim:
                     if self.city_basics >= 3:
                         self.city_ready, self.city_basics = True, 0
                 coef = self.units[i].skill_profile["basic_coef"]
-                self._deal_hit(i, live[0], coef, kind="ordinary", tough_dmg=10.0)
+                etgt = self._resolve_enemy_target(arg) or live[0]
+                self._deal_hit(i, etgt, coef, kind="ordinary", tough_dmg=10.0)
                 if i == self.sw_slot and self.cb(i) > 0:
-                    self._deal_hit(i, live[0], 0.40, kind="elation", points=self.cb(i))
-                self._tally_adds([live[0]], i == self.sw_slot and self.cb(i) > 0)
-                self._post_attack_procs(i, [live[0]])
+                    self._deal_hit(i, etgt, 0.40, kind="elation", points=self.cb(i))
+                self._tally_adds([etgt], i == self.sw_slot and self.cb(i) > 0)
+                self._post_attack_procs(i, [etgt])
                 self._resolve_triggers()
         self._end_turn(i, extra)
         self.ult_window = f"after {self.units[i].name}'s action (between turns)"
@@ -2545,7 +2599,8 @@ def run_bilevel_job(
         opt_speeds = bool(payload.get("optimize_speeds", True)) or any(u.auto_spd for u in units)
     width = max(8, min(64, int(payload.get("beam_width", 20))))
     verify_seeds = max(20, min(300, int(payload.get("verify_seeds", 100))))
-    top_k = max(1, min(50, int(payload.get("top_k", 5))))
+    raw_top_k = int(payload.get("top_k", 5))
+    top_k = 200 if raw_top_k <= 0 else max(1, min(200, raw_top_k))
     max_av = float(payload.get("max_av", 220.0))
 
     # Enter on SW999 if present (so Funky Munch Bean triggers), else slot 0

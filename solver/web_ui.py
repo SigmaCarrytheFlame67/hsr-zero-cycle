@@ -128,13 +128,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <label class="ctl">
     Top Clears
     <span style="display:flex;gap:4px;align-items:center;">
-      <select id="top_k_mode" style="width:94px">
+      <select id="top_k_mode" style="width:104px">
         <option value="1">Top 1</option>
         <option value="5" selected>Top 5</option>
         <option value="10">Top 10</option>
+        <option value="0">All Found</option>
         <option value="custom">Custom...</option>
       </select>
-      <input id="top_k_custom" type="number" value="15" min="1" max="50" style="width:62px;display:none;" />
+      <input id="top_k_custom" type="number" value="25" min="1" max="200" style="width:62px;display:none;" />
     </span>
   </label>
   <label class="ctl">
@@ -384,7 +385,7 @@ function collectPayload() {
   }
   const topKMode = document.getElementById('top_k_mode').value;
   const topK = topKMode === 'custom'
-    ? Math.max(1, Math.min(50, parseInt(document.getElementById('top_k_custom').value, 10) || 5))
+    ? Math.max(1, Math.min(200, parseInt(document.getElementById('top_k_custom').value, 10) || 5))
     : parseInt(topKMode, 10);
   return {
     encounter: document.getElementById('encounter').value,
