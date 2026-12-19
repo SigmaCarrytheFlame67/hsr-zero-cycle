@@ -1308,13 +1308,14 @@ class UniversalSim:
                     self._deal_hit(unit, t, coef, kind="elation", points=pts)
         if self.yg_slot >= 0 and self.cb(self.yg_slot) > 0 and hit_targets:
             yg_cb = self.cb(self.yg_slot)
+            gb_orig = (1.40 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 1.20) if self.ascend > 0 else 1.0
             for _ in range(2 if spent_sp else 1):
                 lv = [t for t in hit_targets if (self.boss_hp > 0 if t == "boss" else not t.dead)]
                 if not lv:
                     break
                 tgt = self.rng.choice(lv)
                 su = unit if self.elation_stat(unit) >= self.elation_stat(self.yg_slot) else self.yg_slot
-                self._deal_hit(unit, tgt, 0.20, kind="elation", points=yg_cb, stat_unit=su, elem=self.units[unit].element)
+                self._deal_hit(unit, tgt, 0.20, kind="elation", points=yg_cb, original=gb_orig, stat_unit=su, elem=self.units[unit].element)
         if self._in_reactive_proc or not hit_targets or self.cleared:
             return
         self._in_reactive_proc = True
