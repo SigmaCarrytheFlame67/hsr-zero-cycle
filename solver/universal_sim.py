@@ -2629,8 +2629,13 @@ def run_bilevel_job(
             free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd] or list(range(4))
             bounds = [(u.spd_min, u.spd_max) for u in cur_units]
             for step in (12.0, 5.0, 2.0):
+                if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                    emit({"type": "status", "msg": f"  [{buff}] Reached 2000.0 AV (0-AV, median 2000.0) — stopping speed search early!"})
+                    break
                 improved = True
                 while improved:
+                    if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                        break
                     improved = False
                     for idx in free_slots:
                         lo, hi = bounds[idx]
@@ -2640,6 +2645,11 @@ def run_bilevel_job(
                                 continue
                             cand = copy.deepcopy(cur_units)
                             cand[idx] = cand[idx].with_spd(nv)
+                            emit({
+                                "type": "tick",
+                                "msg": f"Testing {buff.upper()} step±{step:g} SPD={[round(u.panel_spd, 1) for u in cand]}...",
+                                "elapsed": round(time.time() - t0, 1),
+                            })
                             r2 = eval_build(cand, buff, score_seeds=30, collect_k=1)
                             if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
                                 cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
@@ -2651,6 +2661,10 @@ def run_bilevel_job(
                                     "mc": cur_mc,
                                     "elapsed": round(time.time() - t0, 1),
                                 })
+                                if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                                    break
+                        if cur_mc["av10"] >= 2000.0 - 1e-6 and cur_mc["median"] >= 2000.0 - 1e-6:
+                            break
             # After speed convergence, harvest top_k distinct rotations at the winning speeds
             if top_k > 1:
                 eval_build(cur_units, buff, score_seeds=30, collect_k=top_k)
