@@ -803,11 +803,6 @@ class UniversalSim:
             self.temp_pl_amt += n
         else:
             self.gain_mmr(n)
-        if self.aha_slot >= 0 and self.points >= 40 and not self.aha_threshold:
-            self.aha_threshold = True
-            self.aha_cd_buff = 3
-            self.aha_wish = min(10, self.aha_wish + 1)
-            self._log("[PROC] Aeon ★ Aha: Work Wonders with THEM (+40% team CD, +1 Wishpower)")
 
     def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0, couple: bool = True, count_fox: bool = True):
         if i < 0 or i in (self.sw_slot, self.aha_slot):
@@ -1398,6 +1393,11 @@ class UniversalSim:
                 self._log(f"[POMMY] Alloy Pommy EB (-80 Charge, rem {self.pommy}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
 
     def _resolve_triggers(self):
+        if self.aha_slot >= 0 and self.points >= 40 and not self.aha_threshold:
+            self.aha_threshold = True
+            self.aha_cd_buff = 3
+            self.aha_wish = min(10, self.aha_wish + 1)
+            self._log("[PROC] Aeon ★ Aha: Work Wonders with THEM (+40% team CD, +1 Wishpower)")
         self._resolve_pommy()
         if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
             # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
