@@ -27,12 +27,22 @@ def defm(ignore):
     return 1000 / (1000 + 1100 * (1 - ignore))
 
 
+def eva_cd_el(label, st):
+    """Evanescia's in-combat CRIT DMG and Elation for this Ult: builds.py's steady-state values, minus
+    whatever hasn't triggered yet. Shared by phase1_check and work.py so there's one copy of this logic."""
+    first = label == "Phase 1 Ult 1"                       # before Pearl's Ult at 0:35: no Dreamlit yet
+    # Team Punchline hits 40 at 0:40 (POMPOM_ACTIONS.md), AFTER Ult 1 at 0:30: Aha's +40% CRIT DMG isn't up yet.
+    missing_cd = (B.DREAMLIT_CD + B.AHA_PUNCHLINE_CD) if first else 0
+    missing_el = (0.2 * B.DREAMLIT_CD + 0.2 * B.AHA_PUNCHLINE_CD + 0.2 * B.DREAMLIT_EL) if first else 0
+    cd = B.eva_crit_dmg() - missing_cd
+    el = B.eva_elation() - missing_el + st["elation"]
+    return cd, el
+
+
 def per_coef(label, target):
     """Regular and Elation damage per 1.0 coefficient for this Ult and target, from the build."""
     st = S.ults()[label][1]
-    first = label == "Phase 1 Ult 1"                       # before Pearl's Ult at 0:35: no Dreamlit yet
-    cd = B.eva_crit_dmg() - (B.DREAMLIT_CD if first else 0)
-    el = B.eva_elation() - (0.2 * B.DREAMLIT_CD + 0.2 * B.DREAMLIT_EL if first else 0) + st["elation"]
+    cd, el = eva_cd_el(label, st)
     ign = st["def_ignore"]                                  # 24% from the ascension at 1:05, 0% before
     res = 1 + 0.20 + st["res_pen"]                          # 0% Physical RES on boss and Fire add; E1 20% + Yao Guang Ult
     if target == "fire add":                                # Blazeweaver: 75% DMG reduction (skill 501402414), no Safeguard
