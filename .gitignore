@@ -3,3 +3,6 @@ __pycache__/
 # Game data dumps (97 MB; TextMapEN.json is over GitHub's 50 MB warning size). Re-download from TurnBasedGameData.
 solver/data/turnbased/
 solver/data/dimbreath/
+
+# Rust build output
+solver/pompom_rs/target/

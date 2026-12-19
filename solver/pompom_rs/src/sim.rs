@@ -553,7 +553,7 @@ impl State {
             if !self.cfg.sw_vonwacq {
                 cd += 0.32;
             }
-            let need = ((1.0 - cr) / 0.004 - 1e-9).ceil().max(0.0) as i32;
+            let need = ((1.0_f64 - cr) / 0.004 - 1e-9).ceil().max(0.0) as i32;
             let used = self.mmr.min(need);
             cr = (cr + 0.004 * used as f64).min(1.0);
             cd += 0.008 * (self.mmr - used) as f64;
