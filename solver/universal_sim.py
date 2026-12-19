@@ -294,8 +294,11 @@ class UniversalSim:
         self.active_unit = -1
         self.active_extra = False
         self.active_kind = ""
+        self.ult_window = "between turns"
         self.declined_mask = 0
         self.initialized = False
+        self.record = False
+        self.timeline: list[str] = []
 
         # Encounter (King Pom-Pom Difficulty IV)
         self.phase = 1
@@ -315,6 +318,10 @@ class UniversalSim:
             if u.char_id == cid:
                 return i
         return -1
+
+    def _log(self, msg: str):
+        if self.record:
+            self.timeline.append(f"[AV {2000.0 - self.av:6.1f}] {msg}")
 
     def clone(self) -> UniversalSim:
         return copy.deepcopy(self)
@@ -354,6 +361,7 @@ class UniversalSim:
         self.duty_prep_active = False
         self.boss_gauge = 10000.0
         self.adds = [Add(e, hp, hp) for e, hp in ADD_SPECS[phase]]
+        self._log(f"═══ PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ═══")
 
     def cb(self, i: int) -> int:
         if i == self.pe_slot:
@@ -628,6 +636,7 @@ class UniversalSim:
         self.broken = True
         self.duty_prep_active = False
         self.boss_gauge = 150.0 * BOSS_SPD
+        self._log(f"💥 BOSS WEAKNESS BROKEN (Phase {self.phase}) — Ruinous Embers refills all Ults!")
         for i, u in enumerate(self.units):
             if i == self.sw_slot:
                 self.mmr = max(self.mmr, 60)
@@ -674,14 +683,20 @@ class UniversalSim:
         while (self.pommy >= 80 or self.pending_pommy > 0) and self.boss_hp > 0:
             if self.pending_pommy > 0:
                 self.pending_pommy -= 1
+                src = "add kill"
             else:
                 self.pommy -= 80
+                src = "80 PL"
             self._apply_dmg("boss", POMMY_TRUE[self.phase], tough_dmg=100.0, bypass_wp=True)
             if self.stacks > 0:
                 self.stacks -= 1
+                self._log(f"🚂 Alloy Pommy EB ({src}): -100 Tough, Antibac={self.stacks}")
                 if self.stacks == 0:
                     self._apply_dmg("boss", math.floor(0.10 * BOSS_HP[self.phase]), tough_dmg=0.0)
                     self.steam_wash = False
+                    self._log(f"🚂 Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
+            else:
+                self._log(f"🚂 Alloy Pommy EB ({src}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
         if self.boss_hp <= 0:
             if self.phase == 1:
                 self._spawn_phase(2)
@@ -811,6 +826,7 @@ class UniversalSim:
         if fixed == 0:
             self.points = 0
             self.aha_gauge = 10000.0
+        self._log(f"✦ Aha Instant ({'fixed ' if fixed else 'natural '}{n} PL)")
         mushy_used = 0
         total_inst_dmg = 0.0
         for i in self.elation_slots:
@@ -921,6 +937,8 @@ class UniversalSim:
             return self.god == 0 and (self.mmr >= 60 or self.ruinous_sw_ready)
         if i == self.aha_slot:
             return self.aha_wish >= 8
+        if i == self.eva_slot:
+            return self.energy[i] >= 240.0 - 1e-6
         return self.energy[i] >= self.units[i].max_energy - 1e-6
 
     def cast_ult(self, i: int, target: int = 0):
@@ -960,6 +978,10 @@ class UniversalSim:
                 self.fortune = 3
             self.energy[i] = 0.0
             self.gain_energy(i, 5.0)
+            if self.ascend > 0:
+                fixed_e = 30.0 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 12.0
+                self.gain_energy(i, fixed=fixed_e)
+                self.gain_punchline(10)
             self.respen = [3, 3, 3, 3]
             self.gain_punchline(5 + ban)
             self.pending_instants.append(40 if u.eidolon >= 1 else 20)
@@ -992,12 +1014,13 @@ class UniversalSim:
             if ban:
                 self.gain_punchline(ban)
             if self.n_elation >= 4:
+                self.gauge[target] = max(0.0, self.gauge[target] - 3000.0)
                 self.extras.append((target, "pearl"))
             else:
                 adv = 3000.0 if self.n_elation >= 3 else (1500.0 if self.n_elation == 2 else 1000.0)
                 self.gauge[target] = max(0.0, self.gauge[target] - adv)
         elif i == self.eva_slot:
-            self.energy[i] = 0.0
+            self.energy[i] = max(0.0, self.energy[i] - 240.0)
             if self.eva_overflow > 0:
                 ov = self.eva_overflow
                 self.eva_overflow = 0.0
@@ -1029,7 +1052,7 @@ class UniversalSim:
             self.aha_wish -= 8
             self.aha_heal_used = False
             self.ascend = 3
-            self.aha_gauge = max(0.0, self.aha_gauge - 2000.0)
+            self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)  # Aha 20% self-advance (+ Eagle 25% already applied above)
             if self.eva_slot >= 0:
                 self.gain_energy(self.eva_slot, 100.0, couple=False)
             if ban:
@@ -1115,6 +1138,7 @@ class UniversalSim:
                 self.active_unit = u
                 self.active_extra = True
                 self.active_kind = kind
+                self.ult_window = f"start of {self.units[u].name}'s {kind} extra turn (before action)"
                 self.declined_mask = 0
                 self._start_turn(u, extra=True, kind=kind)
                 return
@@ -1140,11 +1164,13 @@ class UniversalSim:
                     a.gauge = max(0.0, a.gauge - dt * a.spd)
             self.declined_mask = 0
             if etype == "aha":
+                self.ult_window = "after natural Aha Instant"
                 self.do_instant(fixed=0)
             elif etype == "ally":
                 self.active_unit = eid
                 self.active_extra = False
                 self.active_kind = ""
+                self.ult_window = f"start of {self.units[eid].name}'s turn (before action)"
                 self._start_turn(eid, extra=False)
                 return
             elif etype == "boss":
@@ -1152,6 +1178,9 @@ class UniversalSim:
                 if self.broken:
                     self.broken = False
                     self.boss_tough = BOSS_TOUGH[self.phase]
+                    self._log(f"👹 BOSS RECOVERS from Break & acts (+10 E to party)")
+                else:
+                    self._log(f"👹 BOSS ACTION: King Pom-Pom attacks (+10 E to party)")
                 self.duty_prep_active = False
                 self.woe = max(0, self.woe - 1)
                 if self.mushy_timer > 0:
@@ -1162,11 +1191,15 @@ class UniversalSim:
                     self.gain_energy(k, 10.0)
                 if self.phase == 2:
                     self.gain_punchline(2)
+                self.ult_window = "after Boss action"
                 self._resolve_triggers()
             else:
                 a = self.adds[eid]
                 a.gauge = 10000.0
-                self.gain_energy(self.rng.randrange(4), 10.0)
+                hit_u = self.rng.randrange(4)
+                self.gain_energy(hit_u, 10.0)
+                self._log(f"👾 ADD ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E)")
+                self.ult_window = f"after {a.elem} add action"
 
     def legal_actions(self) -> list[tuple]:
         acts: list[tuple] = []
@@ -1213,6 +1246,8 @@ class UniversalSim:
     def step(self, act: tuple):
         kind, u_idx, arg = act
         if kind == "ult":
+            tgt_s = f" -> {self.units[arg].name}" if arg != u_idx else ""
+            self._log(f"⚡ ULT {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
             self.cast_ult(u_idx, target=arg)
             return
         if kind == "wait":
@@ -1223,10 +1258,16 @@ class UniversalSim:
 
         i = self.active_unit
         extra = self.active_extra
+        extra_kind = self.active_kind
         self.active_unit = -1
         self.active_extra = False
         self.active_kind = ""
         self.declined_mask = 0
+        tag = f" ({extra_kind} extra turn)" if extra else ""
+        if kind == "farm":
+            self._log(f"▶ {self.units[i].name}: {arg} Engagement Farming clicks + Bloom{tag}")
+        else:
+            self._log(f"▶ {self.units[i].name} {kind.upper()}{tag}")
         live = self.live_targets()
 
         if live:
@@ -1370,6 +1411,9 @@ class UniversalSim:
                 self._post_attack_procs(i, [live[0]])
                 self._resolve_triggers()
         self._end_turn(i, extra)
+        self.ult_window = f"after {self.units[i].name}'s action (between turns)"
+        if self.cleared:
+            self._log(f"🏆 VICTORY at Remaining AV {2000.0 - self.av:.1f} (+{self.av:.1f} AV)")
 
 
 def _heuristic(s: UniversalSim, av_pen: float = 0.28) -> float:
@@ -1506,6 +1550,35 @@ def verify_universal_mc(
     }
 
 
+def replay_timeline(
+    units: list[UnitSpec],
+    path: list[tuple],
+    *,
+    as_buff: str,
+    tech_starter: int = 0,
+    seed: int = 5,
+    max_av: float = 220.0,
+) -> list[str]:
+    sim = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=max_av)
+    sim.record = True
+    sim.timeline.append(f"[AV 2000.0] ═══ PHASE 1 START (Boss HP {BOSS_HP[1]:,.0f}, Tough {BOSS_TOUGH[1]:.0f}) ═══")
+    sim.settle(max_av)
+    idx, steps = 0, 0
+    while not sim.cleared and sim.av < max_av and steps < 260:
+        steps += 1
+        legal = sim.legal_actions()
+        if not legal:
+            break
+        if idx < len(path) and path[idx] in legal:
+            act = path[idx]
+            idx += 1
+        else:
+            act = next((a for a in legal if a[0] != "wait"), legal[0])
+        sim.step(act)
+        sim.settle(max_av)
+    return sim.timeline
+
+
 def format_path(units: list[UnitSpec], path: list[tuple]) -> list[str]:
     out = []
     for k, u, arg in path:
@@ -1623,6 +1696,7 @@ def run_bilevel_job(
     _, win_units, win_buff, win_path = best_overall
     emit({"type": "status", "msg": f"Verifying winner ({win_buff.upper()}) across {verify_seeds} seeds..."})
     final_mc = verify_universal_mc(win_units, win_path, as_buff=win_buff, tech_starter=tech_starter, seeds=verify_seeds, max_av=max_av)
+    timeline = replay_timeline(win_units, win_path, as_buff=win_buff, tech_starter=tech_starter, seed=5, max_av=max_av)
     result = {
         "cleared": final_mc["av10"] > 0,
         "encounter": payload.get("encounter", "as_pompom_iv"),
@@ -1631,7 +1705,7 @@ def run_bilevel_job(
         "unit_names": [u.name for u in win_units],
         "full_kit_flags": [u.full_kit for u in win_units],
         "mc": final_mc,
-        "steps": format_path(win_units, win_path),
+        "steps": timeline,
         "elapsed": round(time.time() - t0, 1),
     }
     emit({"type": "done", "result": result})

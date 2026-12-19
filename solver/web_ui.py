@@ -383,7 +383,14 @@ async function runSearch() {
             document.getElementById('k-speeds').textContent =
               'Optimal Panel SPD: ' + r.unit_names.map((n, i) => `${n} ${r.speeds[i]}`).join(' | ');
             document.getElementById('steps').innerHTML = r.steps
-              .map((s, i) => `<div class="step-item">${String(i + 1).padStart(2, ' ')}. ${s}</div>`)
+              .map(s => {
+                let col = 'var(--text)';
+                if (s.includes('⚡')) col = '#93c5fd';
+                else if (s.includes('👹') || s.includes('👾')) col = '#fca5a5';
+                else if (s.includes('💥') || s.includes('🏆') || s.includes('═══')) col = '#34d399';
+                else if (s.includes('🚂') || s.includes('✦')) col = '#fcd34d';
+                return `<div class="step-item" style="color:${col}">${s}</div>`;
+              })
               .join('');
           }
         } else if (ev.type === 'error') {
