@@ -461,6 +461,7 @@ class UniversalSim:
         self.tingyun_bene_turns = 0
         self.tingyun_ult_dmg = 0
         self._in_reactive_proc = False
+        self.p2_first: tuple[str, int] | None = None
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
@@ -2164,6 +2165,8 @@ class UniversalSim:
 
     def step(self, act: tuple):
         kind, u_idx, arg = act
+        if self.phase == 2 and self.p2_first is None and kind != "wait":
+            self.p2_first = (kind, u_idx)
         if kind == "ult":
             tgt_s = self._target_label(arg, actor=u_idx)
             self._log(f"[ULT] {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
@@ -2630,7 +2633,7 @@ def beam_search_top_k(
         return False
 
     report = on_progress or (lambda _p: None)
-    clears: dict[tuple, float] = {}
+    clears: dict[tuple, tuple[float, tuple | None]] = {}
     pool_limit = max(top_k * 2, top_k + 4)
 
     def _run_pass(horizon: float):
@@ -2650,10 +2653,11 @@ def beam_search_top_k(
             if not frontier:
                 break
             report({"horizon": horizon, "depth": depth, "frontier": len(frontier), "clears": len(clears),
-                    "best": max(clears.values()) if clears else None, "av": min(st.av for st, _ in frontier)})
+                    "best": max(v[0] for v in clears.values()) if clears else None, "av": min(st.av for st, _ in frontier)})
             nxt = []
+            shortcut_nxt = []
             if len(clears) >= top_k:
-                kth_rem = sorted(clears.values(), reverse=True)[top_k - 1]
+                kth_rem = sorted((v[0] for v in clears.values()), reverse=True)[top_k - 1]
                 av_cap = min(horizon, max(0.05, 2000.0 - kth_rem + 1e-4))
             else:
                 av_cap = horizon
@@ -2665,11 +2669,15 @@ def beam_search_top_k(
                 if st.cleared:
                     rem = 2000.0 - st.av
                     key = tuple(path)
-                    if key not in clears or rem > clears[key]:
-                        clears[key] = rem
+                    if key not in clears or rem > clears[key][0]:
+                        clears[key] = (rem, st.p2_first)
                     continue
                 if st.av >= av_cap:
                     continue
+                # Expand every normal legal action into `nxt`, PLUS if 'wait' leads directly to a
+                # 0-AV turn action (wait -> [wait ->] skill/basic/eba/farm/assist), collect it in
+                # `shortcut_nxt` so it feeds the additive Phase-2 opening lanes without stealing
+                # any slot from the main `width` beam.
                 for act in st.legal_actions():
                     ch = st.clone()
                     ch.step(act)
@@ -2680,21 +2688,86 @@ def beam_search_top_k(
                     if ch.cleared:
                         rem = 2000.0 - ch.av
                         key = tuple(npath)
-                        if key not in clears or rem > clears[key]:
-                            clears[key] = rem
+                        if key not in clears or rem > clears[key][0]:
+                            clears[key] = (rem, ch.p2_first)
                     elif ch.av < av_cap:
                         nxt.append((ch, npath))
+                        if act[0] == "wait" and abs(ch.av - st.av) < 1e-6:
+                            w_cur, w_path = ch, npath
+                            for _ in range(3):
+                                w_acts = w_cur.legal_actions()
+                                turn_acts = [a for a in w_acts if a[0] in ("skill", "basic", "eba", "farm", "assist")]
+                                if turn_acts:
+                                    for ta in turn_acts:
+                                        tch = w_cur.clone()
+                                        tch.step(ta)
+                                        tch.settle(av_cap)
+                                        if tch.wiped:
+                                            continue
+                                        tpath = w_path + [ta]
+                                        if tch.cleared:
+                                            rem = 2000.0 - tch.av
+                                            key = tuple(tpath)
+                                            if key not in clears or rem > clears[key][0]:
+                                                clears[key] = (rem, tch.p2_first)
+                                        elif tch.av < av_cap:
+                                            shortcut_nxt.append((tch, tpath))
+                                    break
+                                if ("wait", -1, -1) in w_acts:
+                                    w_next = w_cur.clone()
+                                    w_next.step(("wait", -1, -1))
+                                    w_next.settle(av_cap)
+                                    if w_next.wiped or w_next.cleared or abs(w_next.av - st.av) >= 1e-6:
+                                        break
+                                    w_cur, w_path = w_next, w_path + [("wait", -1, -1)]
+                                else:
+                                    break
             nxt.sort(key=lambda x: _heuristic(x[0]), reverse=True)
-            selected, overflow, seen = [], [], set()
+            selected, overflow, seen, picked_ids = [], [], set(), set()
             div_cap = int(width * 0.8)
-            for item in nxt:
+            for idx_item, item in enumerate(nxt):
                 k = _div_key(item[0], item[1])
                 if len(selected) < div_cap and k not in seen:
                     seen.add(k)
                     selected.append(item)
+                    picked_ids.add(idx_item)
                 else:
-                    overflow.append(item)
-            selected.extend(overflow[: max(0, width - len(selected))])
+                    overflow.append((idx_item, item))
+            for idx_item, item in overflow[: max(0, width - len(selected))]:
+                selected.append(item)
+                picked_ids.add(idx_item)
+            # Additive Phase-2 opening lanes (never stealing from `width`): guarantee up to
+            # `lane_cap` diverse states per distinct non-basic Phase-2 opening action (e.g.
+            # Aha Skill vs Eva Skill vs YG Ult vs Eva Ult) all the way to victory so immediate
+            # Ult-spam cannot evict Hold-Ult turn-first lines.
+            lane_cap = max(4, width // 4)
+            p2_lane_cnt: dict[tuple[str, int], int] = {}
+            for item in selected:
+                pf = item[0].p2_first
+                if pf is not None:
+                    p2_lane_cnt[pf] = p2_lane_cnt.get(pf, 0) + 1
+            extra_pool = [item for idx_item, item in enumerate(nxt) if idx_item not in picked_ids] + shortcut_nxt
+            extra_pool.sort(key=lambda x: _heuristic(x[0]), reverse=True)
+            lane_seen: set[tuple] = set()
+            for item in extra_pool:
+                st_e = item[0]
+                pf = st_e.p2_first
+                if pf is not None and pf[0] != "basic" and p2_lane_cnt.get(pf, 0) < lane_cap:
+                    lk = (
+                        pf,
+                        round(st_e.boss_hp, -4),
+                        round(st_e.boss_tough),
+                        st_e.stacks,
+                        st_e.pommy // 10,
+                        st_e.points // 10,
+                        st_e.active_unit,
+                        tuple(st_e.extras),
+                        tuple(int(e // 10) for e in st_e.energy),
+                    )
+                    if lk not in lane_seen:
+                        lane_seen.add(lk)
+                        selected.append(item)
+                        p2_lane_cnt[pf] = p2_lane_cnt.get(pf, 0) + 1
             frontier = selected
 
     # Fast 0-AV horizon probe first so higher-AV branches cannot evict 0-AV Ult chains.
@@ -2702,8 +2775,20 @@ def beam_search_top_k(
         _run_pass(0.1)
     if len(clears) < top_k and not stop():
         _run_pass(max_av)
-    ranked = sorted(((rem, list(p)) for p, rem in clears.items()), key=lambda x: x[0], reverse=True)
-    result = ranked[:pool_limit]
+    # Surface one best clear per distinct Phase-2 opening first (within the same AV tier),
+    # then fill with diverse strategies so Hold-Ult turn-first clears are never buried.
+    raw_items = [(rem, list(p), pf) for p, (rem, pf) in clears.items()]
+    raw_items.sort(key=lambda x: x[0], reverse=True)
+    p2_heads, p2_rest, seen_pf = [], [], set()
+    for it in raw_items:
+        pf_key = (round(it[0], 1), it[2])
+        if it[2] is not None and pf_key not in seen_pf:
+            seen_pf.add(pf_key)
+            p2_heads.append((it[0], it[1]))
+        else:
+            p2_rest.append((it[0], it[1]))
+    ordered = p2_heads + diverse_order(p2_rest, path_of=lambda x: x[1], score_of=lambda x: x[0])
+    result = ordered[:pool_limit]
     if not was_stopped[0]:                    # a stopped search is incomplete: don't cache it
         CACHE["beam"][bkey] = [(r, tuple(p)) for r, p in result]
     return result
