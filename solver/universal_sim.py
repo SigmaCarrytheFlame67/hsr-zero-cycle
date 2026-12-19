@@ -1466,6 +1466,76 @@ def _div_key(s: UniversalSim) -> tuple:
     )
 
 
+def beam_search_top_k(
+    units: list[UnitSpec],
+    *,
+    as_buff: str,
+    tech_starter: int = 0,
+    seed: int = 5,
+    width: int = 24,
+    max_av: float = 200.0,
+    top_k: int = 5,
+) -> list[tuple[float, list[tuple]]]:
+    """Return up to top_k distinct clearing (rem_av, path) tuples."""
+    clears: dict[tuple, float] = {}
+    pool_limit = max(top_k * 2, top_k + 4)
+
+    def _run_pass(horizon: float):
+        root = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=horizon)
+        root.settle(horizon)
+        frontier = [(root, [])]
+        for _ in range(120):
+            if not frontier:
+                break
+            nxt = []
+            if len(clears) >= top_k:
+                kth_rem = sorted(clears.values(), reverse=True)[top_k - 1]
+                av_cap = min(horizon, max(0.05, 2000.0 - kth_rem + 1e-4))
+            else:
+                av_cap = horizon
+            for st, path in frontier:
+                if st.cleared:
+                    rem = 2000.0 - st.av
+                    key = tuple(path)
+                    if key not in clears or rem > clears[key]:
+                        clears[key] = rem
+                    continue
+                if st.av >= av_cap:
+                    continue
+                for act in st.legal_actions():
+                    ch = st.clone()
+                    ch.step(act)
+                    ch.settle(av_cap)
+                    npath = path + [act]
+                    if ch.cleared:
+                        rem = 2000.0 - ch.av
+                        key = tuple(npath)
+                        if key not in clears or rem > clears[key]:
+                            clears[key] = rem
+                    elif ch.av < av_cap:
+                        nxt.append((ch, npath))
+            nxt.sort(key=lambda x: _heuristic(x[0]), reverse=True)
+            selected, overflow, seen = [], [], set()
+            div_cap = int(width * 0.8)
+            for item in nxt:
+                k = _div_key(item[0])
+                if len(selected) < div_cap and k not in seen:
+                    seen.add(k)
+                    selected.append(item)
+                else:
+                    overflow.append(item)
+            selected.extend(overflow[: max(0, width - len(selected))])
+            frontier = selected
+
+    # Fast 0-AV horizon probe first so higher-AV branches cannot evict 0-AV Ult chains.
+    if max_av > 1.0:
+        _run_pass(0.1)
+    if len(clears) < top_k:
+        _run_pass(max_av)
+    ranked = sorted(((rem, list(p)) for p, rem in clears.items()), key=lambda x: x[0], reverse=True)
+    return ranked[:pool_limit]
+
+
 def beam_search_universal(
     units: list[UnitSpec],
     *,
@@ -1475,61 +1545,16 @@ def beam_search_universal(
     width: int = 24,
     max_av: float = 200.0,
 ) -> tuple[float, list[tuple]] | None:
-    # Fast 0-AV horizon probe first: depth-indexed beam search can otherwise let
-    # higher-AV branches (fewer actions for the same HP) evict 0-AV Ult chains.
-    if max_av > 1.0:
-        zero_hit = beam_search_universal(
-            units,
-            as_buff=as_buff,
-            tech_starter=tech_starter,
-            seed=seed,
-            width=width,
-            max_av=0.1,
-        )
-        if zero_hit is not None:
-            return zero_hit
-    root = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=max_av)
-    root.settle(max_av)
-    frontier = [(root, [])]
-    best_clear: tuple[float, list[tuple]] | None = None
-
-    for _ in range(120):
-        if not frontier:
-            break
-        nxt = []
-        av_cap = min(max_av, 2000.0 - best_clear[0]) if best_clear else max_av
-        for st, path in frontier:
-            if st.cleared:
-                rem = 2000.0 - st.av
-                if best_clear is None or rem > best_clear[0]:
-                    best_clear = (rem, path)
-                continue
-            if st.av >= av_cap:
-                continue
-            for act in st.legal_actions():
-                ch = st.clone()
-                ch.step(act)
-                ch.settle(av_cap)
-                npath = path + [act]
-                if ch.cleared:
-                    rem = 2000.0 - ch.av
-                    if best_clear is None or rem > best_clear[0]:
-                        best_clear = (rem, npath)
-                elif ch.av < av_cap:
-                    nxt.append((ch, npath))
-        nxt.sort(key=lambda x: _heuristic(x[0]), reverse=True)
-        selected, overflow, seen = [], [], set()
-        div_cap = int(width * 0.8)
-        for item in nxt:
-            k = _div_key(item[0])
-            if len(selected) < div_cap and k not in seen:
-                seen.add(k)
-                selected.append(item)
-            else:
-                overflow.append(item)
-        selected.extend(overflow[: max(0, width - len(selected))])
-        frontier = selected
-    return best_clear
+    hits = beam_search_top_k(
+        units,
+        as_buff=as_buff,
+        tech_starter=tech_starter,
+        seed=seed,
+        width=width,
+        max_av=max_av,
+        top_k=1,
+    )
+    return hits[0] if hits else None
 
 
 def verify_universal_mc(
@@ -1645,6 +1670,7 @@ def run_bilevel_job(
         opt_speeds = bool(payload.get("optimize_speeds", True)) or any(u.auto_spd for u in units)
     width = max(8, min(64, int(payload.get("beam_width", 20))))
     verify_seeds = max(20, min(300, int(payload.get("verify_seeds", 100))))
+    top_k = max(1, min(50, int(payload.get("top_k", 5))))
     max_av = float(payload.get("max_av", 220.0))
 
     # Enter on SW999 if present (so Funky Munch Bean triggers), else slot 0
@@ -1652,28 +1678,55 @@ def run_bilevel_job(
     auto_names = [u.name for u in units if u.auto_spd]
     emit({
         "type": "status",
-        "msg": f"Loaded team: {', '.join(u.name for u in units)} | Buffs: {', '.join(buffs)}"
+        "msg": f"Loaded team: {', '.join(u.name for u in units)} | Buffs: {', '.join(buffs)} | Top {top_k} clears"
         + (f" | Auto-SPD: {', '.join(auto_names)}" if auto_names else ""),
     })
 
     best_overall = None
+    clear_pool: dict[tuple, tuple] = {}
 
-    def eval_build(cand_units: list[UnitSpec], buff: str, score_seeds: int = 30):
+    def _record_clear(mc: dict, cand_units: list[UnitSpec], buff: str, path: list[tuple]):
+        if mc["av10"] <= 0:
+            return
+        spds = tuple(round(u.panel_spd, 1) for u in cand_units)
+        key = (buff, spds, tuple(path))
+        prev = clear_pool.get(key)
+        score = (mc["av10"], mc["rate10"], mc["median"], mc["best"])
+        if prev is None or score > (prev[0]["av10"], prev[0]["rate10"], prev[0]["median"], prev[0]["best"]):
+            clear_pool[key] = (mc, copy.deepcopy(cand_units), buff, list(path))
+
+    def eval_build(cand_units: list[UnitSpec], buff: str, score_seeds: int = 30, collect_k: int = 1):
         best_local = None
+        seen_paths: set[tuple] = set()
         for ps in (5, 11):
-            found = beam_search_universal(cand_units, as_buff=buff, tech_starter=tech_starter, seed=ps, width=width, max_av=max_av)
-            if not found:
-                continue
-            _, path = found
-            mc = verify_universal_mc(cand_units, path, as_buff=buff, tech_starter=tech_starter, seeds=score_seeds, max_av=max_av)
-            if best_local is None or (mc["av10"], mc["median"]) > (best_local[0]["av10"], best_local[0]["median"]):
-                best_local = (mc, path)
+            found_list = beam_search_top_k(
+                cand_units,
+                as_buff=buff,
+                tech_starter=tech_starter,
+                seed=ps,
+                width=width,
+                max_av=max_av,
+                top_k=collect_k,
+            )
+            for _, path in found_list:
+                pk = tuple(path)
+                if pk in seen_paths:
+                    continue
+                seen_paths.add(pk)
+                mc = verify_universal_mc(cand_units, path, as_buff=buff, tech_starter=tech_starter, seeds=score_seeds, max_av=max_av)
+                _record_clear(mc, cand_units, buff, path)
+                if best_local is None or (mc["av10"], mc["rate10"], mc["median"]) > (
+                    best_local[0]["av10"],
+                    best_local[0]["rate10"],
+                    best_local[0]["median"],
+                ):
+                    best_local = (mc, path)
         return best_local
 
     for buff in buffs:
         emit({"type": "status", "msg": f"Searching AS buff: {buff.upper()}..."})
         cur_units = copy.deepcopy(units)
-        res = eval_build(cur_units, buff, score_seeds=30)
+        res = eval_build(cur_units, buff, score_seeds=30, collect_k=top_k if not opt_speeds else 1)
         if not res:
             emit({"type": "status", "msg": f"  [{buff}] No clear found within {max_av:.0f} AV."})
             continue
@@ -1702,7 +1755,7 @@ def run_bilevel_job(
                                 continue
                             cand = copy.deepcopy(cur_units)
                             cand[idx].panel_spd = nv
-                            r2 = eval_build(cand, buff, score_seeds=30)
+                            r2 = eval_build(cand, buff, score_seeds=30, collect_k=1)
                             if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
                                 cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
                                 improved = True
@@ -1713,33 +1766,60 @@ def run_bilevel_job(
                                     "mc": cur_mc,
                                     "elapsed": round(time.time() - t0, 1),
                                 })
+            # After speed convergence, harvest top_k distinct rotations at the winning speeds
+            if top_k > 1:
+                eval_build(cur_units, buff, score_seeds=30, collect_k=top_k)
 
         if best_overall is None or (cur_mc["av10"], cur_mc["median"]) > (best_overall[0]["av10"], best_overall[0]["median"]):
             best_overall = (cur_mc, cur_units, buff, cur_path)
 
-    if best_overall is None:
+    if best_overall is None or not clear_pool:
         return {"cleared": False, "elapsed": round(time.time() - t0, 1), "message": f"No clear found within {max_av:.0f} AV."}
 
-    _, win_units, win_buff, win_path = best_overall
-    emit({"type": "status", "msg": f"Verifying winner ({win_buff.upper()}) across {verify_seeds} seeds..."})
-    final_mc = verify_universal_mc(win_units, win_path, as_buff=win_buff, tech_starter=tech_starter, seeds=verify_seeds, max_av=max_av)
-    timeline = replay_timeline(
-        win_units,
-        win_path,
-        as_buff=win_buff,
-        tech_starter=tech_starter,
-        seed=final_mc.get("sample_seed", 5),
-        max_av=max_av,
+    ranked_pool = sorted(
+        clear_pool.values(),
+        key=lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
+        reverse=True,
+    )[:top_k]
+
+    emit({"type": "status", "msg": f"Verifying top {len(ranked_pool)} distinct clear(s) across {verify_seeds} seeds..."})
+    rotations = []
+    for _, r_units, r_buff, r_path in ranked_pool:
+        v_mc = verify_universal_mc(r_units, r_path, as_buff=r_buff, tech_starter=tech_starter, seeds=verify_seeds, max_av=max_av)
+        v_tl = replay_timeline(
+            r_units,
+            r_path,
+            as_buff=r_buff,
+            tech_starter=tech_starter,
+            seed=v_mc.get("sample_seed", 5),
+            max_av=max_av,
+        )
+        rotations.append({
+            "as_buff": r_buff,
+            "speeds": [round(u.panel_spd, 1) for u in r_units],
+            "unit_names": [u.name for u in r_units],
+            "mc": v_mc,
+            "steps": v_tl,
+        })
+    rotations.sort(
+        key=lambda r: (r["mc"]["av10"], r["mc"]["rate10"], r["mc"]["median"], r["mc"]["best"]),
+        reverse=True,
     )
+    for idx, rot in enumerate(rotations, 1):
+        rot["rank"] = idx
+
+    top1 = rotations[0]
     result = {
-        "cleared": final_mc["av10"] > 0,
+        "cleared": top1["mc"]["av10"] > 0,
         "encounter": payload.get("encounter", "as_pompom_iv"),
-        "as_buff": win_buff,
-        "speeds": [round(u.panel_spd, 1) for u in win_units],
-        "unit_names": [u.name for u in win_units],
-        "full_kit_flags": [u.full_kit for u in win_units],
-        "mc": final_mc,
-        "steps": timeline,
+        "as_buff": top1["as_buff"],
+        "speeds": top1["speeds"],
+        "unit_names": top1["unit_names"],
+        "full_kit_flags": [u.full_kit for u in best_overall[1]],
+        "mc": top1["mc"],
+        "steps": top1["steps"],
+        "rotations": rotations,
+        "top_k": top_k,
         "elapsed": round(time.time() - t0, 1),
     }
     emit({"type": "done", "result": result})

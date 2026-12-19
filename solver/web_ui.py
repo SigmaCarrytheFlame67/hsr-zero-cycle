@@ -75,6 +75,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .kpi .k { font-size: 11px; color: var(--muted); }
   .steps { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; max-height: 290px; overflow-y: auto; display: grid; gap: 3px; }
   .step-item { padding: 3px 6px; background: rgba(255,255,255,0.03); border-radius: 4px; }
+  .rot-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .rot-tab { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .rot-tab:hover { border-color: var(--accent); color: var(--text); }
+  .rot-tab.active { background: rgba(99,102,241,0.22); border-color: var(--accent); color: var(--text); font-weight: 600; }
   .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
 </style>
 </head>
@@ -116,6 +120,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
     Verify Seeds
     <input id="verify_seeds" type="number" value="100" min="20" max="300" style="width:82px" />
   </label>
+  <label class="ctl">
+    Top Clears
+    <span style="display:flex;gap:4px;align-items:center;">
+      <select id="top_k_mode" style="width:94px">
+        <option value="1">Top 1</option>
+        <option value="5" selected>Top 5</option>
+        <option value="10">Top 10</option>
+        <option value="custom">Custom...</option>
+      </select>
+      <input id="top_k_custom" type="number" value="15" min="1" max="50" style="width:62px;display:none;" />
+    </span>
+  </label>
   <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
 </div>
 
@@ -135,6 +151,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div class="kpi"><div class="v" id="k-buff">—</div><div class="k">Best Buff</div></div>
       </div>
       <div class="sub" id="k-speeds" style="margin-bottom:8px;">Optimal Panel SPD: —</div>
+      <div class="rot-tabs" id="rot-tabs"></div>
       <div class="steps" id="steps"></div>
     </div>
   </div>
@@ -321,6 +338,10 @@ function collectPayload() {
       defense: parseFloat(document.getElementById(`def-${i}`).value),
     });
   }
+  const topKMode = document.getElementById('top_k_mode').value;
+  const topK = topKMode === 'custom'
+    ? Math.max(1, Math.min(50, parseInt(document.getElementById('top_k_custom').value, 10) || 5))
+    : parseInt(topKMode, 10);
   return {
     encounter: document.getElementById('encounter').value,
     as_buff: document.getElementById('as_buff').value,
@@ -328,6 +349,7 @@ function collectPayload() {
     optimize_speeds: mode !== 'fixed',
     beam_width: parseInt(document.getElementById('beam_width').value, 10),
     verify_seeds: parseInt(document.getElementById('verify_seeds').value, 10),
+    top_k: topK,
     units,
   };
 }
@@ -338,6 +360,32 @@ function appendLog(line) {
   el.scrollTop = el.scrollHeight;
 }
 
+let currentRotations = [];
+
+function renderRotation(idx) {
+  const rot = currentRotations[idx];
+  if (!rot) return;
+  document.getElementById('k-av10').textContent = rot.mc.av10;
+  document.getElementById('k-rate').textContent = rot.mc.rate10 + '%';
+  document.getElementById('k-med').textContent = rot.mc.median;
+  document.getElementById('k-buff').textContent = rot.as_buff.toUpperCase();
+  document.getElementById('k-speeds').textContent =
+    'Optimal Panel SPD: ' + rot.unit_names.map((n, i) => `${n} ${rot.speeds[i]}`).join(' | ');
+  document.getElementById('steps').innerHTML = rot.steps
+    .map(s => {
+      let col = 'var(--text)';
+      if (s.includes('⚡')) col = '#93c5fd';
+      else if (s.includes('👹') || s.includes('👾')) col = '#fca5a5';
+      else if (s.includes('💥') || s.includes('🏆') || s.includes('═══')) col = '#34d399';
+      else if (s.includes('🚂') || s.includes('✦')) col = '#fcd34d';
+      return `<div class="step-item" style="color:${col}">${s}</div>`;
+    })
+    .join('');
+  document.querySelectorAll('#rot-tabs .rot-tab').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+}
+
 async function runSearch() {
   if (running) return;
   running = true;
@@ -345,6 +393,8 @@ async function runSearch() {
   btn.disabled = true;
   document.getElementById('log').textContent = 'Starting cold-start bilevel search...';
   document.getElementById('steps').innerHTML = '';
+  document.getElementById('rot-tabs').innerHTML = '';
+  currentRotations = [];
 
   try {
     const resp = await fetch('/api/run', {
@@ -375,23 +425,22 @@ async function runSearch() {
             appendLog(`Finished in ${r.elapsed}s: ${r.message || 'No clear found.'}`);
             document.getElementById('k-av10').textContent = 'No Clear';
           } else {
-            appendLog(`DONE in ${r.elapsed}s! Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
-            document.getElementById('k-av10').textContent = r.mc.av10;
-            document.getElementById('k-rate').textContent = r.mc.rate10 + '%';
-            document.getElementById('k-med').textContent = r.mc.median;
-            document.getElementById('k-buff').textContent = r.as_buff.toUpperCase();
-            document.getElementById('k-speeds').textContent =
-              'Optimal Panel SPD: ' + r.unit_names.map((n, i) => `${n} ${r.speeds[i]}`).join(' | ');
-            document.getElementById('steps').innerHTML = r.steps
-              .map(s => {
-                let col = 'var(--text)';
-                if (s.includes('⚡')) col = '#93c5fd';
-                else if (s.includes('👹') || s.includes('👾')) col = '#fca5a5';
-                else if (s.includes('💥') || s.includes('🏆') || s.includes('═══')) col = '#34d399';
-                else if (s.includes('🚂') || s.includes('✦')) col = '#fcd34d';
-                return `<div class="step-item" style="color:${col}">${s}</div>`;
-              })
-              .join('');
+            currentRotations = (r.rotations && r.rotations.length) ? r.rotations : [{
+              rank: 1, as_buff: r.as_buff, speeds: r.speeds, unit_names: r.unit_names, mc: r.mc, steps: r.steps
+            }];
+            appendLog(`DONE in ${r.elapsed}s! Found ${currentRotations.length} distinct clear(s). Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
+            const tabsEl = document.getElementById('rot-tabs');
+            if (currentRotations.length > 1) {
+              tabsEl.innerHTML = currentRotations
+                .map((rot, i) => `<button class="rot-tab${i === 0 ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${rot.mc.av10} AV (${rot.mc.rate10}% · ${rot.as_buff.toUpperCase()})</button>`)
+                .join('');
+              tabsEl.querySelectorAll('.rot-tab').forEach(b => {
+                b.addEventListener('click', () => renderRotation(parseInt(b.dataset.ridx, 10)));
+              });
+            } else {
+              tabsEl.innerHTML = '';
+            }
+            renderRotation(0);
           }
         } else if (ev.type === 'error') {
           appendLog('ERROR: ' + ev.msg);
@@ -424,6 +473,10 @@ async function init() {
   applyPreset(0);
   syncAllSpeedUI();
   document.getElementById('speed_mode').addEventListener('change', syncAllSpeedUI);
+  document.getElementById('top_k_mode').addEventListener('change', () => {
+    const isCustom = document.getElementById('top_k_mode').value === 'custom';
+    document.getElementById('top_k_custom').style.display = isCustom ? 'inline-block' : 'none';
+  });
   document.getElementById('run-btn').addEventListener('click', runSearch);
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
