@@ -3,7 +3,10 @@ HSR 4.7 Bilevel Optimizer — Full-Kit Character Modeling TODO
 
 Requirement:
 - "Full kit" MUST include complete E0–E6 Eidolons, all Traces/Innate Traces,
-  summons/memosprites/territories/assist skills, and signature Light Cones.
+  summons/memosprites/territories/assist skills, and full Light Cone passive
+  implementations across the Light Cone database (all 172 cones through 4.7
+  are loaded in starrailres; triggered passives must be wired in universal_sim.py,
+  including e.g. 23060 "A Star That Lights the Night").
 
 Currently Modeled (11 from list + Tingyun — E3–E6 audit still needed on earlier units):
 - [x] Aeon ★ Aha (E0–E2 modeled; E3–E6 TODO)
