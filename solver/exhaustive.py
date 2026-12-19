@@ -217,6 +217,7 @@ def exhaustive_parallel(
     use_tech: list[bool] | None = None,
     active_dim_slot: int = -1,
     max_av: float = 220.0,
+    forced_hits: list[int | None] | None = None,
     time_limit: float = 120.0,
     node_limit: int = 5_000_000,
     incumbent: tuple[float, list[tuple]] | None = None,
@@ -236,7 +237,8 @@ def exhaustive_parallel(
     nw = workers or max(1, min(16, (os.cpu_count() or 2) - 2))
     t0 = time.time()
     root = U.UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, use_tech=use_tech,
-                          active_dim_slot=active_dim_slot, seed=seed, max_av=max_av)
+                          active_dim_slot=active_dim_slot, seed=seed, max_av=max_av,
+                          forced_hits=forced_hits)
     root.settle(max_av)
     best_rem, best_path = incumbent if incumbent else (-1.0, None)
     best_av0 = (2000.0 - best_rem) if best_path is not None else max_av

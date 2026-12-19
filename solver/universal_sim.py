@@ -1426,7 +1426,10 @@ class UniversalSim:
             self.gain_punchline(3)
             item_name = "+3 Punchline"
         src = proc_tag or ("EBA embedded" if embedded else "Funky Munch Bean (99 CB)" if fixed_cb == 99 else "Top Loot Box")
-        self._log(f"[PROC] SW999 Top Loot Box ({src}) -> {item_name}")
+        if embedded:
+            self._log(f"  [{src}] SW999 Top Loot Box -> {item_name}")
+        else:
+            self._log(f"[PROC] SW999 Top Loot Box ({src}) -> {item_name}")
         if not embedded:
             self._tally_adds(live, True)
             self._post_attack_procs(self.sw_slot, live)
@@ -1444,7 +1447,7 @@ class UniversalSim:
         pts = self.cb(sw)
         kind = "elation" if pts > 0 else "ordinary"
         orig = 1.0 + 0.15 * min(2, self.mmr // 60)
-        for n_b in (33, 33, 34):
+        for box_idx, n_b in enumerate((33, 33, 34), 1):
             live = self.live_targets()
             if not live:
                 break
@@ -1458,7 +1461,7 @@ class UniversalSim:
                     if c > 0:
                         t = live[idx]
                         self._deal_hit(sw, t, 0.024 * c, kind=kind, points=pts, original=orig, tough_dmg=(10.0 * c / n_b) if t == "boss" else 0.0)
-            self._top_loot_box(embedded=True)
+            self._top_loot_box(embedded=True, proc_tag=f"EBA Box {box_idx}/3")
             orig = 1.0 + 0.15 * min(2, self.mmr // 60)
             self._resolve_triggers()
             if self.cleared:
@@ -2180,11 +2183,14 @@ class UniversalSim:
         self.active_kind = ""
         self.declined_mask = 0
         tag = f" ({extra_kind} extra turn)" if extra else ""
+        farm_log_idx = -1
         if kind == "farm":
             if arg == 0:
                 self._log(f"[TURN] {self.units[i].name} BASIC -> King Pom-Pom (+1 SP){tag}")
             else:
                 self._log(f"[TURN] {self.units[i].name}: {arg} Engagement Farming clicks + Bloom{tag}")
+                if self.record:
+                    farm_log_idx = len(self.timeline) - 1
         else:
             tgt_s = self._target_label(arg, actor=i)
             self._log(f"[TURN] {self.units[i].name} {kind.upper()}{tgt_s}{tag}")
@@ -2237,6 +2243,10 @@ class UniversalSim:
                     self._sp_trigger_box()
                     if self.cleared:
                         break
+                if farm_log_idx >= 0 and clicks != arg:
+                    self.timeline[farm_log_idx] = self.timeline[farm_log_idx].replace(
+                        f"{arg} Engagement Farming clicks", f"{clicks}/{arg} Engagement Farming clicks"
+                    )
                 if not self.cleared:
                     lv = self.live_targets()
                     if lv:
@@ -2471,9 +2481,9 @@ def _div_key(s: UniversalSim, path: list[tuple] | None = None) -> tuple:
 
 
 def _strategy_signature(path: list[tuple]) -> tuple:
-    """Who acts and who ults when, and where ults are held, over the whole fight; targets left out.
-    Clears that differ only in a target (which add a Basic hits, which ally a Pearl Ult picks) share one."""
-    return tuple((a[0], a[1]) for a in path)
+    """Who acts and who ults when, and where ults are held, over the whole fight.
+    Preserves ally targets (e.g. Pearl/Tingyun/March Ult/Skill ally slot >= 0) while ignoring enemy targets (< 0)."""
+    return tuple((a[0], a[1], a[2] if len(a) > 2 and a[2] >= 0 else -1) for a in path)
 
 
 def diverse_order(items: list, path_of, score_of) -> list:
@@ -3144,6 +3154,7 @@ def run_bilevel_job(
     proof_time = max(5.0, min(3600.0, float(payload.get("proof_time", 60))))
     top_k = 200 if raw_top_k <= 0 else max(1, min(200, raw_top_k))
     max_av = float(payload.get("max_av", 220.0))
+    forced_hits = payload.get("forced_hits") or None
 
     # Combat starter (default Slot 1 = index 0) and per-slot Technique toggles (all ON by default)
     tech_starter = max(0, min(3, int(payload.get("tech_starter", 0))))
@@ -3370,10 +3381,10 @@ def run_bilevel_job(
                 break
             inc = beam_search_top_k(p_units, as_buff=p_buff, tech_starter=tech_starter, use_tech=use_tech,
                                     active_dim_slot=p_dim, seed=ps, width=width, max_av=max_av, top_k=1,
-                                    should_stop=is_cancelled)
+                                    forced_hits=forced_hits, should_stop=is_cancelled)
             pr = exhaustive.exhaustive_parallel(
                 p_units, as_buff=p_buff, seed=ps, tech_starter=tech_starter, use_tech=use_tech,
-                active_dim_slot=p_dim, max_av=max_av, time_limit=proof_time,
+                active_dim_slot=p_dim, max_av=max_av, forced_hits=forced_hits, time_limit=proof_time,
                 incumbent=inc[0] if inc else None, should_stop=_stopped,
                 is_paused=lambda: pause_event is not None and pause_event.is_set(),
                 on_progress=lambda d: emit({"type": "tick", "elapsed": round(time.time() - t0, 1),
@@ -3393,7 +3404,7 @@ def run_bilevel_job(
                 proof_paths.setdefault(tuple(pr["path"]), pr)
                 mc = verify_universal_mc(p_units, pr["path"], as_buff=p_buff, tech_starter=tech_starter,
                                          use_tech=use_tech, active_dim_slot=p_dim, seeds=30, max_av=max_av,
-                                         wait=wait_if_paused)
+                                         forced_hits=forced_hits, wait=wait_if_paused)
                 key = (p_buff, p_dim, tuple(round(u.panel_spd, 1) for u in p_units), tuple(pr["path"]))
                 clear_pool.setdefault(key, (mc, copy.deepcopy(p_units), p_buff, list(pr["path"]), p_dim))
 
