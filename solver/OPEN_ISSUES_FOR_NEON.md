@@ -236,3 +236,36 @@ Contact sheets (1 frame/s) and crops are in `solver/frames/`.
   stack per hit, and the Alloy Nanny's enhanced Basic removes one. The boss leaves Steam Wash at 2:47.
 - **易伤 ("Vulnerable") pops on every enemy at 2:26 and 2:43,** during an Elation Skill animation, just before
   phase-2 Ults 1 and 3. Source not identified yet. **Candidate for Issue 2** (the boss factor of ×1.109 at Ult 3).
+
+---
+
+## Round 5 (2026-12-18): in-game status panels (the user's own run)
+
+Taken by the user in their own run of stage 420564. Their team differs (they have Silver Wolf 999, so
+"Aether Editing: Eidolon +1, DMG taken +20%" on the enemies is theirs and **not in the video**). Screens in
+`solver/frames/ingame_*`.
+
+| Effect | Who | Text (numbers as shown) |
+|---|---|---|
+| Lasting Antibac | phase-2 boss, 3 stacks, during Steam Wash | Unremovable. Each stack decreases DMG taken by **22%**. When all are removed, exits Steam Wash and takes massive DMG. |
+| Steam Wash | phase-2 boss | Unremovable. DMG dealt +30%. |
+| Disheartened (失意) | Daybreak add after its Forcefield breaks | Unremovable, 2 turns. **DMG taken +30%** and [own element] RES **−60%**. Dispelled when it ends or on re-entering the Daybreak Forcefield. |
+| Weakness Protected | phase-2 boss | While in "Raring to Go", Toughness can't be reduced. |
+| Safeguard Breach | phase-2 boss, broken | Unremovable. Takes **100%** more DMG. Dispelled on recovering from Weakness Break. |
+| Boss RES | phase-2 boss | Ice, Lightning, Wind. So Physical RES 0% (as modelled). |
+
+**What this settles:**
+- **Issue 3 solved.** Disheartened's +30% DMG taken is the fitted +30% at 2:34 (345,189 vs 345,182). The −60% RES is
+  for the add's own element, not Physical, so it doesn't change Evanescia's hit on the Fire add.
+- **Safeguard Breach ×2 when broken confirmed** for phase 2 (model has it; Ult 4 matches).
+- **At Ult 3 the boss has Buff 0.** After Steam Wash (adds dead) its status list showed no buffs; its 3 "Other
+  Effects" were Weakness Protected, Raring to Go, and one not yet read (probably Steadfast Safeguard, since Breach
+  replaces it on break).
+
+**Still open: Ult 3 (2:54).**
+- **On the boss** (Safeguard ×0.5, unbroken ×0.9, CB 1,444): 148,963 vs 165,175, ×1.109.
+- **On the Physical add** (Cinderborne type, alive at 2:54, dies at 2:58), with Disheartened on: the 165,175 needs a
+  DMG reduction of ×0.555 at base Physical RES 80% (×0.476 at 60%, ×0.370 at 20%). With Disheartened off, it needs
+  ×0.970 at 60% RES.
+- **Needed next from the game:** that add's Buff list (any DMG reduction %), and the boss's third Other Effect
+  while unbroken.
