@@ -1,0 +1,121 @@
+# Open issues: King Pom-Pom 0-AV damage check (for Neon)
+
+Written 2026-12-18. Repo: github.com/SigmaCarrytheFlame67/hsr-zero-cycle, branch `claude/pompom-0av`, folder `solver/`.
+The record run is 小风-QAQ's 0-AV clear, Bilibili BV1ThsT6aE5P (4.7 Apocalyptic Shadow, King Pom-Pom, Difficulty IV).
+
+**Background:** `HANDOFF_PHASE1_DAMAGE.md` (stats, kit texts, enemy data, formulas) and `CODE_FOR_REVIEW.md`.
+
+---
+
+## Where things stand
+
+**Phase 1 is solved.** Every hit, computed from the build and game data with nothing fitted, is within 0.1% of the
+on-screen damage (`phase1_check.py`). The one exception is issue 4. The last missing piece was the special-event
+buff "Aha's Big Help" (level 3): all allies ATK +300, DEF +240, Max HP +600, SPD +12, CRIT DMG +30%.
+
+**Phase 2 doesn't match yet.** Issues 1–3 below.
+
+### The model, as used in phase 1 (all in `builds.py` and `phase1_check.py`)
+
+```
+regular hit = ATK x coef x (1 + CRIT DMG) x DEF x RES x (1 + DMG taken) x reduction x toughness x 1.5 (Go Banana)
+Elation hit = 7535.107 x coef x (1 + CRIT DMG) x DEF(+20%) x RES x (1 + DMG taken + Elation DMG taken)
+              x reduction x toughness x (1 + Elation) x Punchline(CB) x 1.15
+Punchline(CB) = 1 + 5 x CB / (CB + 240),  CB counted = max(CB held, 480)
+DEF = 1000 / (1000 + 1100 x (1 - DEF ignore))
+```
+
+### Phase-2 inputs (Evanescia, boss target)
+
+| Input | Value |
+|---|---|
+| ATK | 3506 (3206 panel + 300 Big Help) |
+| CRIT DMG | 401.1% = 277.1 + 30 (Big Help) + 32 (Punklorde) + 40 (Aha's 40-Punchline buff) + 10 (Broken Keel) + 12 (Dreamlit) |
+| Elation | 183.2% = 147.2 (as in phase-1 Ults 2–4) + 20 (Emanator of Elation, Aha's Skill at 1:56) + 16 (Dreamlit, Pearl's Ult on her at 2:08) |
+| DEF ignore | 24% (her ascension trace, Aha ascended); Elation hits +20% (Yao Guang E1) |
+| RES PEN | 40% (her E1 20% + Yao Guang's Ult at 2:04, 20%); boss Physical RES 0% |
+| DMG taken | +43% on all hits (Woe 16, cone 15, Fox 12); +45% more on Elation hits (Mushy 3×10, Ruinous 15) |
+| Boss state, Ult 3 (2:54) | Steam Wash over, Lasting Antibac 0, Steadfast Safeguard ×0.5, unbroken ×0.9 |
+| Boss state, Ult 4 (3:09) | broken ×1.0, Safeguard gone, Safeguard Breach +100% DMG taken, ×2.5 Party Trick boost |
+
+---
+
+## Issue 1: how much Certified Banger does Evanescia hold in phase 2?
+
+Her Ult's Elation hits scale with the CB she holds (Punchline multiplier above). The two sources disagree:
+
+| Source | CB at 2:34 / 2:47 / 2:54 / 3:09 | Why |
+|---|---|---|
+| `transcript.py` (Energy transcript, checked against 14 Master Fox readings) | 1,373 / 1,395 / 1,444 / 1,832 | adds CB up and never expires it |
+| `damage_sim.py` | 202 / 224 / 273 / 484 | expires each gain after 2 of her own turns (she takes turns at 2:01, 2:22 and 3:01) |
+
+The wiki rule (`reference/ELATION_MECHANICS.md`) is that each CB gain lasts 2 turns on its own timer. That supports
+expiry. But **Ult 4 fits only the never-expire numbers:**
+
+| Ult 4 (3:09), CB used | AoE | One bounce | AoE + 9 bounces (1 enemy: 5 + 4) | Video |
+|---|---:|---:|---:|---:|
+| 484 (with expiry) | 994,805 | 1,079,223 | 10,707,809 | kill counter **12,973,435** |
+| 1,832 (never expires) | 1,193,328 | 1,310,832 | **12,990,813** (+0.13%) | kill counter **12,973,435** |
+
+The partial reading agrees too: the counter reads 9,046,235 when the bar shows 16%. With CB 1,832 that is the AoE
+plus exactly 5.99 bounces. With CB 484 it would be 7.46 bounces, which isn't a whole number.
+
+**Question:** does CB really expire on Evanescia's phase-2 turns? Or does something keep it, such as Party Trick
+rules while ascended, "Watch All Revels"/"Best All Blooms" transfers, or a CB duration bonus? Ult 4 says it's kept.
+
+## Issue 2: phase-2 Ult 3 (2:54) is too low under any CB
+
+Ult 3's bounce on the lone boss repeats at **165,175** (counter 1,046,751 → 1,211,926 → 1,377,101 → 1,542,276 →
+1,767,749; the last step also includes extra hits).
+
+| CB used | Aha's 40% up | Computed bounce | Video ÷ computed |
+|---|---|---:|---:|
+| 480 floor (with expiry) | yes | 124,881 | 1.323 |
+| 480 floor (with expiry) | no | 112,070 | 1.474 |
+| 1,444 (never expires) | yes | 148,963 | **1.109** |
+| 1,444 (never expires) | no | 133,603 | 1.236 |
+| unlimited (Punchline 6.0) | yes | 166,944 | 0.989 |
+
+Matching it through CB alone needs about **11,000 CB held**, which isn't realistic. So Ult 3 is missing about +11%,
+while Ult 4 (15 seconds later, same buffs except break/Breach/×2.5) needs nothing.
+
+Per 1.0 coefficient at CB 1,444: regular 12,931.0, Elation 476,591.3.
+
+**Things to check:**
+- **Steadfast Safeguard at 2:54.** Is it really ×0.5 here? Its strength in phase 2 may differ from phase 1.
+- **Steam Wash or Lasting Antibac.** Is anything still active at 2:54? It ended with the 2,322,959 True hit at 2:47.
+- **A phase-2-only effect** after the adds die (2:49–2:52) that helps Ult 3 but is gone, or replaced by Breach, at Ult 4.
+- **Whether Ult 3's bounces all hit the boss.** The adds died at 2:49–2:52, so it should be alone.
+
+## Issue 3: phase-2 Ults 1 and 2 hit adds whose stats aren't known
+
+- **Ult 1 (2:34):** counter 2,329,367 → 2,674,549 → 3,019,731 → 3,490,771. The repeated **345,182** step is a bounce
+  on a Daybreak Squadron add, not the boss.
+- **Ult 2 (2:47):** counter 1,836,624 → 2,132,999 → 2,358,210. Steam Wash ends during this Ult (2,322,959 True).
+
+The phase-2 adds (Quantum, Fire, Imaginary, Physical) are Daybreak Squadron units with a 75% DMG reduction until they
+have taken 16 attacks. Their Physical RES isn't confirmed for every type. The phase-1 Fire add (Blazeweaver,
+5013052) had 0% Physical RES.
+
+**Question:** which add takes the repeated 345,182 bounce at 2:34, and what are its Physical RES and DMG reduction then?
+
+## Issue 4: phase-1 Ult 2 (1:12) bounce is 0.43% high
+
+Computed 116,862, video 116,366. That's about 14 CB less than the transcript's 617 at 1:12. Small, but every other
+phase-1 hit is within 0.1%.
+
+## Issue 5: the route simulator's opening is wrong (`pompom.py`)
+
+`pompom.py` gives Evanescia an extra turn from Pearl's Technique before Ult 1 (+60 Punchline). The kit says Pearl's
+Technique only applies Deep Learning (2 Charge), the video has no such turn, and the phase-1 damage confirms that
+Aha's 40-Punchline buff isn't up at 0:30. That turn is why the simulator fires Pommy at 0:30 instead of 0:47. It
+also pins Evanescia's Energy at 221 at 0:24, where the verified transcript has 450. The opening needs rebuilding
+from `transcript.py`. This doesn't affect the damage checks above.
+
+## Smaller unknowns
+
+- **Aha's 40% CRIT DMG in phase 2:** it lasts 3 turns and can re-trigger after Aha's turn (1:56). Assumed up at
+  2:54 and 3:09.
+- **Big Help's +12 SPD:** Aha lands on exactly 150, so his trace gives +150% Elation instead of +120%. That
+  matters for his Instants, not Evanescia's hits.
+- **Phase-1 Ult 2 counter:** the first reading at 1:12 (978,193) holds about 328k more than its hits. Unexplained.
