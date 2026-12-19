@@ -362,7 +362,7 @@ class UniversalSim:
             if i == self.march_slot:
                 g -= 2500.0  # Trace Swan Soar: 25% AA on combat start
             if i == self.aha_slot:
-                g -= 6000.0  # Trace A Box of Everything: combat-start AA (60% + 40% God's Moment of Joy = 100% -> 0.0 AV!)
+                g -= 2000.0  # Trace A Box of Everything: combat-start AA (20% + 40% Vonwacq/God's Moment = 60%)
             if self.lc_effs[i].start_aa_self > 0:
                 g -= 10000.0 * self.lc_effs[i].start_aa_self
             self.gauge.append(max(0.0, g))
@@ -561,6 +561,8 @@ class UniversalSim:
             self.gain_cb(self.pe_slot, 20)  # Pearl Technique (+20 CB -> feeds Eva Watch All Revels!)
             pe_def = self.units[self.pe_slot].defense + BIG_DEF
             self._grant_party_shield(0.18 * pe_def + 350.0)
+            if self.eva_slot >= 0 and self.n_elation >= 4:
+                self.extras.append((self.eva_slot, "pearl"))  # Pearl Technique opening extra turn for Evanescia!
         if self.n_elation > 0:
             self.gain_punchline(self.n_elation)
         # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
