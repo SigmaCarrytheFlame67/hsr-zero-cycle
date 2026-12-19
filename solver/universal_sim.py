@@ -1755,11 +1755,9 @@ class UniversalSim:
                         break
                     self._deal_hit(i, self.rng.choice(lv), 1.00, kind="ordinary", original=orig, is_ult=True, tough_dmg=10.0)
                 self.himeko_source = 0
-                # Starblazer fires 6 Particle Beams + 1 Orbital Pulse + 1 Final Hit = 8 separate attacks!
+                # Starblazer fires 6 Particle Beams + 1 Orbital Pulse + 1 Final Hit
                 for _ in range(8):
                     self._tally_adds(live, False)
-                    if self.tribbie_slot >= 0 and i != self.tribbie_slot:
-                        self.gain_energy(self.tribbie_slot, 1.5 * len(live))
                 self._post_attack_procs(i, live)
         elif i == self.march_slot:
             self.energy[i] = 0.0
