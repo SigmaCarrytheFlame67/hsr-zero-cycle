@@ -895,6 +895,11 @@ init();
 
 ACTIVE_JOBS: dict[str, tuple[threading.Event, threading.Event]] = {}   # job_id -> (cancel, pause)
 REPLAY: dict[str, dict] = {}        # job_id -> replay data for its final rotations (last few jobs only)
+def _save_cache_soon() -> None:
+    # Saving can take a moment for a big cache; do it off the request thread.
+    threading.Thread(target=universal_sim.save_cache, daemon=True).start()
+
+
 FILTER_LOCK = threading.Lock()      # one RNG-filter scoring at a time (it uses every worker process)
 
 
@@ -996,6 +1001,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 ACTIVE_JOBS.pop(job_id, None)
                 q.put(None)
+                _save_cache_soon()
 
         def worker():
             try:
@@ -1012,6 +1018,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 ACTIVE_JOBS.pop(job_id, None)
                 q.put(None)
+                _save_cache_soon()
 
         t_start = time.time()
         threading.Thread(target=filter_worker if is_filter else worker, daemon=True).start()
@@ -1042,6 +1049,7 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
+    print(universal_sim.load_cache(), flush=True)
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
     url = f"http://{args.host}:{args.port}"
     print(f"HSR 4.7 Bilevel Optimizer UI running at {url} (Ctrl+C to stop)", flush=True)

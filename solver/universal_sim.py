@@ -2453,6 +2453,10 @@ def _div_key(s: UniversalSim, path: list[tuple] | None = None) -> tuple:
     else:
         n_turns = n_waits = 0
         p_tgts = ()
+    # The last two decisions (kind and unit): n_turns / n_waits are capped, so by phase 2 every path has
+    # the same values and "ult now" vs "hold for the next turn" shared one bucket; the hold branch then lost
+    # its slot to the ult branch (more immediate progress) and no clear ever held there.
+    recent = tuple((a[0], a[1]) for a in path[-2:]) if path else ()
     return (
         s.phase,
         int(s.av // 6.0),
@@ -2462,7 +2466,26 @@ def _div_key(s: UniversalSim, path: list[tuple] | None = None) -> tuple:
         p_tgts,
         s.active_unit,
         s.broken,
+        recent,
     )
+
+
+def _strategy_signature(path: list[tuple]) -> tuple:
+    """Who acts and who ults when, and where ults are held, over the whole fight; targets left out.
+    Clears that differ only in a target (which add a Basic hits, which ally a Pearl Ult picks) share one."""
+    return tuple((a[0], a[1]) for a in path)
+
+
+def diverse_order(items: list, path_of, score_of) -> list:
+    """Best clear of each strategy first (by score), then the rest by score. Top-K then shows different
+    strategies instead of many near-copies of the best one."""
+    ranked = sorted(items, key=score_of, reverse=True)
+    firsts, rest, seen = [], [], set()
+    for it in ranked:
+        sig = _strategy_signature(path_of(it))
+        (rest if sig in seen else firsts).append(it)
+        seen.add(sig)
+    return firsts + rest
 
 
 def _rotation_signature(path: list[tuple]) -> tuple:
@@ -2478,6 +2501,89 @@ def _rotation_signature(path: list[tuple]) -> tuple:
         if len(core) >= 14:
             break
     return tuple(core)
+
+
+# ---- Search cache ---------------------------------------------------------------------------------------
+# Results carry across runs, settings and server restarts: every verify seed's result per clear (so Verify
+# Seeds 100 -> 150 only runs seeds 101-150) and every finished beam search (so re-running, or changing Top
+# Clears / Beam Width, reuses all searches already done). It is saved under solver/.cache/ and keyed to a
+# hash of the sim code and game data, so editing either throws the old results away.
+import hashlib
+import os
+import pickle
+import threading
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+CACHE_PATH = os.path.join(_HERE, ".cache", "search_cache.pkl")
+_CACHE_LOCK = threading.Lock()
+MAX_VERIFY_KEYS = 60000
+MAX_BEAM_KEYS = 20000
+
+
+def _code_version() -> str:
+    h = hashlib.sha256()
+    for name in ("universal_sim.py", "roster.py", "light_cones.py"):
+        try:
+            with open(os.path.join(_HERE, name), "rb") as f:
+                h.update(f.read())
+        except OSError:
+            pass
+    data = os.path.join(_HERE, "data", "starrailres")
+    for root, _dirs, files in os.walk(data):
+        for fn in sorted(files):
+            st = os.stat(os.path.join(root, fn))
+            h.update(f"{fn}:{st.st_size}:{int(st.st_mtime)}".encode())
+    return h.hexdigest()[:16]
+
+
+CACHE: dict = {"version": None, "verify": {}, "beam": {}}
+
+
+def load_cache() -> str:
+    """Load the saved cache if it matches the current code; returns a one-line summary."""
+    ver = _code_version()
+    with _CACHE_LOCK:
+        CACHE.update({"version": ver, "verify": {}, "beam": {}})
+        try:
+            with open(CACHE_PATH, "rb") as f:
+                saved = pickle.load(f)
+            if saved.get("version") == ver:
+                CACHE["verify"], CACHE["beam"] = saved["verify"], saved["beam"]
+                return f"search cache: {len(CACHE['verify'])} clears' seeds, {len(CACHE['beam'])} beam searches"
+            return "search cache: code or data changed since it was saved, starting fresh"
+        except (OSError, EOFError, pickle.UnpicklingError, KeyError, AttributeError, ImportError):
+            return "search cache: none saved yet"
+
+
+def save_cache() -> None:
+    with _CACHE_LOCK:
+        if CACHE["version"] is None:
+            return
+        for k, cap in (("verify", MAX_VERIFY_KEYS), ("beam", MAX_BEAM_KEYS)):
+            d = CACHE[k]
+            if len(d) > cap:                          # drop the oldest entries
+                for key in list(d)[: len(d) - cap]:
+                    del d[key]
+        blob = pickle.dumps({k: CACHE[k] for k in ("version", "verify", "beam")}, protocol=pickle.HIGHEST_PROTOCOL)
+    os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
+    tmp = CACHE_PATH + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(blob)
+    os.replace(tmp, CACHE_PATH)
+
+
+def _units_key(units: list[UnitSpec]) -> str:
+    return hashlib.sha256(repr(units).encode()).hexdigest()[:20]
+
+
+def _verify_key(units, path, as_buff, tech_starter, use_tech, dim, max_av, forced_hits) -> tuple:
+    return (_units_key(units), tuple(path), as_buff, tech_starter, tuple(use_tech) if use_tech else None, dim,
+            float(max_av), tuple(forced_hits) if forced_hits else None)
+
+
+def _beam_key(units, as_buff, tech_starter, use_tech, dim, seed, width, max_av, top_k, forced_hits) -> tuple:
+    return (_units_key(units), as_buff, tech_starter, tuple(use_tech) if use_tech else None, dim, seed, width,
+            float(max_av), top_k, tuple(forced_hits) if forced_hits else None)
 
 
 def beam_search_top_k(
@@ -2500,7 +2606,19 @@ def beam_search_top_k(
     should_stop is called before each node is expanded. It may block (a paused job) and returns True to stop;
     the clears found so far are still returned.
     """
-    stop = should_stop or (lambda: False)
+    bkey = _beam_key(units, as_buff, tech_starter, use_tech, active_dim_slot, seed, width, max_av, top_k, forced_hits)
+    cached = CACHE["beam"].get(bkey)
+    if cached is not None:
+        return [(r, list(p)) for r, p in cached]
+    user_stop = should_stop or (lambda: False)
+    was_stopped = [False]
+
+    def stop() -> bool:
+        if user_stop():
+            was_stopped[0] = True
+            return True
+        return False
+
     report = on_progress or (lambda _p: None)
     clears: dict[tuple, float] = {}
     pool_limit = max(top_k * 2, top_k + 4)
@@ -2575,7 +2693,10 @@ def beam_search_top_k(
     if len(clears) < top_k and not stop():
         _run_pass(max_av)
     ranked = sorted(((rem, list(p)) for p, rem in clears.items()), key=lambda x: x[0], reverse=True)
-    return ranked[:pool_limit]
+    result = ranked[:pool_limit]
+    if not was_stopped[0]:                    # a stopped search is incomplete: don't cache it
+        CACHE["beam"][bkey] = [(r, tuple(p)) for r, p in result]
+    return result
 
 
 def beam_search_universal(
@@ -2617,45 +2738,57 @@ def verify_universal_mc(
 ) -> dict:
     """wait() is called before each seed; a paused job blocks there. It never cuts the run short, so the
     stats always cover all seeds."""
-    rems_with_seed = []
-    seed_hits: list[list[int]] = []
-    wiped_cnt = 0
-    pinned = [k for k, h in enumerate(forced_hits or []) if h is not None]
-    pinned_upto = (max(pinned) + 1) if pinned else 0
-    reached = 0
-    for s in range(1, seeds + 1):
+    vkey = _verify_key(units, path, as_buff, tech_starter, use_tech, active_dim_slot, max_av, forced_hits)
+    recs = CACHE["verify"].get(vkey, [])
+    for s in range(len(recs) + 1, seeds + 1):       # only seeds not run before
         if wait is not None:
             wait()
-        sim = UniversalSim(
-            units,
-            as_buff=as_buff,
-            tech_starter=tech_starter,
-            use_tech=use_tech,
-            active_dim_slot=active_dim_slot,
-            seed=s,
-            max_av=max_av,
-            forced_hits=forced_hits,
-        )
+        recs = recs + [_run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, max_av, forced_hits)]
+        if s % 10 == 0 or s == seeds:
+            CACHE["verify"][vkey] = recs
+    if len(recs) > len(CACHE["verify"].get(vkey, [])):
+        CACHE["verify"][vkey] = recs
+    return _mc_from_records(recs[:seeds], forced_hits)
+
+
+def _run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, max_av, forced_hits) -> tuple:
+    """One verify seed: (remaining AV or -1, wiped, first hit targets, number of single-target hits)."""
+    sim = UniversalSim(
+        units,
+        as_buff=as_buff,
+        tech_starter=tech_starter,
+        use_tech=use_tech,
+        active_dim_slot=active_dim_slot,
+        seed=s,
+        max_av=max_av,
+        forced_hits=forced_hits,
+    )
+    sim.settle(max_av)
+    idx, steps = 0, 0
+    while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
+        steps += 1
+        legal = sim.legal_actions()
+        if not legal:
+            break
+        if idx < len(path) and path[idx] in legal:
+            act = path[idx]
+            idx += 1
+        else:
+            act = next((a for a in legal if a[0] != "wait"), legal[0])
+        sim.step(act)
         sim.settle(max_av)
-        idx, steps = 0, 0
-        while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
-            steps += 1
-            legal = sim.legal_actions()
-            if not legal:
-                break
-            if idx < len(path) and path[idx] in legal:
-                act = path[idx]
-                idx += 1
-            else:
-                act = next((a for a in legal if a[0] != "wait"), legal[0])
-            sim.step(act)
-            sim.settle(max_av)
-        if sim.wiped:
-            wiped_cnt += 1
-        rems_with_seed.append(((2000.0 - sim.av) if (sim.cleared and not sim.wiped) else -1.0, s))
-        seed_hits.append(sim.hit_seq[:HIT_FILTER_DEPTH])
-        if pinned_upto and len(sim.hit_seq) >= pinned_upto:
-            reached += 1
+    rem = (2000.0 - sim.av) if (sim.cleared and not sim.wiped) else -1.0
+    return (rem, bool(sim.wiped), tuple(sim.hit_seq[:HIT_FILTER_DEPTH]), len(sim.hit_seq))
+
+
+def _mc_from_records(recs: list[tuple], forced_hits=None) -> dict:
+    seeds = len(recs)
+    rems_with_seed = [(r[0], i + 1) for i, r in enumerate(recs)]
+    wiped_cnt = sum(1 for r in recs if r[1])
+    seed_hits = [list(r[2]) for r in recs]
+    pinned = [k for k, h in enumerate(forced_hits or []) if h is not None]
+    pinned_upto = (max(pinned) + 1) if pinned else 0
+    reached = sum(1 for r in recs if pinned_upto and r[3] >= pinned_upto)
     rems = sorted((r for r, _ in rems_with_seed), reverse=True)
     k10 = max(1, math.ceil(0.10 * seeds))
     av10 = rems[k10 - 1]
@@ -2771,11 +2904,29 @@ def _proc_pool():
 
 
 def _forced_verify_one(args):
-    units, path, buff, dim, tech_starter, use_tech, max_av, seeds, forced = args
-    mc = verify_universal_mc(units, path, as_buff=buff, tech_starter=tech_starter, use_tech=use_tech,
-                             active_dim_slot=dim, seeds=seeds, max_av=max_av, forced_hits=forced)
-    mc.pop("seed_hits", None)
-    return mc
+    """Worker process: returns the per-seed records (the parent caches them and derives the stats)."""
+    units, path, buff, dim, tech_starter, use_tech, max_av, seeds, forced, start = args
+    return [_run_seed(units, path, buff, tech_starter, use_tech, dim, s, max_av, forced) for s in range(start + 1, seeds + 1)]
+
+
+def _cached_or_dispatch_verify(items, ts, ut, mx, seeds, forced, stop):
+    """Stats for each (units, path, buff, dim); only seeds not already cached run, in the worker processes."""
+    keys = [_verify_key(u, p, b, ts, ut, d, mx, forced) for u, p, b, d in items]
+    have = [CACHE["verify"].get(k, []) for k in keys]
+    todo = [i for i, h in enumerate(have) if len(h) < seeds]
+    if todo:
+        res = _pmap(_forced_verify_one, [(*items[i], ts, ut, mx, seeds, forced, len(have[i])) for i in todo], stop)
+        if res is None:
+            return None
+        for i, new in zip(todo, res):
+            have[i] = have[i] + new
+            CACHE["verify"][keys[i]] = have[i]
+    out = []
+    for h in have:
+        mc = _mc_from_records(h[:seeds], forced)
+        mc.pop("seed_hits", None)
+        out.append(mc)
+    return out
 
 
 def _forced_beam_one(args):
@@ -2820,7 +2971,7 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
     ts, ut, mx = store["tech_starter"], store["use_tech"], store["max_av"]
     pool = store["pool"]
     fkey = tuple(h if h is None else int(h) for h in forced_hits)
-    c = store.setdefault("forced_cache", {}).setdefault(fkey, {"stats": {}, "beams": {}, "rnd": 0, "dry": 0, "new": []})
+    c = store.setdefault("forced_cache", {}).setdefault(fkey, {"stats": {}, "rnd": 0, "dry": 0, "new": []})
 
     def score_missing() -> bool:
         todo = [i for i in range(len(pool)) if i not in c["stats"]]
@@ -2828,7 +2979,7 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
             return True
         say(f"Scoring {len(todo)} clear(s) on {seeds} seeds with this hit order"
             + (f" ({len(c['stats'])} already cached)..." if c["stats"] else "..."))
-        res = _pmap(_forced_verify_one, [(*_unpack(pool[i]), ts, ut, mx, seeds, forced_hits) for i in todo], stop)
+        res = _cached_or_dispatch_verify([_unpack(pool[i]) for i in todo], ts, ut, mx, seeds, forced_hits, stop)
         if res is None:
             return False
         c["stats"].update(zip(todo, res))
@@ -2861,27 +3012,29 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
                 break
         width = min(96, base_w + 16 * rnd)
         plan = range(4 * rnd + 1, 4 * rnd + 5)
-        jobs = [(ck, u, b, d, ps) for ck, u, b, d in configs for ps in plan]
-        todo = [j for j in jobs if (j[0], j[4], width) not in c["beams"]]
+        k_need = max(need * 2, 10)
+        jobs = [(_beam_key(u, b, ts, ut, d, ps, width, mx, k_need, forced_hits), ck, u, b, d, ps)
+                for ck, u, b, d in configs for ps in plan]
+        todo = [j for j in jobs if j[0] not in CACHE["beam"]]
         say(f"Round {rnd + 1}: {n_clear}/{need} clear on this hit order; searching with it pinned "
             f"({len(todo)} new searches, {len(jobs) - len(todo)} cached; beam width {width}, plan seeds {plan.start}-{plan.stop - 1})...")
-        found = _pmap(_forced_beam_one, [(u, b, d, ts, ut, mx, width, ps, max(need * 2, 10), forced_hits)
-                                         for _ck, u, b, d, ps in todo], stop)
+        found = _pmap(_forced_beam_one, [(u, b, d, ts, ut, mx, width, ps, k_need, forced_hits)
+                                         for _bk, _ck, u, b, d, ps in todo], stop)
         if found is None:
             return result(stopped=True)
         for j, f in zip(todo, found):
-            c["beams"][(j[0], j[4], width)] = f
+            CACHE["beam"][j[0]] = [(r, tuple(p)) for r, p in f]
         cand = []
-        for ck, u, b, d, ps in jobs:
-            for _rem, path in c["beams"][(ck, ps, width)]:
+        for bk, ck, u, b, d, ps in jobs:
+            for _rem, path in CACHE["beam"][bk]:
                 key = (*ck, tuple(path))
                 if key not in known:
                     known.add(key)
-                    cand.append((u, path, b, d))
+                    cand.append((u, list(path), b, d))
         added = 0
         if cand:
             say(f"Round {rnd + 1}: scoring {len(cand)} new clear(s) on the pinned seeds...")
-            cstats = _pmap(_forced_verify_one, [(u, p, b, d, ts, ut, mx, seeds, forced_hits) for u, p, b, d in cand], stop)
+            cstats = _cached_or_dispatch_verify(cand, ts, ut, mx, seeds, forced_hits, stop)
             if cstats is None:
                 return result(stopped=True)     # finished beams stay cached; their clears get scored next time
             for cd, m in sorted(zip(cand, cstats), key=lambda x: -x[1]["av10"]):
@@ -3015,11 +3168,10 @@ def run_bilevel_job(
         nonlocal last_lb_sig
         if not clear_pool:
             return
-        top_items = sorted(
-            clear_pool.values(),
-            key=lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
-            reverse=True,
-        )[: min(top_k, 15)]
+        top_items = diverse_order(
+            list(clear_pool.values()), lambda item: item[3],
+            lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
+        )[:top_k]                      # the live list shows as many as Top Clears asks for
         sig = tuple((it[2], it[4], tuple(round(u.panel_spd, 1) for u in it[1]), it[0]["av10"], it[0]["rate10"]) for it in top_items)
         if sig == last_lb_sig:
             return
@@ -3203,10 +3355,9 @@ def run_bilevel_job(
     if best_overall is None or not clear_pool:
         return {"cleared": False, "elapsed": round(time.time() - t0, 1), "message": f"No clear found within {max_av:.0f} AV."}
 
-    ranked_pool = sorted(
-        clear_pool.values(),
-        key=lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
-        reverse=True,
+    ranked_pool = diverse_order(
+        list(clear_pool.values()), lambda item: item[3],
+        lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
     )
     # Verify more than are shown, so the RNG Hit Filter can still fill the list from clears that rank lower
     # overall but better on the filtered hit order.
@@ -3253,9 +3404,9 @@ def run_bilevel_job(
             "tech_starter": tech_starter, "use_tech": use_tech, "max_av": max_av, "verify_seeds": verify_seeds,
             "width": width, "base_n": len(ranked_pool),
         })
-    rotations.sort(
-        key=lambda r: (r["mc"]["av10"], r["mc"]["rate10"], r["mc"]["median"], r["mc"]["best"]),
-        reverse=True,
+    rotations = diverse_order(
+        rotations, lambda r: ranked_pool[r["pool_idx"]][3],
+        lambda r: (r["mc"]["av10"], r["mc"]["rate10"], r["mc"]["median"], r["mc"]["best"]),
     )
     for idx, rot in enumerate(rotations, 1):
         rot["rank"] = idx
