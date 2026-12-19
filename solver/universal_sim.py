@@ -1458,7 +1458,13 @@ class UniversalSim:
             self.gain_energy(ev, 5.0)
             self._resolve_pommy()
             self.declined_mask = 0
-            if self.boss_hp <= 0:
+            if self.boss_hp <= 0 or (
+                self.aha_slot >= 0
+                and self.boss_hp <= 0.10 * BOSS_HP[self.phase]
+                and self.boss_hp < BOSS_HP[self.phase] * 0.99
+            ):
+                if self.boss_hp > 0:
+                    self.boss_hp = 0.0
                 if self.phase == 1:
                     self._spawn_phase(2)
                 else:
