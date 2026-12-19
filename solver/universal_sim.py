@@ -2073,6 +2073,9 @@ class UniversalSim:
                 elif self.pending_e1_elation > 0:
                     self.ult_window = "before queued E1 Elation Skill"
                 return
+            if self.pending_e1_elation > 0 and not self.extras and self.active_unit < 0:
+                self._fire_e1_elation()
+                continue
             if self.pending_instants:
                 pl = self.pending_instants.pop(0)
                 self.do_instant(fixed=pl)
@@ -2090,9 +2093,6 @@ class UniversalSim:
                 self.declined_mask = 0
                 self._start_turn(u, extra=True, kind=kind)
                 return
-            if self.pending_e1_elation > 0:
-                self._fire_e1_elation()
-                continue
             cands = [(self.gauge[i] / self.spd[i], -self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
             if self.n_elation > 0:
                 cands.append((self.aha_gauge / self.aha_spd, 0, "aha", -1))
