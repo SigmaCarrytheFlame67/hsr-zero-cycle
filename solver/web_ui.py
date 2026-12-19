@@ -171,22 +171,35 @@ HTML_PAGE = r"""<!DOCTYPE html>
 let DB = null;
 let running = false;
 
-function optHtml(items, labelFn) {
-  return items.map(it => `<option value="${it.id}">${labelFn(it)}</option>`).join('');
+function optHtml(items, labelFn, disableFn = null) {
+  return items.map(it => {
+    const dis = disableFn && disableFn(it) ? ' disabled' : '';
+    return `<option value="${it.id}"${dis}>${labelFn(it)}</option>`;
+  }).join('');
 }
 
-function filterSelect(selectEl, items, query, labelFn) {
+function filterSelect(selectEl, items, query, labelFn, disableFn = null) {
   const cur = selectEl.value;
   const q = query.trim().toLowerCase();
   const filtered = q ? items.filter(it => labelFn(it).toLowerCase().includes(q)) : items;
-  selectEl.innerHTML = optHtml(filtered.length ? filtered : items, labelFn);
-  if (filtered.some(it => it.id === cur)) selectEl.value = cur;
+  const list = filtered.length ? filtered : items;
+  selectEl.innerHTML = optHtml(list, labelFn, disableFn);
+  if (list.some(it => it.id === cur && !(disableFn && disableFn(it)))) {
+    selectEl.value = cur;
+  } else {
+    const firstEnabled = list.find(it => !(disableFn && disableFn(it)));
+    if (firstEnabled) selectEl.value = firstEnabled.id;
+  }
 }
 
 function buildCards() {
   const grid = document.getElementById('team-grid');
   grid.innerHTML = '';
-  const charLabel = c => `${c.name} (${c.element} · ${c.path})${c.full_kit ? ' ★' : ''}`;
+  const readyCount = DB.characters.filter(c => c.full_kit).length;
+  const charLabel = c => c.full_kit
+    ? `${c.name} (${c.element} · ${c.path}) ★`
+    : `${c.name} (${c.element} · ${c.path}) [Unavailable — No Full Kit]`;
+  const charDisabled = c => !c.full_kit;
   const coneLabel = lc => `${lc.name} (${lc.rarity}★ ${lc.path})${lc.full_kit ? ' ★' : ''}`;
   const setLabel = s => `${s.name}${s.full_kit ? ' ★' : ''}`;
 
@@ -200,9 +213,9 @@ function buildCards() {
       </div>
       <div class="row">
         <div class="field">
-          Character (99)
+          Character (${readyCount} Ready / ${DB.characters.length})
           <input class="filter-inp" placeholder="Filter character..." data-filter="char-${i}" />
-          <select id="char-${i}">${optHtml(DB.characters, charLabel)}</select>
+          <select id="char-${i}">${optHtml(DB.characters, charLabel, charDisabled)}</select>
         </div>
         <div class="field">
           Eidolon
@@ -245,7 +258,7 @@ function buildCards() {
     grid.appendChild(card);
 
     card.querySelector(`[data-filter="char-${i}"]`).addEventListener('input', e => {
-      filterSelect(document.getElementById(`char-${i}`), DB.characters, e.target.value, charLabel);
+      filterSelect(document.getElementById(`char-${i}`), DB.characters, e.target.value, charLabel, charDisabled);
     });
     card.querySelector(`[data-filter="cone-${i}"]`).addEventListener('input', e => {
       filterSelect(document.getElementById(`cone-${i}`), DB.light_cones, e.target.value, coneLabel);
