@@ -289,3 +289,13 @@ Taken by the user in their own run of stage 420564. Their team differs (they hav
 - **One DMG-taken debuff is gone by 3:08.5,** before Ult 4. If it's gone for Ult 4's hits, the model's Ult 4 (which
   keeps all three) is too high on the boss side and must be missing an equal gain elsewhere. Which debuff dropped,
   and exactly when, is not settled.
+
+**Team buff rows before each Ult** (`frames/team_buff_rows_0m29_1m16_1m30_2m53_2m59_3m01_3m07.png`; rows are 0:29,
+1:16.5, 1:30, 2:53, 2:59.5, 3:01, 3:07.8). The panel shows only each unit's first 5 icons, then a ">".
+- **Evanescia's purple icon** (fox/flame) is in her first 5 at 1:16.5, 1:30 and 3:07.8 (phase-1 Ults 2–4, phase-2
+  Ult 4). It is **not** there at 0:29 (phase-1 Ult 1) or at 2:53–3:01 (phase-2 Ult 3).
+- **The 0:29 case is the one where Aha's +40% CRIT DMG is known to be missing.** So the purple icon is probably that
+  buff.
+- **If it's truly absent at 2:53 (and not just past the 5th slot),** Ult 3 is lower still: 133,603 at CB 1,444, the
+  video ×1.236. That would make the gap bigger, not smaller.
+- **Not conclusive:** at 2:53 her first five are flower, mask, person, hand, mask; more are hidden behind ">".
