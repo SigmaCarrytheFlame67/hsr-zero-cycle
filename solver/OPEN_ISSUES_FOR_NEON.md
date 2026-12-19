@@ -269,3 +269,23 @@ Taken by the user in their own run of stage 420564. Their team differs (they hav
   ×0.970 at 60% RES.
 - **Needed next from the game:** that add's Buff list (any DMG reduction %), and the boss's third Other Effect
   while unbroken.
+
+**Round 5, later: the add has no DMG reduction, and the boss's debuff row at Ult 3 matches phase 1.**
+- **The add can't take the 165,175 bounces.** The Physical add's only buff is Voracity Corrosion (no DMG
+  reduction; user checked). Its Disheartened is Physical RES −60% (each add's is its own element). Without a
+  reduction it would take 297k–496k per bounce, or 170,243 in the closest case (Disheartened off, 60% base RES,
+  3% off). So Ult 3's 165,175 is on the boss.
+- **The boss's debuff icons in the video** (`frames/boss_debuff_row_1m17_2m53_2m55_2m59_3m01_3m05_3m08.png`):
+
+  | Time | Row |
+  |---|---|
+  | 1:17 (phase-1 Ult 3, matched to 0.04%) | phase icon, 3 × DMG taken, 3 × Elation DMG taken, Safeguard |
+  | 2:53, 2:55, 2:59, 3:01 (phase-2 Ult 3) | phase icon, **3 × DMG taken, 3 × Elation DMG taken**, Safeguard |
+  | 3:05 (broken) | Breach, phase icon, 3 × DMG taken, 3 × Elation DMG taken |
+  | 3:08.5 (just before the Ult 4 cut-in) | Breach, **2 × DMG taken**, 3 × Elation DMG taken |
+
+- **Same debuff count at phase-2 Ult 3 as at phase-1 Ult 3.** So the missing ×1.109 at 2:54 is almost certainly on
+  Evanescia's side (Elation, CRIT DMG, CB or a DMG multiplier), not on the boss.
+- **One DMG-taken debuff is gone by 3:08.5,** before Ult 4. If it's gone for Ult 4's hits, the model's Ult 4 (which
+  keeps all three) is too high on the boss side and must be missing an equal gain elsewhere. Which debuff dropped,
+  and exactly when, is not settled.
