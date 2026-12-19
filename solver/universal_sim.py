@@ -641,6 +641,7 @@ class UniversalSim:
         # Aeon ★ Aha Technique (Special Dimension): opening 20-Punchline Aha Instant at 0.0 AV!
         if self.aha_slot >= 0 and self.use_tech[self.aha_slot] and self.active_dim_slot in (-1, self.aha_slot):
             self.do_instant(fixed=20)
+            self.gain_punchline(self.n_elation)
         # Waveflair Technique: +2 Fervor, +20 CB, 100% ATK AoE Quantum
         if self.waven_slot >= 0 and self.use_tech[self.waven_slot]:
             self.gain_cb(self.waven_slot, 20)
@@ -1673,6 +1674,9 @@ class UniversalSim:
         if fixed == 0:
             self.aha_threshold = False
             self.gain_punchline(self.n_elation)
+        if self.aha_slot >= 0 and self.ascend > 0 and n > 0:
+            # Aeon ★ Aha 151129 Faces of Elation ★ Ex Nihilo: recovers 10% of consumed Bliss when Aha Instant ends
+            self.gain_punchline(int(0.10 * n))
         self._resolve_triggers()
 
     def can_ult(self, i: int) -> bool:
@@ -2008,10 +2012,15 @@ class UniversalSim:
         if extra:
             if self.temp_cb_unit == i:
                 ended_temp = self.temp_cb_amt
+                ended_pl = self.temp_pl_amt
                 self.temp_cb_unit = -1
                 self.temp_cb_amt = 0
-                self.points = max(0, self.points - self.temp_pl_amt)
+                # Pearl 150329 Faces of Elation ★ Leaping Off the Page: retain 10%/20% of temp CB & PL on ascend
+                retain = (0.20 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 0.10) if self.ascend > 0 else 0.0
+                self.points = max(0, self.points - int(round(ended_pl * (1.0 - retain))))
                 self.temp_pl_amt = 0
+                if retain > 0 and ended_temp > 0:
+                    self.gain_cb(i, int(round(ended_temp * retain)), couple=True)
                 # Evanescia A6 Best All Blooms: when a teammate's Certified Banger ends, convert 50% (100% at E2)
                 if self.eva_slot >= 0 and i != self.eva_slot and ended_temp > 0:
                     mult = 1.0 if self.units[self.eva_slot].eidolon >= 2 else 0.50
