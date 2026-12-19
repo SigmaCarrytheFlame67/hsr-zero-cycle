@@ -348,6 +348,10 @@ class UniversalSim:
         # Aeon ★ Aha Technique: opening 20-Punchline Aha Instant at 0.0 AV!
         if self.aha_slot >= 0:
             self.do_instant(fixed=20)
+        # King Pom-Pom Phase 1 opening Extra Action at 0.0 AV: Soulmend Shears (+10 base Energy)
+        hit_slot = self.yg_slot if self.yg_slot >= 0 else 0
+        self.gain_energy(hit_slot, 10.0)
+        self._log(f"👹 BOSS OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E)")
         self._resolve_triggers()
 
     def _spawn_phase(self, phase: int):
@@ -362,6 +366,12 @@ class UniversalSim:
         self.boss_gauge = 10000.0
         self.adds = [Add(e, hp, hp) for e, hp in ADD_SPECS[phase]]
         self._log(f"═══ PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ═══")
+        if phase == 2:
+            # King Pom-Pom Phase 2 opening AoE Extra Action (Cloud Foam Soap: +10 base E to all, +2 PL)
+            for k in range(4):
+                self.gain_energy(k, 10.0)
+            self.gain_punchline(2)
+            self._log("👹 BOSS OPENING: Cloud Foam Soap AoE (+10 E to party, +2 PL)")
 
     def cb(self, i: int) -> int:
         if i == self.pe_slot:
@@ -1465,6 +1475,19 @@ def beam_search_universal(
     width: int = 24,
     max_av: float = 200.0,
 ) -> tuple[float, list[tuple]] | None:
+    # Fast 0-AV horizon probe first: depth-indexed beam search can otherwise let
+    # higher-AV branches (fewer actions for the same HP) evict 0-AV Ult chains.
+    if max_av > 1.0:
+        zero_hit = beam_search_universal(
+            units,
+            as_buff=as_buff,
+            tech_starter=tech_starter,
+            seed=seed,
+            width=width,
+            max_av=0.1,
+        )
+        if zero_hit is not None:
+            return zero_hit
     root = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=seed, max_av=max_av)
     root.settle(max_av)
     frontier = [(root, [])]
@@ -1518,7 +1541,7 @@ def verify_universal_mc(
     seeds: int = 100,
     max_av: float = 200.0,
 ) -> dict:
-    rems = []
+    rems_with_seed = []
     for s in range(1, seeds + 1):
         sim = UniversalSim(units, as_buff=as_buff, tech_starter=tech_starter, seed=s, max_av=max_av)
         sim.settle(max_av)
@@ -1535,18 +1558,20 @@ def verify_universal_mc(
                 act = next((a for a in legal if a[0] != "wait"), legal[0])
             sim.step(act)
             sim.settle(max_av)
-        rems.append((2000.0 - sim.av) if sim.cleared else -1.0)
-    rems.sort(reverse=True)
+        rems_with_seed.append(((2000.0 - sim.av) if sim.cleared else -1.0, s))
+    rems = sorted((r for r, _ in rems_with_seed), reverse=True)
     k10 = max(1, math.ceil(0.10 * seeds))
     av10 = rems[k10 - 1]
     rate10 = sum(1 for x in rems if x >= av10 - 1e-6) / seeds
     clear_rate = sum(1 for x in rems if x > 0) / seeds
+    sample_seed = next((s for r, s in rems_with_seed if r >= av10 - 1e-6), 5)
     return {
         "av10": round(av10, 1),
         "rate10": round(rate10 * 100.0, 1),
         "median": round(rems[seeds // 2], 1),
         "best": round(rems[0], 1),
         "clear_rate": round(clear_rate * 100.0, 1),
+        "sample_seed": sample_seed,
     }
 
 
@@ -1576,6 +1601,8 @@ def replay_timeline(
             act = next((a for a in legal if a[0] != "wait"), legal[0])
         sim.step(act)
         sim.settle(max_av)
+    if sim.cleared and (not sim.timeline or "VICTORY" not in sim.timeline[-1]):
+        sim.timeline.append(f"[AV {2000.0 - sim.av:.1f}] 🏆 VICTORY at Remaining AV {2000.0 - sim.av:.1f} (+{sim.av:.1f} AV)")
     return sim.timeline
 
 
@@ -1696,7 +1723,14 @@ def run_bilevel_job(
     _, win_units, win_buff, win_path = best_overall
     emit({"type": "status", "msg": f"Verifying winner ({win_buff.upper()}) across {verify_seeds} seeds..."})
     final_mc = verify_universal_mc(win_units, win_path, as_buff=win_buff, tech_starter=tech_starter, seeds=verify_seeds, max_av=max_av)
-    timeline = replay_timeline(win_units, win_path, as_buff=win_buff, tech_starter=tech_starter, seed=5, max_av=max_av)
+    timeline = replay_timeline(
+        win_units,
+        win_path,
+        as_buff=win_buff,
+        tech_starter=tech_starter,
+        seed=final_mc.get("sample_seed", 5),
+        max_av=max_av,
+    )
     result = {
         "cleared": final_mc["av10"] > 0,
         "encounter": payload.get("encounter", "as_pompom_iv"),
