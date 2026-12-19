@@ -1,0 +1,38 @@
+HSR 4.7 Bilevel Optimizer — Full-Kit Character Modeling TODO
+=============================================================
+
+Modeled (11 from list + Tingyun):
+- [x] Aeon ★ Aha
+- [x] Aventurine • Waveflair (needs frame-by-frame damage verification)
+- [x] Evanescia
+- [x] Himeko • Nova (needs sig cone + frame-by-frame damage verification)
+- [x] March 7th • Hunt
+- [x] Pearl
+- [x] Robin • Summeretto (needs frame-by-frame damage verification)
+- [x] Silver Wolf LV.999
+- [x] Sparxie
+- [x] Tribbie
+- [x] Yao Guang
+
+Remaining TODO:
+- [ ] Acheron
+- [ ] Archer
+- [ ] Ashveil
+- [ ] Castorice
+- [ ] Cerydra
+- [ ] Cyrene
+- [ ] Dan Heng • Imbibitor Lunae
+- [ ] Dan Heng • Permansor Terrae
+- [ ] Evernight
+- [ ] Gilgamesh
+- [ ] Huohuo
+- [ ] Hyacine
+- [ ] Mortenax Blade
+- [ ] Pela
+- [ ] Rin Tohsaka
+- [ ] Ruan Mei
+- [ ] Saber
+- [ ] Seele
+- [ ] Sparkle
+- [ ] Trailblazer (Remembrance & Elation)
+- [ ] Welt
