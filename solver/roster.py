@@ -44,6 +44,12 @@ FULL_KIT_CHARS = {
     "1503",  # Pearl
     "1505",  # Evanescia
     "1511",  # Aeon ★ Aha
+    "1513",  # Aventurine • Waveflair
+    "1512",  # Robin • Summeretto
+    "1510",  # Himeko • Nova
+    "1224",  # March 7th • Hunt
+    "1403",  # Tribbie
+    "1202",  # Tingyun
 }
 
 # Light cones with dedicated triggered-effect implementations
@@ -54,9 +60,12 @@ FULL_KIT_CONES = {
     "Until the Flowers Bloom Again",
     "Dazzled by a Flowery World",
     'Upon the First Echo of "Aha"',
+    "Summer Rides the Surf",
+    "Rise and Sing",
     "Today's Good Luck",
     "Colors for Tomorrow",
     "Dance! Dance! Dance!",
+    "Swordplay",
 }
 
 # Relic/planar sets with dedicated triggered-effect implementations
