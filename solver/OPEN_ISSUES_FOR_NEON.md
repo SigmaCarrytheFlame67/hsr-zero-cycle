@@ -203,3 +203,36 @@ is.
 **Issue 3:** still waiting on the `MCommon_Gluttony_LV3` definition. It isn't in
 `BattleEventAbility_ChallengePeakBattle.json`, `Common_Additional_Ability.json`, `Monster_Common_Ability.json`,
 `Level_Common_Ability.json` or `Avatar_Common_Ability.json` (DimbreathBot TurnBasedGameData, main).
+
+---
+
+## Round 4 (2026-12-18): rewatched phase 2 second by second
+
+Contact sheets (1 frame/s) and crops are in `solver/frames/`.
+
+**Issue 1: the 2:58 kill gives the extra turn to the Alloy Nanny (合金保姆), not to Evanescia.**
+- **Ult 3 kills the last add at 2:58.** Stage text (TextMap 807998173330020171): "When any Daybreak Squadron
+  member is defeated, our Alloy Nanny immediately gains 1 extra turn with an enhanced Basic."
+- **Action bar** (`frames/action_bar_2m01_2m22_2m58_3m00_3m01.png`):
+  - 2:22: Evanescia's extra turn (Pearl's Ult) is inserted as small portraits at the top.
+  - 2:58: Evanescia acting (Ult 3); her next turn is listed at 17.
+  - 3:00: the Alloy Nanny acts (that's the kill's extra turn); Evanescia's entry now has a ▲ (advanced).
+  - 3:01: Evanescia's own entry, advanced to 0. A regular turn, not an inserted one.
+- **Her CB badge stays 999+ from 2:59 to 3:10** (`frames/cb_badge_2m59_to_3m10.png`), after her 3:01 turn.
+  - Per-gain 2-turn expiry, even with extra turns not counting, leaves 1,832 − 1,216 = 616 after 3:01, which
+    is below 999.
+  - The badge also read 632 at 1:17, which is the never-expire total (631.4).
+- **Conclusion:** within this fight her CB never drops. Per-gain expiry is wrong here. The likely rule is one CB
+  status whose 2-turn duration refreshes on every gain; she gains CB every turn.
+- **Consequence:** phase-2 CB is 1,444 at Ult 3 and 1,832 at Ult 4 (transcript totals). Ult 4 then matches the
+  kill counter (+0.13%).
+
+**New stage effects found in the video and TextMap:**
+- **失意 ("Dejected") on Daybreak adds:** when an add's Daybreak Field breaks (2:28–2:32 for all four phase-2
+  adds), it gets "DMG taken +#1%, [its element] RES −#2%" until the duration ends or it re-enters the Field.
+  Most likely the +30% in Issue 3. Values not found yet: the status isn't in DimbreathBot `StatusConfig.json`.
+- **Phase 2 has four Daybreak adds,** not three.
+- **长效抗菌 (status 63061059) on the boss:** during Steam Wash, "each stack reduces DMG taken by #1%"; it loses 1
+  stack per hit, and the Alloy Nanny's enhanced Basic removes one. The boss leaves Steam Wash at 2:47.
+- **易伤 ("Vulnerable") pops on every enemy at 2:26 and 2:43,** during an Elation Skill animation, just before
+  phase-2 Ults 1 and 3. Source not identified yet. **Candidate for Issue 2** (the boss factor of ×1.109 at Ult 3).
