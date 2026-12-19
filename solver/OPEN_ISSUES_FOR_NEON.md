@@ -119,3 +119,47 @@ from `transcript.py`. This doesn't affect the damage checks above.
 - **Big Help's +12 SPD:** Aha lands on exactly 150, so his trace gives +150% Elation instead of +120%. That
   matters for his Instants, not Evanescia's hits.
 - **Phase-1 Ult 2 counter:** the first reading at 1:12 (978,193) holds about 328k more than its hits. Unexplained.
+
+---
+
+## Round 2 (2026-12-18): Neon's answers checked
+
+**Issue 1 (extra turns don't tick CB):** doesn't hold as written. Of Evanescia's three phase-2 turns, only **2:22**
+is an extra turn (from Pearl's Ult). **2:01** (4 Eagle advances) and **3:01** (Pearl 30% + 3 Eagle advances) are
+her own turns. So even if extra turns don't count, she takes 2 real turns before Ult 4. CB gained before 2:01
+(1,216 of the transcript's 1,832) would then expire at 3:01, leaving **616** at Ult 4. Ult 4 still fits only the
+never-expire number (1,832). **Still open: why doesn't her CB expire?**
+
+**Issue 2 (Ult 3):**
+- **Neon's fallback** (+20% DMG taken still up at Ult 4, older CB expired) gives Ult 4 = 12,049,440 with CB 616,
+  against the kill counter's 12,973,435 (−7%). **Ruled out.**
+- **Toughness ×1.0 instead of ×0.9 at 2:54, with CB never expiring,** matches both Ults:
+
+  | Hit | Computed | Video | Video ÷ computed |
+  |---|---:|---:|---:|
+  | Ult 3 bounce (2:54) | 165,514 | 165,175 | 0.998 |
+  | Ult 4, AoE + 6 bounces (16% bar) | 9,058,375 | 9,046,235 | 0.9987 |
+  | Ult 4, AoE + 9 bounces (kill) | 12,990,896 | 12,973,435 | 0.9987 |
+
+  Ult 4 is already broken (×1.0), so it doesn't change. **Open: why would the unbroken ×0.9 not apply at 2:54?**
+  Phase-1 Ult 3 (1:18, also unbroken, Safeguard up) needed ×0.9 and matched to 0.04%. What differs in phase 2?
+  Possibly the boss's phase-2 "Raring to Go / Weakness Protected" state, or no Toughness bar at that moment.
+  Not found in data yet.
+- **+20% DMG taken at 2:54 that's gone by 3:09** also fits Ult 3 (165,332, +0.09%), but no source was found.
+
+**Voracity Corrosion (new, from game data):** stage 420564 is a Voracity invasion stage at level 3
+(`StageInvasionConfig`). It corrupts only the three adds: **5013052 Blazeweaver, 5013042, 5013072 Cinderborne**.
+In-game text: corrupted monsters don't die from a killing blow but restore a share of their HP, and damage
+suppresses their Max HP until they can be killed. Params: invasion 3 `[0.6, 0.8, 1, 3, 1.44]`; stage ability
+`ChallengePeakBattle_GluttonyAbility_LV3` `[0.65, 0.3, 0.5, 1, 0.5]`. Its enemy modifier `MCommon_Gluttony_LV3` is
+referenced in `Config/ConfigAbility/BattleEventAbility_ChallengePeakBattle.json`, but its definition wasn't found
+in the files downloaded. **It doesn't touch the boss**, so it can't explain Ult 3. It may matter for Issue 3 (adds)
+and for when adds die.
+
+**Issue 3 (+30% DMG taken on the add):** the fit (345,189 vs 345,182) is numerically exact, but no source has
+been found. One candidate is the Voracity modifier above (params 0.3 and 0.5 appear in it). It still needs the
+`MCommon_Gluttony_LV3` definition to confirm.
+
+**Issue 4 (Go Banana's +10 Punchline before Ult 2):** not the cause. `transcript.py` doesn't model Go Banana at all,
+and team Punchline isn't Evanescia's CB. Her 617 CB at 1:12 comes only from transcript events before 1:12. Still
+open: about 14 CB.
