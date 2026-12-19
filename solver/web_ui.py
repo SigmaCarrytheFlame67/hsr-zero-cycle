@@ -168,6 +168,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <option value="50">50 subs (Theoretical)</option>
     </select>
   </label>
+  <label class="ctl" title="Beam is fast but keeps only the best Beam Width states at each step, so nothing it finds is proven best. Exhaustive then tries every action sequence on the best build for each proof seed and reports PROVEN, NONE, or INCOMPLETE if it runs out of time.">
+    Search Mode
+    <select id="search_mode" style="width:150px">
+      <option value="beam" selected>Beam (fast, unproven)</option>
+      <option value="exhaustive">Beam + Exhaustive proof</option>
+    </select>
+  </label>
+  <label class="ctl proof-ctl" style="display:none" title="Seeds 1..N. A proof is for one seed's RNG stream: the best exact route on that seed.">
+    Proof Seeds
+    <input id="proof_seeds" type="number" value="4" min="1" max="50" style="width:62px" />
+  </label>
+  <label class="ctl proof-ctl" style="display:none" title="Per seed. When it runs out, that seed is INCOMPLETE: best found so far plus what an unexplored branch could still reach.">
+    Proof Time/Seed (s)
+    <input id="proof_time" type="number" value="60" min="5" max="3600" style="width:72px" />
+  </label>
   <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
   <button class="pause-btn" id="pause-btn" title="Pause the search; Resume picks up where it left off">Pause</button>
   <button class="stop-btn" id="stop-btn" title="Stop now and keep the best clears found so far">Stop</button>
@@ -440,6 +455,9 @@ function collectPayload() {
     verify_seeds: parseInt(document.getElementById('verify_seeds').value, 10),
     top_k: topK,
     max_subs: parseFloat(document.getElementById('max_subs').value),
+    search_mode: document.getElementById('search_mode').value,
+    proof_seeds: parseInt(document.getElementById('proof_seeds').value, 10) || 4,
+    proof_time: parseFloat(document.getElementById('proof_time').value) || 60,
     units,
   };
 }
@@ -546,7 +564,11 @@ function renderRotation(idx) {
         }).catch(() => {});
     }
   }
-  document.getElementById('steps').innerHTML = (filtered ? [`[seed ${want} with the pinned hits: its best seed]`] : [])
+  const proofHdr = rot.proof ? [`[${rot.proof.status} on seed ${rot.proof.seed}: ${rot.proof.status === 'PROVEN'
+      ? `no action sequence on this seed beats ${rot.proof.best_rem} remaining AV for this build and buff`
+      : `best found ${rot.proof.best_rem}` + (rot.proof.upper_limit != null ? `; nothing unexplored can beat ${rot.proof.upper_limit}` : '')}. `
+      + `Win rate over all verify seeds is separate (above).]`] : [];
+  document.getElementById('steps').innerHTML = proofHdr.concat(filtered ? [`[seed ${want} with the pinned hits: its best seed]`] : [])
     .concat(steps)
     .map(s => {
       let col = 'var(--text)';
@@ -666,7 +688,8 @@ function applyRngFilters() {
       if (st.n === null) core = `${rot.mc.av10} AV (${rot.mc.rate10}%`;
       else core = `${st.av10 > 0 ? st.av10 + ' AV' : 'no 10% clear'} (clears ${st.clears}/${st.n}` +
         (st.reached < st.n ? ` · pinned hit reached in ${st.reached}/${st.n}` : '');
-      return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${core}${subTag}${dimTag} · ${rot.as_buff.toUpperCase()})</button>`;
+      const pf = rot.proof ? ` · ${rot.proof.status === 'PROVEN' ? 'PROVEN best' : rot.proof.status} on seed ${rot.proof.seed}` : '';
+      return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${core}${subTag}${dimTag} · ${rot.as_buff.toUpperCase()}${pf})</button>`;
     })
     .join('');
   tabsEl.querySelectorAll('.rot-tab').forEach(b => {
@@ -828,6 +851,9 @@ async function runSearch() {
               rank: 1, as_buff: r.as_buff, speeds: r.speeds, unit_names: r.unit_names, mc: r.mc, steps: r.steps
             }];
             appendLog(`DONE in ${r.elapsed}s! Found ${rots.length} distinct clear(s). Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
+            (r.proofs || []).forEach(p => appendLog(`Proof seed ${p.seed}: ${p.status}` +
+              (p.best_rem != null ? ` ${p.best_rem}` : '') + (p.status === 'INCOMPLETE' && p.upper_limit != null ? ` (nothing unexplored can beat ${p.upper_limit})` : '') +
+              ` [beam had ${p.beam_best}]`));
             activeRotIdx = 0;
             displayK = r.display_k || 0;
             resultJobId = activeJobId;
@@ -879,6 +905,12 @@ async function init() {
   document.getElementById('run-btn').addEventListener('click', runSearch);
   document.getElementById('stop-btn').addEventListener('click', stopSearch);
   document.getElementById('pause-btn').addEventListener('click', togglePause);
+  const syncMode = () => {
+    const ex = document.getElementById('search_mode').value === 'exhaustive';
+    document.querySelectorAll('.proof-ctl').forEach(el => { el.style.display = ex ? '' : 'none'; });
+  };
+  document.getElementById('search_mode').addEventListener('change', syncMode);
+  syncMode();
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();

@@ -3139,6 +3139,9 @@ def run_bilevel_job(
     width = max(8, min(64, int(payload.get("beam_width", 20))))
     verify_seeds = max(20, min(300, int(payload.get("verify_seeds", 100))))
     raw_top_k = int(payload.get("top_k", 5))
+    search_mode = payload.get("search_mode", "beam")
+    proof_seeds = max(1, min(50, int(payload.get("proof_seeds", 4))))
+    proof_time = max(5.0, min(3600.0, float(payload.get("proof_time", 60))))
     top_k = 200 if raw_top_k <= 0 else max(1, min(200, raw_top_k))
     max_av = float(payload.get("max_av", 220.0))
 
@@ -3352,6 +3355,48 @@ def run_bilevel_job(
             if best_overall is None or (cur_mc["av10"], cur_mc["median"]) > (best_overall[0]["av10"], best_overall[0]["median"]):
                 best_overall = (cur_mc, cur_units, buff, cur_path, dim_slot)
 
+    proofs: list[dict] = []
+    proof_paths: dict[tuple, dict] = {}
+    if search_mode == "exhaustive" and best_overall is not None and not _stopped():
+        # Exhaustive proof on the best build the beam found: for each proof seed, every action sequence is
+        # tried (or provably cut), so the result is the best possible on that seed for this build and buff.
+        import exhaustive
+        _, p_units, p_buff, _, p_dim = best_overall
+        spd_txt = [round(u.panel_spd, 1) for u in p_units]
+        emit({"type": "status", "msg": f"Exhaustive proof on the best build ({p_buff.upper()} SPD={spd_txt}): "
+              f"{proof_seeds} seed(s), up to {proof_time:.0f}s each..."})
+        for ps in range(1, proof_seeds + 1):
+            if _stopped():
+                break
+            inc = beam_search_top_k(p_units, as_buff=p_buff, tech_starter=tech_starter, use_tech=use_tech,
+                                    active_dim_slot=p_dim, seed=ps, width=width, max_av=max_av, top_k=1,
+                                    should_stop=is_cancelled)
+            pr = exhaustive.exhaustive_parallel(
+                p_units, as_buff=p_buff, seed=ps, tech_starter=tech_starter, use_tech=use_tech,
+                active_dim_slot=p_dim, max_av=max_av, time_limit=proof_time,
+                incumbent=inc[0] if inc else None, should_stop=_stopped,
+                is_paused=lambda: pause_event is not None and pause_event.is_set(),
+                on_progress=lambda d: emit({"type": "tick", "elapsed": round(time.time() - t0, 1),
+                    "msg": f"Proof seed {d['seed']}: {d['subtrees'] - d['subtrees_left']}/{d['subtrees']} subtrees done, "
+                           f"best so far {d['best_rem']}"}),
+            )
+            beam_best = round(inc[0][0], 1) if inc else None
+            line = {"PROVEN": f"PROVEN best {pr['best_rem']} remaining AV",
+                    "NONE": "NONE: no clear exists within the AV limit",
+                    "INCOMPLETE": f"INCOMPLETE ({pr['why']}): best found {pr['best_rem']}"
+                                  + (f", nothing unexplored can beat {pr['upper_limit']}" if pr["upper_limit"] is not None else "")}[pr["status"]]
+            emit({"type": "status", "msg": f"[{time.time() - t0:.1f}s] Proof seed {ps}: {line} "
+                  f"(beam had {beam_best}; {pr['nodes']:,} states, {pr['elapsed']}s)"})
+            pr = {k: v for k, v in pr.items() if k != "path"} | {"beam_best": beam_best, "path": pr["path"]}
+            proofs.append({k: v for k, v in pr.items() if k != "path"})
+            if pr["path"]:
+                proof_paths.setdefault(tuple(pr["path"]), pr)
+                mc = verify_universal_mc(p_units, pr["path"], as_buff=p_buff, tech_starter=tech_starter,
+                                         use_tech=use_tech, active_dim_slot=p_dim, seeds=30, max_av=max_av,
+                                         wait=wait_if_paused)
+                key = (p_buff, p_dim, tuple(round(u.panel_spd, 1) for u in p_units), tuple(pr["path"]))
+                clear_pool.setdefault(key, (mc, copy.deepcopy(p_units), p_buff, list(pr["path"]), p_dim))
+
     if best_overall is None or not clear_pool:
         return {"cleared": False, "elapsed": round(time.time() - t0, 1), "message": f"No clear found within {max_av:.0f} AV."}
 
@@ -3359,6 +3404,8 @@ def run_bilevel_job(
         list(clear_pool.values()), lambda item: item[3],
         lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
     )
+    # Proven routes first, so they are always listed and verified.
+    ranked_pool.sort(key=lambda item: tuple(item[3]) not in proof_paths)
     # Verify more than are shown, so the RNG Hit Filter can still fill the list from clears that rank lower
     # overall but better on the filtered hit order.
     display_k = len(ranked_pool) if raw_top_k <= 0 else top_k
@@ -3397,6 +3444,8 @@ def run_bilevel_job(
             "mc": v_mc,
             "steps": v_tl,
             "pool_idx": v_idx,
+            "proof": ({k: v for k, v in proof_paths[tuple(r_path)].items() if k != "path"}
+                      if tuple(r_path) in proof_paths else None),
         })
     if replay_store is not None:
         replay_store.update({
@@ -3408,6 +3457,7 @@ def run_bilevel_job(
         rotations, lambda r: ranked_pool[r["pool_idx"]][3],
         lambda r: (r["mc"]["av10"], r["mc"]["rate10"], r["mc"]["median"], r["mc"]["best"]),
     )
+    rotations.sort(key=lambda r: r["proof"] is None)          # proven routes first (stable otherwise)
     for idx, rot in enumerate(rotations, 1):
         rot["rank"] = idx
 
@@ -3424,6 +3474,7 @@ def run_bilevel_job(
         "rotations": rotations,
         "top_k": top_k,
         "display_k": display_k,
+        "proofs": proofs,
         "verify_seeds": verify_seeds,
         "elapsed": round(time.time() - t0, 1),
     }
