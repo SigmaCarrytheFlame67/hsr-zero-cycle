@@ -205,7 +205,7 @@ about 330,000; Ult 4 (×2.5 not included), regular 41,979 / Elation 1,242,471.
 
 - **Does Aha's +40% CRIT DMG last through 1:31?** It lasts 3 turns; the model assumes it's up at all four Ults.
   Without it at Ult 1, regular hits come out 0.955 and Elation 0.989 of the video (with the old CB floor of 240).
-- **Is Punklorde's CRIT DMG 32% in total, or 20% + 32% = 52%?** It is 52% in some readings.
+- ~~Is Punklorde 32% or 52%?~~ **Settled by the user: 32% in total.**
 - **Is the Punchline formula `1 + 5·CB/(CB+240)` right for Ult Elation hits,** and does the 480 floor apply before
   it?
 - **Does the Fire add have any DEF difference, a Weakness Protected effect, or a toughness multiplier other than
@@ -259,7 +259,7 @@ With round CRIT DMG values and the regular multiplier left free, the largest mis
 - **Aha's 40-Punchline CRIT DMG buff is not up at 0:30, but is up at 1:18 and 1:31.** The team's Punchline
   probably hasn't reached 40 by 0:30.
 - **About +33% CRIT DMG is missing on Evanescia, from the start of the fight.** It's unknown where it comes from;
-  Punklorde being 20% + 32% = 52% would supply only 20% of it. The fit can't separate a little more CRIT DMG from a
+  Punklorde is settled at 32% in total (user), so it is not the source. The fit can't separate a little more CRIT DMG from a
   little more Elation.
 - **Regular hits need another ×1.086, constant all fight.** That's about +276 ATK (3,482 instead of 3,206), or
   about +13% DMG Boost (1.63 instead of 1.50). Its source is also unknown.
