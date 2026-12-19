@@ -646,7 +646,6 @@ class UniversalSim:
         # Aeon ★ Aha Technique (Special Dimension): opening 20-Punchline Aha Instant at 0.0 AV!
         if self.aha_slot >= 0 and self.use_tech[self.aha_slot] and self.active_dim_slot in (-1, self.aha_slot):
             self.do_instant(fixed=20)
-            self.gain_punchline(self.n_elation)
         if self.pending_e1_elation > 0:
             self._fire_e1_elation()
         # Waveflair Technique: +2 Fervor, +20 CB, 100% ATK AoE Quantum
@@ -1698,6 +1697,9 @@ class UniversalSim:
             self.gain_cb(i, n)
         if fixed == 0:
             self.aha_threshold = False
+            self.gain_punchline(self.n_elation)
+        elif fixed >= 40 and self.ascend == 0:
+            # Yao Guang Ult's 40-PL Aha Instant grants +1 PL per Elation ally (matching rem 10 -> 39 -> 59 -> 1!)
             self.gain_punchline(self.n_elation)
         if self.aha_slot >= 0 and self.ascend > 0 and n > 0:
             # Aeon ★ Aha 151129 Faces of Elation ★ Ex Nihilo: recovers 10% of consumed Bliss when Aha Instant ends
