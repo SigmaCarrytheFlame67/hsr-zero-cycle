@@ -163,3 +163,43 @@ been found. One candidate is the Voracity modifier above (params 0.3 and 0.5 app
 **Issue 4 (Go Banana's +10 Punchline before Ult 2):** not the cause. `transcript.py` doesn't model Go Banana at all,
 and team Punchline isn't Evanescia's CB. Her 617 CB at 1:12 comes only from transcript events before 1:12. Still
 open: about 14 CB.
+
+---
+
+## Round 3 (2026-12-18): checked in the video and the code
+
+Frames are in `solver/frames/`.
+
+**Issue 1: the HUD shows her CB doesn't drop in phase 2.**
+- **The badge is CB:** Evanescia's red badge (slot 1, bottom left) reads **632** at 1:17
+  (`frames/1m17s_cb632.png`). The transcript has 631.4 there (617.4 + Master Fox's 10 Energy × ERR 1.402).
+- **It reads 999+ at 2:53 and 2:55** (`frames/2m53s_cb999_add_alive.png`). So she holds at least 999 CB at Ult 3,
+  not the 273 the expiry rule gives.
+- **What this means:** the never-expire numbers are right, or at least close. Why the 2-turn rule doesn't remove it
+  is still unexplained.
+- **Neon's "Ult 4 during the 3:01 turn" idea doesn't fit the timeline.** Her Skill is at 3:01, then Pommy breaks the
+  boss at 3:03, then Ult 4 at 3:09. Her turn had ended.
+
+**Issue 2: Ult 3 is not on a lone boss, and the boss is unbroken.**
+- **The boss is unbroken:** at 2:53 its Toughness bar (thin white bar above HP) is visible and partly full
+  (`frames/2m53s_boss_bar_zoom.png`). So Toughness ×1.0 on the boss is ruled out, as Neon suggested checking.
+- **An add is alive:** one Daybreak Squadron add is on the field at 2:53–2:55. Its weakness icons are Fire, Quantum
+  and Imaginary, with no Physical, so it's probably the Physical-type add (Cinderborne). It has a diamond marker on
+  its HP bar, likely the Voracity Max-HP suppression.
+- **Ult 3 targets both enemies:** the 2:55 frame shows Evanescia's Ult targeting both
+  (`frames/2m55s_ult3_two_targets.png`).
+- **The add dies during Ult 3:** after it, only the boss and Pommy remain (`frames/2m56s_ult3_sheet.png`, bottom row).
+- **So Ult 3 has 2 targets:** 5 + 2 = 7 bounces, split at random. The repeated **165,175** may be on the add, not the
+  boss. My earlier note ("Evanescia kills Quantum, Fire, Imaginary at 2:49–2:52; boss alone") was wrong about the
+  fourth add.
+- **What's left:** work out which target took the 165,175 bounces. Check against a Cinderborne-type add
+  (Physical RES 80% for 5013072 in phase 1; phase-2 IDs unknown) with Voracity, and any DMG-taken effect from
+  `MCommon_Gluttony_LV3`. On the boss, the phase-1 model gives 148,963 (CB 1,444).
+
+**Issue 4 (count the Ult's own +5 Energy CB after the hit): tested, worse overall.** Moving those 7.0 CB after the
+hit takes phase-1 Ult 2 from −0.42% to −0.21%, but Ult 3 from +0.04% to +0.25% and Ult 4 from 0.00% to +0.08%. Kept as
+is.
+
+**Issue 3:** still waiting on the `MCommon_Gluttony_LV3` definition. It isn't in
+`BattleEventAbility_ChallengePeakBattle.json`, `Common_Additional_Ability.json`, `Monster_Common_Ability.json`,
+`Level_Common_Ability.json` or `Avatar_Common_Ability.json` (DimbreathBot TurnBasedGameData, main).
