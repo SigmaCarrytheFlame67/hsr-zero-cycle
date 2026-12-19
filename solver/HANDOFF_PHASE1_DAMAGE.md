@@ -217,3 +217,51 @@ about 330,000; Ult 4 (×2.5 not included), regular 41,979 / Elation 1,242,471.
   - or another DMG-taken effect?
 - **Is Evanescia's Elation right?** The model has it at 133–139%. A wiki number for "Evanescia gains Elation equal
   to 20% of CRIT DMG" in combat would settle it.
+
+---
+
+## 10. Update (2026-12-18): which kind of missing factor fits
+
+The video's regular and Elation parts were solved per 1.0 coefficient for each Ult. Ult 1 gives them directly.
+Ults 3 and 4 give them from the AoE and bounce numbers (2 equations, 2 unknowns; Ult 4 divided by 2.5).
+
+| Ult | Video regular | Model regular | Ratio | Video Elation | Model Elation | Ratio |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 (Fire add) | 4,345.0 | 4,059.2 | 1.0704 | 106,395.8 | 108,554.1 | 0.9801 |
+| 3 (boss) | 12,932.8 | 11,116.6 | 1.1634 | 364,752.5 | 331,109.9 | 1.1016 |
+| 4 (boss, ×2.5 boost taken out) | 48,845.1 | 41,978.8 | 1.1636 | 1,368,041.0 | 1,242,471.0 | 1.1011 |
+
+Several kinds of missing factor were fitted against all six numbers. The script is in the scratchpad (`fit3.py`).
+It is not in the repo.
+
+| Hypothesis | Largest miss |
+|---|---:|
+| Aha's +40% CRIT DMG **off at Ult 1, on at Ults 3–4**; **+33.5% CRIT DMG** missing everywhere (feeding Elation through 20% of CRIT DMG); **×1.086 on regular hits only** | **0.04%** |
+| Same, with Aha's 40% on at all three Ults | 7.8% |
+| Same, with Aha's 40% off at all three Ults | 7.8% |
+| Missing CRIT DMG plus an Elation-only multiplier | 0.66% |
+| Missing CRIT DMG plus a missing Elation stat (additive) | 0.64% |
+| Missing Elation stat plus a regular-only multiplier | 0.56% |
+| Regular-only and Elation-only multipliers, nothing else | 0.70% |
+
+With round CRIT DMG values and the regular multiplier left free, the largest miss is:
+
+| Missing CRIT DMG | Regular multiplier | Largest miss |
+|---|---:|---:|
+| +20% | ×1.117 | 4.2% |
+| +30% | ×1.094 | 1.1% |
+| +32% | ×1.090 | 0.46% |
+| +33.5% | ×1.086 | 0.04% |
+| +36% | ×1.081 | 0.79% |
+| +40% | ×1.072 | 2.0% |
+
+**What this says:**
+- **Aha's 40-Punchline CRIT DMG buff is not up at 0:30, but is up at 1:18 and 1:31.** The team's Punchline
+  probably hasn't reached 40 by 0:30.
+- **About +33% CRIT DMG is missing on Evanescia, from the start of the fight.** It's unknown where it comes from;
+  Punklorde being 20% + 32% = 52% would supply only 20% of it. The fit can't separate a little more CRIT DMG from a
+  little more Elation.
+- **Regular hits need another ×1.086, constant all fight.** That's about +276 ATK (3,482 instead of 3,206), or
+  about +13% DMG Boost (1.63 instead of 1.50). Its source is also unknown.
+- **The same fit predicts Ult 2's bounce at 116,868 against the video's 116,366 (+0.43%).** That's about 14 less
+  Certified Banger held at 1:12.
