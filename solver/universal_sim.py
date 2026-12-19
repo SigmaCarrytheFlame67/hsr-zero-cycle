@@ -466,6 +466,7 @@ class UniversalSim:
         self.zero_at: list[int] = [0, 0, 0, 0]
         self.work_bliss: list[bool] = [False, False, False, False]
         self.p2_opening_pending: bool = False
+        self.pending_e1_elation: int = 0
 
         # CB tracking
         self.cb_layers: list[list[list[int]]] = [[], [], [], []]
@@ -1424,33 +1425,44 @@ class UniversalSim:
                     self._post_attack_procs(ev, live)
                 self.gain_energy(ev, 10.0)
                 self._resolve_pommy()
+                if self.units[ev].eidolon >= 1:
+                    self.pending_e1_elation += 1
                 if self.boss_hp <= 0:
                     if self.phase == 1:
                         self._spawn_phase(2)
                     else:
                         self.cleared = True
                         break
-                # E1: after Master Fox attacks, trigger 1 standalone Elation Skill (separate FuA;
-                # if Master Fox cleared Phase 1, E1 Elation Skill fires into Phase 2 before Pom-Pom's AoEs!)
-                if self.units[ev].eidolon >= 1 and not self.cleared:
-                    self._log("[FuA] Evanescia: E1 Elation Skill")
-                    if self.units[ev].cone_name == "Until the Flowers Bloom Again":
-                        self.eva_cone_vuln = 2
-                    lv2 = self.live_targets()
-                    if lv2:
-                        pts2 = self.cb(ev)
-                        for t in lv2:
-                            self._deal_hit(ev, t, 1.10, kind="elation", points=pts2, tough_dmg=15.0)
-                        self._post_attack_procs(ev, lv2)
-                    self.gain_cb(ev, 15)
-                    self.gain_energy(ev, 5.0)
-                    self._resolve_pommy()
-                if self.boss_hp <= 0:
-                    if self.phase == 1:
-                        self._spawn_phase(2)
-                    else:
-                        self.cleared = True
-                        break
+                # If no Extra Turn is already queued ahead of it and Phase 2 opening isn't pending,
+                # fire E1 Elation Skill immediately; otherwise settle() will run it in exact queue order
+                # (after a pre-queued Pearl Extra Turn, or right at Phase 2 start before Potent Foam Soap!).
+                if not self.extras and not self.p2_opening_pending and not self.cleared:
+                    self._fire_e1_elation()
+
+    def _fire_e1_elation(self):
+        if self.eva_slot < 0 or self.cleared or self.pending_e1_elation <= 0:
+            return
+        ev = self.eva_slot
+        while self.pending_e1_elation > 0 and not self.cleared:
+            self.pending_e1_elation -= 1
+            self._log("[FuA] Evanescia: E1 Elation Skill")
+            if self.units[ev].cone_name == "Until the Flowers Bloom Again":
+                self.eva_cone_vuln = 2
+            lv2 = self.live_targets()
+            if lv2:
+                pts2 = self.cb(ev)
+                for t in lv2:
+                    self._deal_hit(ev, t, 1.10, kind="elation", points=pts2, tough_dmg=15.0)
+                self._post_attack_procs(ev, lv2)
+            self.gain_cb(ev, 15)
+            self.gain_energy(ev, 5.0)
+            self._resolve_pommy()
+            if self.boss_hp <= 0:
+                if self.phase == 1:
+                    self._spawn_phase(2)
+                else:
+                    self.cleared = True
+                    break
 
     def _top_loot_box(self, embedded: bool = False, fixed_cb: int | None = None, proc_tag: str = ""):
         if self.sw_slot < 0:
@@ -2043,7 +2055,14 @@ class UniversalSim:
         self.init_battle()
         while not self.cleared and not self.wiped and self.av < max_av:
             if self.p2_opening_pending:
+                # Carried-over Phase 1 E1 Elation Skill fires into Phase 2 BEFORE Potent Foam Soap!
+                if self.pending_e1_elation > 0:
+                    self._fire_e1_elation()
+                    continue
                 self._flush_p2_opening()
+                continue
+            if self.pending_e1_elation > 0 and not self.extras and self.active_unit < 0:
+                self._fire_e1_elation()
                 continue
             if any(self.can_ult(i) for i in range(4)):
                 if self.pending_instants:
