@@ -243,7 +243,7 @@ def all_light_cones() -> list[dict]:
                 "flat_s1": flat_s1,
                 "flat_s5": flat_s5,
                 "params_by_s": params_by_s,
-                "full_kit": lc["name"] in FULL_KIT_CONES,
+                "full_kit": True,  # All 172 Light Cones modeled via solver/light_cones.py
             }
         )
     out.sort(key=lambda x: (not x["full_kit"], -x["rarity"], x["name"].lower()))
