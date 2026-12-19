@@ -336,11 +336,13 @@ class UniversalSim:
             0.20 * s_sorted[0] + 0.10 * s_sorted[1] + 0.05 * s_sorted[2] + 0.025 * s_sorted[3]
         )
 
-        # Gauges (Vonwacq -> 6000, plus Robin Summeretto Tech 20% + Rise and Sing 30%, March Trace 25%)
+        # Gauges (Vonwacq / God's Moment of Joy -> -4000, Robin Tech -2000, Rise and Sing -3000, March Trace -2500)
         self.gauge = []
         for i, u in enumerate(units):
             g = 10000.0
             if u.planar_name == "Sprightly Vonwacq" and self.spd[i] >= 120.0:
+                g -= 4000.0
+            if u.planar_name == "God's Moment of Joy" and (u.path == "Elation" or u.trace_elation + u.cone_elation >= 0.40):
                 g -= 4000.0
             if i == self.robin_slot:
                 g -= 2000.0  # Technique: 20% AA
@@ -392,12 +394,21 @@ class UniversalSim:
         self.waven_uptrend = False
         self.waven_cd_buff = 0
         self.robin_vibes = 0
-        self.robin_songbirds = False
+        self.robin_songbirds = 0  # 0=none, 1=Bessie, 2=+Drummie, 3=+Paddie (Fever!)
+        self.robin_fever = False
+        self.robin_memo_gauge = float("inf")
+        self.robin_cd_gauge = float("inf")
+        self.robin_groove = 0
+        self.robin_deliverer = False
         self.robin_e1_tally = 0.0
         self.robin_guest = 0 if self.robin_slot != 0 else 1
         self.robin_dmg_buff = 2 if self.robin_slot >= 0 else 0
         self.himeko_sem = 0
         self.himeko_ult_cnt = 0
+        self.himeko_assist_uses = [1 if self.himeko_slot >= 0 else 0] * 4
+        self.himeko_extra_assist_cnt = 0
+        self.himeko_source = 0
+        self.himeko_protocol = "verdict" if self.himeko_slot >= 0 else ""
         self.march_shifu = 0 if self.march_slot != 0 else 1
         self.march_charge = 3 if self.march_slot >= 0 else 0
         self.march_ult_buff = False
@@ -476,11 +487,15 @@ class UniversalSim:
         for k in range(4):
             cap = self.ally_max_hp[k] * cap_mult
             self.ally_shield[k] = min(cap, max(self.ally_shield[k], amt) if self.ally_shield[k] <= amt else self.ally_shield[k] + amt * 0.5)
+        if self.robin_slot >= 0:
+            self.robin_groove = min(4, self.robin_groove + 1)
 
     def _heal_party(self, amt: float = 0.0, pct: float = 0.0):
         for k in range(4):
             if self.ally_hp[k] > 0:
                 self.ally_hp[k] = min(self.ally_max_hp[k], self.ally_hp[k] + amt + pct * self.ally_max_hp[k])
+        if self.robin_slot >= 0:
+            self.robin_groove = min(4, self.robin_groove + 1)
 
     def _enemy_hit(self, idx: int, raw_dmg: float):
         if self.wiped or self.cleared:
@@ -731,8 +746,10 @@ class UniversalSim:
             cd += 0.40
         if self.march_shifu_cd > 0 and i == self.march_shifu:
             cd += 0.60
-        if self.himeko_slot >= 0 and self.himeko_sem > 0 and i == self.himeko_slot:
-            cd += 0.40
+        if self.himeko_slot >= 0 and i == self.himeko_slot:
+            cd += 1.00  # Talent Of Fire and Far Faring: +100% CRIT DMG
+        if self.robin_slot >= 0 and i == self.robin_slot:
+            cr += 0.50  # Trace Rebuilt Harmony: +50% CRIT Rate for Robin & Songbirds
         if self.sp_slot >= 0:
             cd += min(0.80, 0.08 * self.points)
         if self.converging and any(x.planar_name == "City of Converging Stars" for x in self.units):
@@ -784,6 +801,7 @@ class UniversalSim:
                 + (0.12 if self.fox_vuln > 0 else 0.0)
                 + (0.15 if self.eva_cone_vuln > 0 else 0.0)
                 + (0.375 if self.tribbie_zone > 0 else 0.0)
+                + ((0.0, 0.112, 0.168, 0.224)[min(3, self.robin_songbirds)])
                 + (1.00 if self.broken else 0.0)
             )
             tough_mult = 1.0 if (self.broken or (self.phase == 2 and not self.steam_wash)) else 0.9
@@ -797,23 +815,33 @@ class UniversalSim:
                 (0.16 if self.woe > 0 else 0.0)
                 + (0.20 if (self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1 and self.god > 0) else 0.0)
                 + (0.375 if self.tribbie_zone > 0 else 0.0)
+                + ((0.0, 0.112, 0.168, 0.224)[min(3, self.robin_songbirds)])
                 + (0.30 if target.disheartened else 0.0)
             )
             tough_mult = 0.9
 
+        himeko_rp = 0.0
+        if self.himeko_slot >= 0:
+            he = self.units[self.himeko_slot].eidolon
+            if su == self.himeko_slot:
+                himeko_rp = 0.25 + (0.10 if he >= 4 else 0.0) + (0.20 if he >= 6 else 0.0)
+            elif he >= 4:
+                himeko_rp = 0.25
         res_pen = (
             (0.20 if self.respen[su] > 0 else 0.0)
             + (0.20 if (su == self.eva_slot and u.eidolon >= 1) else 0.0)
             + (0.24 if (su == self.waven_slot and u.eidolon >= 1) else 0.0)
             + (0.18 if (self.robin_slot >= 0 and self.units[self.robin_slot].eidolon >= 2) else 0.0)
             + (0.30 if self.tribbie_num > 0 else 0.0)
+            + himeko_rp
         )
         cr, cd = self.crit_stats(su)
         crit_m = (1.0 + cd) if (cr >= 1.0 or self.rng.random() < cr) else 1.0
 
+        robin_def_ign = (0.175 + 0.005 * self.robin_vibes) if self.robin_fever else 0.0
         if kind == "elation":
             vuln += 0.15 + (0.10 * self.mushy_stacks if self.mushy_timer > 0 else 0.0)
-            ign = 0.16 if self.aha_cone_def_ign else 0.0
+            ign = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign
             if self.yg_slot >= 0 and self.units[self.yg_slot].eidolon >= 1:
                 ign += 0.20
             if u.cavern_name == "Ever-Glorious Magical Girl":
@@ -839,6 +867,8 @@ class UniversalSim:
             boost = u.dmg_bonus + (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0) + self.generic_team_dmg
             if self.robin_dmg_buff > 0:
                 boost += 0.30
+            if self.robin_deliverer:
+                boost += 0.15  # World-Remaking Deliverer 4pc team +15% DMG
             if self.himeko_sem > 0:
                 boost += 0.25
                 if su == self.himeko_slot:
@@ -853,6 +883,8 @@ class UniversalSim:
                 base_stat = u.defense + BIG_DEF
             elif u.hp_scaling or su in (self.robin_slot, self.tribbie_slot):
                 base_stat = u.hp + BIG_HP
+                if su == self.robin_slot and self.robin_deliverer:
+                    base_stat *= 1.24  # World-Remaking Deliverer 4pc +24% Max HP
                 if su == self.tribbie_slot and self.tribbie_zone > 0:
                     base_stat += 0.09 * sum(self.ally_max_hp)
             else:
@@ -861,13 +893,14 @@ class UniversalSim:
                     base_stat += (0.18 + 0.005 * self.robin_vibes) * self.ally_max_hp[self.robin_slot]
                 if self.tingyun_bene_turns > 0 and su == self.tingyun_bene_target:
                     base_stat += min(0.625 * u.base_atk, 0.30 * (self.units[self.tingyun_slot].atk + BIG_ATK))
-            ign_ord = 0.16 if self.aha_cone_def_ign else 0.0
+            ign_ord = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign
             dmg = (
                 base_stat * coef * original * crit_m * (1.0 + boost)
                 * def_mult(ign_ord) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr) * tough_mult
             )
 
-        self._apply_dmg(target, dmg, tough_dmg=tough_dmg if (target == "boss" and el in ("Physical", "Fire", "Quantum", "Imaginary")) else 0.0)
+        bypass_weak = (unit == self.himeko_slot) or (el in ("Physical", "Fire", "Quantum", "Imaginary"))
+        self._apply_dmg(target, dmg, tough_dmg=tough_dmg if (target == "boss" and bypass_weak) else 0.0)
         if self.robin_slot >= 0 and self.units[self.robin_slot].eidolon >= 1 and dmg > 0:
             self.robin_e1_tally += dmg
         return dmg
@@ -964,6 +997,32 @@ class UniversalSim:
             self.waven_next_thresh += 10
             self._waven_cheers()
 
+    def _gain_robin_vibes(self, amt: int):
+        if self.robin_slot < 0 or amt <= 0 or self.cleared:
+            return
+        u = self.units[self.robin_slot]
+        v_cap = 70 if u.eidolon >= 2 else 50
+        self.robin_vibes = min(v_cap, self.robin_vibes + amt)
+        # Trace Improvised Blues: consume 1 Groove -> +15 fixed Energy
+        if self.robin_groove > 0:
+            self.robin_groove -= 1
+            self.gain_energy(self.robin_slot, fixed=15.0)
+        # Auto-summon Drummie (6+ Vibes) and Paddie (12+ Vibes -> Fever Zone!)
+        if self.robin_songbirds >= 1:
+            if self.robin_songbirds < 2 and self.robin_vibes >= 6:
+                self.robin_songbirds = 2
+                self.gain_energy(self.robin_slot, 20.0)
+            if self.robin_songbirds < 3 and self.robin_vibes >= 12:
+                self.robin_songbirds = 3
+                self.gain_energy(self.robin_slot, 20.0)
+                if not self.robin_fever:
+                    self.robin_fever = True
+                    self.robin_memo_gauge = 10000.0
+                    self.robin_cd_gauge = 10000.0
+                    if u.eidolon >= 4:
+                        self.robin_vibes = min(v_cap, self.robin_vibes + 12)
+                    self._log(f"🎵 ROBIN FEVER ZONE ACTIVE (Vibes={self.robin_vibes}, DEF Ign={17.5 + 0.5*self.robin_vibes:.1f}%)")
+
     def _robin_songbird_attack(self):
         if self.robin_slot < 0 or self.cleared:
             return
@@ -973,32 +1032,41 @@ class UniversalSim:
             return
         # Songbirds Max HP = 70% of Robin Max HP; Chirrup Quartet = 210% Songbirds Max HP (= 1.47x Robin Max HP)
         dmg_mult = 1.0 + 0.84 + 0.028 * self.robin_vibes
+        if self.units[i].eidolon >= 6:
+            dmg_mult *= 2.0
         for t in live:
             self._deal_hit(i, t, 1.47, kind="ordinary", original=dmg_mult, tough_dmg=15.0)
         if self.units[i].eidolon >= 1 and self.robin_e1_tally > 0 and self.boss_hp > 0:
             true_dmg = (0.11 + 0.001 * self.robin_vibes) * self.robin_e1_tally
-            self.robin_e1_tally = 0.0
+            self.robin_e1_tally *= 0.50  # E1 clears 50% of tally (keeps 50%!)
             self._apply_dmg("boss", true_dmg)
         self._tally_adds(live, False)
         self._resolve_triggers()
 
-    def _himeko_assist_skill(self):
+    def _himeko_assist_skill(self, caster: int = -1):
         if self.himeko_slot < 0 or self.cleared:
             return
         i = self.himeko_slot
+        u = self.units[i]
         live = self.live_targets()
         if not live:
             return
-        orig = 1.30 if self.units[i].eidolon >= 2 else 1.0
+        orig = (1.30 if u.eidolon >= 2 else 1.0) * (1.75 if u.eidolon >= 6 else 1.0)
+        is_self = (caster < 0 or caster == i)
+        aoe_c = 2.50 if is_self else 2.00
+        b_c = 0.39 if is_self else 0.30
+        n_b = (4 if is_self else 3) + (1 if u.eidolon >= 1 else 0)
         for t in live:
-            self._deal_hit(i, t, 2.50, kind="ordinary", original=orig, is_skill=True, tough_dmg=15.0)
-        for _ in range(3):
+            self._deal_hit(i, t, aoe_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=15.0)
+        for _ in range(n_b):
             lv = self.live_targets()
             if not lv:
                 break
-            self._deal_hit(i, self.rng.choice(lv), 0.30, kind="ordinary", original=orig, is_skill=True, tough_dmg=5.0)
+            self._deal_hit(i, self.rng.choice(lv), b_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=5.0)
         self._tally_adds(live, False)
         self.gain_energy(i, 15.0)
+        if u.eidolon >= 6:
+            self.himeko_source = min(6, self.himeko_source + 1)
         self._resolve_triggers()
 
     def _tribbie_fua(self):
@@ -1050,14 +1118,10 @@ class UniversalSim:
                 self.waven_cd_buff = 2
                 self.gain_punchline(1)
                 self._gain_fervor(2)
-            # Robin Summeretto: ally attack grants Vibes (and fires Songbirds every 6 Vibes)
+            # Robin Summeretto: ally attack grants Vibes (+ Groove energy + Fever Zone auto-summon)
             if self.robin_slot >= 0:
-                v_cap = 50 if self.units[self.robin_slot].eidolon >= 2 else 30
-                v_add = 2 if (unit == self.robin_guest or self.units[self.robin_slot].eidolon >= 2) else 1
-                old_v = self.robin_vibes
-                self.robin_vibes = min(v_cap, self.robin_vibes + v_add)
-                if self.robin_songbirds and (self.robin_vibes // 6 > old_v // 6):
-                    self._robin_songbird_attack()
+                v_add = 1 + (2 if unit == self.robin_guest else 0) + (2 if self.units[self.robin_slot].eidolon >= 2 else 0)
+                self._gain_robin_vibes(v_add)
             # March 7th Hunt: Shifu attacks grant Charge (+ E2 60% ATK FuA -> +1 Charge, +5 E)
             if self.march_slot >= 0 and unit == self.march_shifu:
                 self.march_charge += 1
@@ -1496,10 +1560,13 @@ class UniversalSim:
             self.waven_spd_buff = 4
             self.gain_punchline(6 + ban)
             live = self.live_targets()
+            pts = self.cb(i)
             for t in live:
                 self._deal_hit(i, t, 4.80, kind="ordinary", is_ult=True, tough_dmg=20.0)
+                if pts > 0:
+                    self._deal_hit(i, t, 0.90, kind="elation", points=pts)  # Talent: +90% AoE Quantum Elation while holding CB!
             if live:
-                self._tally_adds(live, False)
+                self._tally_adds(live, pts > 0)
                 self._post_attack_procs(i, live)
             self._gain_fervor(8)
         elif i == self.robin_slot:
@@ -1513,17 +1580,22 @@ class UniversalSim:
             self.robin_guest = tgt
             self.gauge[tgt] = 0.0  # 100% Action Advance!
             self.gain_energy(tgt, fixed=0.24 * self.units[tgt].max_energy)
-            self.robin_songbirds = True
-            self._robin_songbird_attack()
+            if self.robin_songbirds < 1:
+                self.robin_songbirds = 1
+                self.gain_energy(i, 20.0)
+            self._gain_robin_vibes(2)
         elif i == self.himeko_slot:
             self.energy[i] = 0.0
             self.gain_energy(i, 5.0)
+            self.himeko_extra_assist_cnt = 0
             if ban:
                 self.gain_punchline(ban)
             orig = 1.30 if u.eidolon >= 2 else 1.0
+            src_cap = 6 if u.eidolon >= 6 else 3
+            self.himeko_source = min(src_cap, self.himeko_source + (6 if u.eidolon >= 6 else 3))
             live = self.live_targets()
             if live:
-                # 6x Hyperluminal Particle Beam (40% AoE) + Orbital Annihilation Pulse (952.5% ST / 315% AoE)
+                # 6x Hyperluminal Particle Beam (40% AoE) + Orbital Annihilation Pulse + Final Hit (3x 100%)
                 for t in live:
                     self._deal_hit(i, t, 2.40, kind="ordinary", original=orig, is_ult=True, tough_dmg=30.0)
                 if self.boss_hp > 0:
@@ -1531,6 +1603,15 @@ class UniversalSim:
                 for t in live:
                     if t != "boss":
                         self._deal_hit(i, t, 3.15, kind="ordinary", original=orig, is_ult=True)
+                if u.eidolon >= 6 and self.himeko_source >= 6:
+                    for t in self.live_targets():
+                        self._deal_hit(i, t, 1.60, kind="ordinary", original=orig, is_ult=True)
+                for _ in range(3):
+                    lv = self.live_targets()
+                    if not lv:
+                        break
+                    self._deal_hit(i, self.rng.choice(lv), 1.00, kind="ordinary", original=orig, is_ult=True, tough_dmg=10.0)
+                self.himeko_source = 0
                 self._tally_adds(live, False)
                 self._post_attack_procs(i, live)
         elif i == self.march_slot:
@@ -1613,6 +1694,9 @@ class UniversalSim:
                 self.pearl_turn_cb = 0
             if i == self.aha_slot:
                 self.ascend = max(0, self.ascend - 1)
+            if self.himeko_slot >= 0 and self.himeko_sem > 0:
+                cap_a = 2 if self.units[self.himeko_slot].eidolon >= 2 else 1
+                self.himeko_assist_uses[i] = min(cap_a, self.himeko_assist_uses[i] + 1)
             self.gauge[i] = 10000.0
         if self.pe_slot >= 0 and self.pearl_turn_cb < 50:
             self.gain_cb(self.pe_slot, 5)
@@ -1658,9 +1742,13 @@ class UniversalSim:
                 self.declined_mask = 0
                 self._start_turn(u, extra=True, kind=kind)
                 return
-            cands = [(self.gauge[i] / self.spd[i], "ally", i) for i in range(4)]
+            cands = [(self.gauge[i] / self.spd[i], "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
             if self.n_elation > 0:
                 cands.append((self.aha_gauge / self.aha_spd, "aha", -1))
+            if self.robin_fever and self.robin_slot >= 0:
+                memo_spd = self.spd[self.robin_slot] * 1.80
+                cands.append((self.robin_memo_gauge / memo_spd, "robin_memo", -1))
+                cands.append((self.robin_cd_gauge / 140.0, "robin_cd", -1))
             cands.append((self.boss_gauge / BOSS_SPD, "boss", -1))
             for idx, a in enumerate(self.adds):
                 if not a.dead:
@@ -1671,9 +1759,13 @@ class UniversalSim:
                 return
             self.av += dt
             for i in range(4):
-                self.gauge[i] = max(0.0, self.gauge[i] - dt * self.spd[i])
+                if not (i == self.robin_slot and self.robin_fever):
+                    self.gauge[i] = max(0.0, self.gauge[i] - dt * self.spd[i])
             if self.n_elation > 0:
                 self.aha_gauge = max(0.0, self.aha_gauge - dt * self.aha_spd)
+            if self.robin_fever and self.robin_slot >= 0:
+                self.robin_memo_gauge = max(0.0, self.robin_memo_gauge - dt * (self.spd[self.robin_slot] * 1.80))
+                self.robin_cd_gauge = max(0.0, self.robin_cd_gauge - dt * 140.0)
             self.boss_gauge = max(0.0, self.boss_gauge - dt * BOSS_SPD)
             for a in self.adds:
                 if not a.dead:
@@ -1682,6 +1774,23 @@ class UniversalSim:
             if etype == "aha":
                 self.ult_window = "after natural Aha Instant"
                 self.do_instant(fixed=0)
+            elif etype == "robin_memo":
+                self.robin_memo_gauge = 10000.0
+                self._log(f"🎵 SUMMER SONGBIRDS Chirrup Quartet (Vibes={self.robin_vibes})")
+                self.ult_window = "after Summer Songbirds action"
+                self._robin_songbird_attack()
+            elif etype == "robin_cd":
+                self.robin_cd_gauge = 10000.0
+                deduct = max(12, int(self.robin_vibes * 0.5))
+                self.robin_vibes = max(0, self.robin_vibes - deduct)
+                if self.robin_vibes <= 0:
+                    self.robin_fever = False
+                    self.robin_songbirds = 0
+                    self.robin_memo_gauge = float("inf")
+                    self.robin_cd_gauge = float("inf")
+                    self.gauge[self.robin_slot] = max(0.0, self.gauge[self.robin_slot] - 5000.0)
+                    self._log("🎵 ROBIN FEVER ENDED (Robin +50% AA)")
+                self.ult_window = "after Fever countdown"
             elif etype == "ally":
                 self.active_unit = eid
                 self.active_extra = False
@@ -1761,6 +1870,9 @@ class UniversalSim:
             if self.sp > 0:
                 acts.append(("skill", i, -1))
             acts.append(("basic", i, -1))
+        # Himeko • Nova Territory: teammates can press Assist Skill (grants Extra Turn on March or E2+!)
+        if self.himeko_slot >= 0 and i != self.himeko_slot and self.himeko_assist_uses[i] > 0 and self.active_kind != "himeko_assist":
+            acts.append(("assist", i, -1))
         return acts
 
     def step(self, act: tuple):
@@ -1895,6 +2007,14 @@ class UniversalSim:
                 self._tally_adds(["boss"], False)
                 self._post_attack_procs(i, ["boss"])
                 self._resolve_triggers()
+            elif kind == "assist":
+                self.himeko_assist_uses[i] = max(0, self.himeko_assist_uses[i] - 1)
+                self.gain_energy(i, 4.0)
+                self._himeko_assist_skill(caster=i)
+                # Trace Hark! The Express's Pulse Roars (March / Trailblaze Companions, or ANY ally at E2+)
+                if i == self.march_slot or self.units[self.himeko_slot].eidolon >= 2:
+                    self.extras.append((i, "himeko_assist"))
+                self._resolve_triggers()
             elif kind == "skill":
                 self.sp -= 1
                 self.gain_energy(i, 30.0)
@@ -1922,21 +2042,28 @@ class UniversalSim:
                     self.aha_wish = min(10, self.aha_wish + 1)
                 elif i == self.waven_slot:
                     self.gain_punchline(4)
+                    pts = self.cb(i)
                     for t in live:
                         self._deal_hit(i, t, 3.00, kind="ordinary", is_skill=True, tough_dmg=15.0)
-                    self._tally_adds(live, False)
+                        if pts > 0:
+                            self._deal_hit(i, t, 0.50, kind="elation", points=pts)  # Talent: +50% AoE Quantum Elation while holding CB!
+                    self._tally_adds(live, pts > 0)
                     self._post_attack_procs(i, live, spent_sp=True)
                     self._gain_fervor(4)
                 elif i == self.robin_slot:
-                    v_cap = 50 if self.units[i].eidolon >= 2 else 30
-                    self.robin_vibes = min(v_cap, self.robin_vibes + 6)
-                    if not self.robin_songbirds:
-                        self.robin_songbirds = True
+                    if self.robin_songbirds < 1:
+                        self.robin_songbirds = 1
                         self.gain_energy(i, 20.0)  # Near the Sea's Heartbeat: +20 E on summon
-                    self._robin_songbird_attack()
+                    if self.units[i].cavern_name == "World-Remaking Deliverer":
+                        self.robin_deliverer = True
+                    self._gain_robin_vibes(6)
+                    if self.robin_fever:
+                        self._robin_songbird_attack()
                 elif i == self.himeko_slot:
                     self.himeko_sem = 3
-                    self._himeko_assist_skill()
+                    cap_a = 2 if self.units[i].eidolon >= 2 else 1
+                    self.himeko_assist_uses = [cap_a, cap_a, cap_a, cap_a]
+                    self._himeko_assist_skill(caster=i)
                 elif i == self.march_slot:
                     self.march_shifu = self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1)
                 elif i == self.tribbie_slot:
