@@ -1,6 +1,7 @@
 # King Pom-Pom 0-AV clear: action list to check against the video
 
 Record run: 小风-QAQ, Bilibili BV1ThsT6aE5P. 4.7 Apocalyptic Shadow, King Pom-Pom, Difficulty IV, buff "Teaching and Learning Go Banana in Peel" (Skill/Ult DMG +50%, +10 Punchline per Ult).
+Special-event buff **"Aha's Big Help"** (level 3) is also active: all allies ATK +300, DEF +240, Max HP +600, SPD +12, CRIT DMG +30%.
 Every action happens at 0.0 AV: the AV counter reads 2000 for the whole fight.
 
 **How to use this list.**
@@ -26,6 +27,19 @@ game's base stats.
 | Yao Guang E1 | 3217 | 1868 | 1111 | 177 | 84.2% | 92.7% | 124.4% | Diviner of Distant Reach | Sprightly Vonwacq | Mushy Shroomy's Adventures S5 |
 | Aha E2 | 2897 | 1708 | 946 | 138 | 78.8% | 181.2% | 105% | Eagle of Twilight Line | Sprightly Vonwacq | Mushy Shroomy's Adventures S5 |
 | Pearl E0 | 2923 | 1452 | 3071 | 166 | 5.0% | 77.2% | 119.4% | Dreamlit Actor | Broken Keel | Mushy Shroomy's Adventures S5 |
+
+**In combat** (panel + Aha's Big Help), which is what the fight uses:
+
+| Unit | SPD | ATK | CRIT DMG (panel + 30%) | What changes |
+|---|---:|---:|---:|---|
+| Evanescia | 123 | 3506 | 307.1% | +300 ATK and +30% CRIT DMG on every hit |
+| Yao Guang | 189 | 2168 | 122.7% | SPD trace part of her Elation 99% (was 87%), so her Zone gives everyone +2.4% more Elation |
+| Aha | 150 | 2008 | 211.2% | **reaches 150 SPD exactly**: his trace gives +150% Elation instead of +120% |
+| Pearl | 178 | 1752 | 107.2% | DEF 3311 (3071 + 240): Panoptic Vision Elation about 59% instead of 52%, and her DEF-based hits are about 8% bigger |
+
+The action order below doesn't change with the +12 SPD. Every action is at 0.0 AV, and turns come only from
+percentage advances (Vonwacq 40%, Eagle 25%, Pearl's Ult 30%, Aha's 100% after his first Ult), which don't depend on
+SPD. Vonwacq (≥120) and Diviner (≥160) were already met. The Energy transcript (`transcript.py`) doesn't use SPD.
 
 The ERR column is worked out, not read from a panel. Each value matches the ERR the Energy transcript needs:
 - **Evanescia:** 100% + ERR rope 19.44% + cone 10% + cone 10.8% (her 480 Max Energy) = 140.24%.
@@ -54,15 +68,14 @@ The base value is the character's level-80 base plus the cone's, plus traces and
   - Broken Keel's team +10% CRIT DMG needs Effect RES ≥ 30%. Pearl's trace (10%) and the set (10%) give 20%, so
     she needs at least 10% from substats. Her panel doesn't show Effect RES.
 
-### Set effects my damage sim doesn't have yet
+### Set effects
 
-These came from reading the relic pages. `damage_sim.py` doesn't include them yet:
-- **Dreamlit Actor (Pearl):** when Pearl uses her Ult on one ally, that ally gets +16% Elation for 3 turns, and the
-  whole team gets +12% CRIT DMG. Pearl's Ult goes to Yao Guang in phase 1 and to **Evanescia in phase 2**, so
-  Evanescia only gets the +16% Elation in phase 2. That alone is about ×1.05 on her Elation damage, close to the
-  ≥×1.054 still missing in phase 2.
-- **Diviner of Distant Reach (Yao Guang):** +18% CRIT Rate (SPD ≥ 160). Also +10% Elation for all allies when she
-  first uses an Elation Skill in the battle.
+All are in the damage model now (`builds.py`):
+- **Dreamlit Actor (Pearl):** her Ult target gets +16% Elation for 3 turns; the team gets +12% CRIT DMG. The target
+  is Yao Guang in phase 1 (0:35) and Evanescia in phase 2 (2:08).
+- **Diviner of Distant Reach (Yao Guang):** +18% CRIT Rate (SPD ≥ 160); +10% Elation to all allies after her first
+  Elation Skill.
+- **Broken Keel (Pearl):** team +10% CRIT DMG. **Punklorde (Evanescia):** +8% Elation, +32% CRIT DMG in total.
 
 ---
 
@@ -76,9 +89,9 @@ These came from reading the relic pages. `damage_sim.py` doesn't include them ye
 | ~0:20 | Aha | Technique Instant (20 Punchline) | adds 8/16 | |
 | 0:24 | Evanescia | Extra turn: Skill (E1 Elation Skill) | adds 10/16 | 87.7 / 88 ✓ |
 | 0:27 | Pom-Pom | Single-target hit on **Yao Guang** (her HP 3817 → 3460), then Steam Wash: 2 Lasting Antibac | | |
-| 0:30 | Evanescia | **Ult 1** | Boss shows 免疫 (immune), counter 67,490; adds 12/16 | 90.6 / 91 ✓ |
+| 0:30 | Evanescia | **Ult 1** (Aha's +40% CRIT DMG not up yet) | Boss and Physical add immune; Fire add takes AoE + 1 bounce: counter **67,490** (computed 67,472); adds 12/16 | 90.6 / 91 ✓ |
 | 0:35 | Pearl | **Ult → Yao Guang** (extra turn; Dreamlit +16% Elation to Yao Guang, team +12% CRIT DMG) | | |
-| 0:40 | Yao Guang | Extra turn: Basic ATK (+60 Punchline) | adds 13/16 and 14/16; Pommy charge complete; Punchline 40 → Aha 7/8, team +40% CRIT DMG | 109.6 / 110 ✓ |
+| 0:40 | Yao Guang | Extra turn: Basic ATK (+60 Punchline) | adds 13/16 and 14/16; Pommy charge complete; Punchline 40 → Aha 7/8, team +40% CRIT DMG (the damage at 0:30 confirms it wasn't up before this) | 109.6 / 110 ✓ |
 | 0:44 | Master Fox | Follow-up + E1 Elation Skill | Fire forcefield down; Quantum 13 → 15 | 15.4 / 16 ✓ |
 | 0:47 | Pommy | Enhanced Basic | 292,836 True damage; Antibac 2 → 1 | |
 | 0:49 | Yao Guang | **Ult** → Aha Instant (40 Punchline) | Quantum forcefield down; Instant about 2.75M; Aha 8/8 | 38.8 / 39 ✓ |
@@ -86,13 +99,15 @@ These came from reading the relic pages. `damage_sim.py` doesn't include them ye
 | 1:05–1:10 | Master Fox | Follow-up. Kills the Quantum add (Aha's Quantum Ult can't hurt it); +10 Energy to Evanescia. | **Not yet checked:** that Fox is the one that kills the Quantum add | |
 | 1:10 | Pommy | Two free Enhanced Basics (one per kill). Antibac 1 → 0, so Steam Wash ends. | 1,935,799 True damage; boss 82%, **not broken** | |
 | 1:11 | Pommy | 10 ticks | 301,877 | |
-| 1:12 | Evanescia | **Ult 2** (overflow refund 7.3 Energy) | counter 978,193 → 1,094,559 → 1,365,987 → 1,529,816; bounce 116,366 | |
+| 1:12 | Evanescia | **Ult 2** (overflow refund 7.3 Energy) | counter 978,193 → 1,094,559 → 1,365,987 → 1,529,816; bounce **116,366** (computed 116,862, +0.43%) | |
 | 1:17 | Master Fox | Follow-up | counter 146,583 | 11.8 / 12 ✓ |
-| 1:18 | Evanescia | **Ult 3** | counter 461,184 → 578,834 → 814,134 → 931,785 → 1,049,435 → 1,214,548; bounce 117,650 | |
+| 1:18 | Evanescia | **Ult 3** | counter 461,184 → 578,834 → 814,134 → 931,785 → 1,049,435 → 1,214,548; AoE **108,233** (computed 108,189), bounce **117,650** (computed 117,600) | |
 | 1:23 | Pommy | Action → **boss Weakness Broken** → Ruinous Embers (every Ult ready) | | |
 | 1:27 | Master Fox | Follow-up + E1 Elation Skill | | 14.7 / 15 ✓ |
-| 1:31 | Evanescia | **Ult 4** (×2.5 boost from 480 Party Trick) | counter 11,115,260; boss 63% → 5% | 35.2 / 35 ✓ |
+| 1:31 | Evanescia | **Ult 4** (×2.5 boost from 480 Party Trick) | counter 11,115,260; AoE **1,016,205** (computed 1,016,167), bounce **1,104,164** (computed 1,104,145); boss 63% → 5% | 35.2 / 35 ✓ |
 | 1:36 | Aha | **Ult 2** | phase 1 ends | |
+
+**Phase-1 damage:** every computed number above comes from the build and game data only (`phase1_check.py`), with nothing fitted. All are within 0.1% of the video except the 1:12 bounce (+0.43%, about 14 Certified Banger too many at 1:12).
 
 **Check at 1:17:** my damage notes label the 146,583 as "Fox + its E1 Elation Skill". The Energy transcript puts
 that Elation Skill at 1:47, in phase 2 (the Fox 38% reading there agrees). Does an Elation Skill fire at 1:17?

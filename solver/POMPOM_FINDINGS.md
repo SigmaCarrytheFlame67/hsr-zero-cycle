@@ -30,6 +30,16 @@ charge sooner:
 - Pommy now acts right after Evanescia's first Ult (0:30), not at 0:47 as in the video.
 - So the boss breaks one Ult early in phase 1, and the video's phase-2 order runs out of Energy at its 15th Ult.
 
+**Update 2026-12-18 (later): why the simulator's opening is wrong.** `pompom.py` gives Evanescia an extra turn from
+Pearl's Technique before Ult 1 (+60 Punchline, a Skill). Pearl's Technique only applies Deep Learning with 2
+Charge; only her Ult gives an extra turn. The video has no such turn, and the phase-1 damage check confirms that
+Aha's 40-Punchline CRIT DMG is not up at 0:30. That early +60 Punchline is why Pommy fires at 0:30. The simulator also
+pins Evanescia's Energy to a calibrated 221 at 0:24, while the verified Energy transcript (`transcript.py`, 14 Master
+Fox checks) has 450, because the simulator's opening leaves out the 0:14 Master Fox and the E1 Elation Skill.
+Removing the extra turn alone leaves Ult 1 unaffordable. The simulator needs its opening rebuilt from
+`transcript.py` before its route results mean anything. It now uses the in-combat stats (Aha's Big Help: +300 ATK,
++12 SPD, +30% CRIT DMG; no Physical DMG orb).
+
 The fitted knobs below (Toughness points, add HP, the opening Punchline counts) were tuned under the wrong buff and
 need redoing. The Energy transcript (`transcript.py`) and the damage simulation don't use Punchline, so they are
 unaffected.

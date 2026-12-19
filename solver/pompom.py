@@ -54,9 +54,12 @@ ASSUME = {
 EVA, YG, PEARL, AHA = "Eva", "YG", "Pearl", "Aha"
 ERR = {EVA: 1.402, YG: 1.244, PEARL: 1.194}           # rope 19.44% + sig 20.8% / Vonwacq 5%
 import builds as _b                                     # before-battle builds (user, matches the WR panels)
-BASE_CD = {EVA: _b.EVA["crit_dmg"] + _b.PUNKLORDE_CD, YG: _b.YG["crit_dmg"], AHA: _b.AHA["crit_dmg"]}
-EVA_ATK, EVA_PHYS = _b.EVA["atk"], 0.388
-SPD = {EVA: _b.EVA["spd"], AHA: _b.AHA["spd"], YG: _b.YG["spd"], PEARL: _b.PEARL["spd"]}
+# In-combat values: before-battle panels + the event buff "Aha's Big Help" (+300 ATK, +12 SPD, +30% CRIT DMG to all).
+BASE_CD = {EVA: _b.EVA["crit_dmg"] + _b.PUNKLORDE_CD + _b.BIG_HELP_CD, YG: _b.YG["crit_dmg"] + _b.BIG_HELP_CD,
+           AHA: _b.AHA["crit_dmg"] + _b.BIG_HELP_CD}
+EVA_ATK, EVA_PHYS = _b.eva_atk(), 0.0                  # her orb and boots are ATK% (user): no Physical DMG%
+SPD = {w: _b.BUILDS[n]["spd"] + _b.BIG_HELP_SPD
+       for w, n in ((EVA, "Evanescia"), (AHA, "Aha"), (YG, "Yao Guang"), (PEARL, "Pearl"))}
 YG_EL = 0.10 + 0.30 + min(200, SPD[YG] - 120) * 0.01 + 0.20   # own Elation (trace, SPD trace, Mushy)
 AHA_EL = (1.50 if SPD[AHA] >= 150 else 1.20 if SPD[AHA] >= 125 else 0) + 0.20  # SPD trace, Mushy
 
