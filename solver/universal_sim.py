@@ -791,19 +791,20 @@ class UniversalSim:
             self.aha_cd_buff = 3
             self.aha_wish = min(10, self.aha_wish + 1)
 
-    def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0, couple: bool = True):
+    def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0, couple: bool = True, count_fox: bool = True):
         if i < 0 or i in (self.sw_slot, self.aha_slot):
             return
         u = self.units[i]
         err = u.err + (0.12 if (u.cone_name == "When She Decided to See" and self.fortune > 0) else 0.0)
         gain = base * err + fixed
         if i == self.eva_slot and gain > 0:
-            if self.ascend > 0:
+            if self.ascend > 0 and count_fox:
                 spill = max(0.0, self.energy[i] + gain - u.max_energy)
                 cap_ov = 240.0 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 60.0
                 self.eva_overflow = min(cap_ov, self.eva_overflow + spill)
             self.energy[i] = min(u.max_energy, self.energy[i] + gain)
-            self.eva_fox_acc += min(240.0, gain)
+            if count_fox:
+                self.eva_fox_acc += min(240.0, gain)
             if couple:
                 self.gain_cb(i, int(min(100.0, gain)), couple=False)
             return
@@ -1763,7 +1764,7 @@ class UniversalSim:
             if self.eva_overflow > 0:
                 ov = self.eva_overflow
                 self.eva_overflow = 0.0
-                self.gain_energy(i, fixed=ov, couple=False)
+                self.gain_energy(i, fixed=ov, couple=False, count_fox=False)
             self.gain_energy(i, 5.0)
             if ban:
                 self.gain_punchline(ban)
