@@ -1,0 +1,642 @@
+{
+  "scope": "Same commands including forced steps. All other seeds fixed. A blocked command does not exclude recovery with a different rotation.",
+  "seed": 4,
+  "baseline": [
+    "SW",
+    "Pearl"
+  ],
+  "target_successes": 1,
+  "target_combinations": 16,
+  "gaze": [
+    {
+      "targets": [
+        "SW",
+        "SW"
+      ],
+      "status": "blocked",
+      "av": 173.812823,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "SW",
+        "YG"
+      ],
+      "status": "blocked",
+      "av": 173.812823,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "SW",
+        "Pearl"
+      ],
+      "status": "clear",
+      "av": 290.99819,
+      "phase": 4,
+      "blocked": null,
+      "energy": null
+    },
+    {
+      "targets": [
+        "SW",
+        "Aha"
+      ],
+      "status": "blocked",
+      "av": 173.812823,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "YG",
+        "SW"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "YG",
+        "YG"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "YG",
+        "Pearl"
+      ],
+      "status": "blocked",
+      "av": 195.463695,
+      "phase": 3,
+      "blocked": [
+        1,
+        "basic",
+        0
+      ],
+      "energy": 73.397730675
+    },
+    {
+      "targets": [
+        "YG",
+        "Aha"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "Pearl",
+        "SW"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "Pearl",
+        "YG"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "Pearl",
+        "Pearl"
+      ],
+      "status": "blocked",
+      "av": 195.463695,
+      "phase": 3,
+      "blocked": [
+        1,
+        "basic",
+        0
+      ],
+      "energy": 73.397730675
+    },
+    {
+      "targets": [
+        "Pearl",
+        "Aha"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "Aha",
+        "SW"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "Aha",
+        "YG"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    },
+    {
+      "targets": [
+        "Aha",
+        "Pearl"
+      ],
+      "status": "blocked",
+      "av": 195.463695,
+      "phase": 3,
+      "blocked": [
+        1,
+        "basic",
+        0
+      ],
+      "energy": 73.397730675
+    },
+    {
+      "targets": [
+        "Aha",
+        "Aha"
+      ],
+      "status": "blocked",
+      "av": 168.407418,
+      "phase": 2,
+      "blocked": [
+        2,
+        "ult",
+        0
+      ],
+      "energy": 179.71970075000002
+    }
+  ],
+  "remove_one_hit_energy": [
+    {
+      "hit": {
+        "av": 45.363818,
+        "phase": 1,
+        "move": "Punchline Analysis",
+        "target": "YG",
+        "delay": 0.1,
+        "base_energy": 5,
+        "before": 152.7538,
+        "after": 159.5758,
+        "unlocked": false,
+        "damage": 247,
+        "event": 0
+      },
+      "result": {
+        "status": "clear",
+        "av": 290.99819,
+        "phase": 4,
+        "blocked": null,
+        "energy": null
+      }
+    },
+    {
+      "hit": {
+        "av": 45.363818,
+        "phase": 1,
+        "move": "Punchline Analysis",
+        "target": "Pearl",
+        "delay": 0.05,
+        "base_energy": 5,
+        "before": 105.972,
+        "after": 111.9439,
+        "unlocked": false,
+        "damage": 130,
+        "event": 0
+      },
+      "result": {
+        "status": "clear",
+        "av": 290.99819,
+        "phase": 4,
+        "blocked": null,
+        "energy": null
+      }
+    },
+    {
+      "hit": {
+        "av": 54.112554,
+        "phase": 1,
+        "move": "Existential Farce",
+        "target": "YG",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 13.6439,
+        "after": 27.2879,
+        "unlocked": false,
+        "damage": 0,
+        "event": 2
+      },
+      "result": {
+        "status": "blocked",
+        "av": 142.180095,
+        "phase": 2,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 177.37122195
+      }
+    },
+    {
+      "hit": {
+        "av": 54.112554,
+        "phase": 1,
+        "move": "Existential Farce",
+        "target": "Pearl",
+        "delay": 0.1,
+        "base_energy": 10,
+        "before": 111.9439,
+        "after": 123.8879,
+        "unlocked": false,
+        "damage": 0,
+        "event": 2
+      },
+      "result": {
+        "status": "clear",
+        "av": 290.99819,
+        "phase": 4,
+        "blocked": null,
+        "energy": null
+      }
+    },
+    {
+      "hit": {
+        "av": 108.225108,
+        "phase": 1,
+        "move": "Existential Farce",
+        "target": "YG",
+        "delay": 0.1,
+        "base_energy": 10,
+        "before": 88.6856,
+        "after": 102.3296,
+        "unlocked": false,
+        "damage": 0,
+        "event": 3
+      },
+      "result": {
+        "status": "blocked",
+        "av": 142.180095,
+        "phase": 2,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 177.37122195
+      }
+    },
+    {
+      "hit": {
+        "av": 173.812823,
+        "phase": 2,
+        "move": "Mocked Gaze",
+        "target": "Pearl",
+        "delay": 0.1,
+        "base_energy": 10,
+        "before": 179.7197,
+        "after": 180,
+        "unlocked": true,
+        "damage": 0,
+        "event": 5
+      },
+      "result": {
+        "status": "blocked",
+        "av": 173.812823,
+        "phase": 2,
+        "blocked": [
+          2,
+          "ult",
+          0
+        ],
+        "energy": 179.71970075000002
+      }
+    },
+    {
+      "hit": {
+        "av": 173.812823,
+        "phase": 3,
+        "move": "Nihility's Joy",
+        "target": "YG",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 46.1099,
+        "after": 59.7538,
+        "unlocked": false,
+        "damage": 0,
+        "event": 6
+      },
+      "result": {
+        "status": "blocked",
+        "av": 236.944136,
+        "phase": 3,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 168.90531172500002
+      }
+    },
+    {
+      "hit": {
+        "av": 173.812823,
+        "phase": 3,
+        "move": "Nihility's Joy",
+        "target": "Pearl",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 5.972,
+        "after": 17.9159,
+        "unlocked": false,
+        "damage": 0,
+        "event": 6
+      },
+      "result": {
+        "status": "blocked",
+        "av": 212.209302,
+        "phase": 3,
+        "blocked": [
+          2,
+          "ult",
+          3
+        ],
+        "energy": 175.69167082500002
+      }
+    },
+    {
+      "hit": {
+        "av": 173.812823,
+        "phase": 3,
+        "move": "Board-Clearing Ball Game",
+        "target": "YG",
+        "delay": 0.1,
+        "base_energy": 10,
+        "before": 59.7538,
+        "after": 73.3977,
+        "unlocked": false,
+        "damage": 407,
+        "event": 7
+      },
+      "result": {
+        "status": "blocked",
+        "av": 236.944136,
+        "phase": 3,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 168.90531172500002
+      }
+    },
+    {
+      "hit": {
+        "av": 173.812823,
+        "phase": 3,
+        "move": "Board-Clearing Ball Game",
+        "target": "Pearl",
+        "delay": 0.1,
+        "base_energy": 10,
+        "before": 17.9159,
+        "after": 29.8599,
+        "unlocked": false,
+        "damage": 214,
+        "event": 7
+      },
+      "result": {
+        "status": "blocked",
+        "av": 212.209302,
+        "phase": 3,
+        "blocked": [
+          2,
+          "ult",
+          3
+        ],
+        "energy": 175.69167082500002
+      }
+    },
+    {
+      "hit": {
+        "av": 213.896197,
+        "phase": 3,
+        "move": "Triple Contempt",
+        "target": "YG",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 127.9735,
+        "after": 141.6174,
+        "unlocked": false,
+        "damage": 0,
+        "event": 9
+      },
+      "result": {
+        "status": "blocked",
+        "av": 236.944136,
+        "phase": 3,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 168.90531172500002
+      }
+    },
+    {
+      "hit": {
+        "av": 213.896197,
+        "phase": 3,
+        "move": "Triple Contempt",
+        "target": "Pearl",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 5.972,
+        "after": 17.9159,
+        "unlocked": false,
+        "damage": 0,
+        "event": 9
+      },
+      "result": {
+        "status": "clear",
+        "av": 290.99819,
+        "phase": 4,
+        "blocked": null,
+        "energy": null
+      }
+    },
+    {
+      "hit": {
+        "av": 213.896197,
+        "phase": 3,
+        "move": "Board-Clearing Ball Game",
+        "target": "YG",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 141.6174,
+        "after": 155.2614,
+        "unlocked": false,
+        "damage": 407,
+        "event": 10
+      },
+      "result": {
+        "status": "blocked",
+        "av": 236.944136,
+        "phase": 3,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 168.90531172500002
+      }
+    },
+    {
+      "hit": {
+        "av": 213.896197,
+        "phase": 3,
+        "move": "Board-Clearing Ball Game",
+        "target": "Pearl",
+        "delay": 0.05,
+        "base_energy": 10,
+        "before": 17.9159,
+        "after": 29.8599,
+        "unlocked": false,
+        "damage": 214,
+        "event": 10
+      },
+      "result": {
+        "status": "clear",
+        "av": 290.99819,
+        "phase": 4,
+        "blocked": null,
+        "energy": null
+      }
+    },
+    {
+      "hit": {
+        "av": 232.883058,
+        "phase": 3,
+        "move": "The Game Is On",
+        "target": "YG",
+        "delay": 0.1,
+        "base_energy": 20,
+        "before": 155.2614,
+        "after": 180,
+        "unlocked": true,
+        "damage": 802,
+        "event": 11
+      },
+      "result": {
+        "status": "blocked",
+        "av": 236.944136,
+        "phase": 3,
+        "blocked": [
+          1,
+          "ult",
+          -1
+        ],
+        "energy": 155.261371575
+      }
+    },
+    {
+      "hit": {
+        "av": 232.883058,
+        "phase": 3,
+        "move": "The Game Is On",
+        "target": "Pearl",
+        "delay": 0.05,
+        "base_energy": 20,
+        "before": 29.8599,
+        "after": 53.7477,
+        "unlocked": false,
+        "damage": 421,
+        "event": 11
+      },
+      "result": {
+        "status": "clear",
+        "av": 290.99819,
+        "phase": 4,
+        "blocked": null,
+        "energy": null
+      }
+    }
+  ]
+}

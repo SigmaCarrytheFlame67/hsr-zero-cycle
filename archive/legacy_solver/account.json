@@ -1,0 +1,96 @@
+{
+  "name": "Account: SW999 E2 + Cosmic City S1, others E0 + Mushy S5",
+  "source": "https://www.youtube.com/watch?v=I097o7uXkRw&t=510s",
+  "stage": 30511021,
+  "buff": 3033095,
+  "deadline": 300,
+  "level": 80,
+  "cone_level": 80,
+  "traces": "max",
+  "passives": {
+    "castorice": false,
+    "sw": true,
+    "aha": true
+  },
+  "event": {
+    "hp": 600,
+    "atk": 300,
+    "defense": 240,
+    "speed": 12,
+    "crit_dmg": 0.3
+  },
+  "units": [
+    {
+      "name": "Silver Wolf Lv.999",
+      "character_id": 1506,
+      "eidolon": 2,
+      "cone": "Welcome to the Cosmic City",
+      "superimposition": 1,
+      "hp": 3163.8,
+      "atk": 1216.5,
+      "defense": 1426.4,
+      "speed": 192,
+      "crit_rate": 0.593,
+      "crit_dmg": 2.435,
+      "err": 1,
+      "cavern": "Ever-Glorious Magical Girl",
+      "planar": "Punklorde Stage Zero"
+    },
+    {
+      "name": "Yao Guang",
+      "character_id": 1502,
+      "eidolon": 0,
+      "cone": "Mushy Shroomy's Adventures",
+      "superimposition": 5,
+      "hp": 3712.7,
+      "atk": 1482.7,
+      "defense": 1159.2,
+      "speed": 180,
+      "crit_rate": 0.768,
+      "crit_dmg": 1.122,
+      "err": 1.244394015,
+      "cavern": "Diviner of Distant Reach",
+      "planar": "Lushaka, the Sunken Seas"
+    },
+    {
+      "name": "Pearl",
+      "character_id": 1503,
+      "eidolon": 0,
+      "cone": "Mushy Shroomy's Adventures",
+      "superimposition": 5,
+      "hp": 3380.0,
+      "atk": 1501.0,
+      "defense": 2680.9,
+      "speed": 160,
+      "crit_rate": 0.173,
+      "crit_dmg": 0.674,
+      "err": 1.194394015,
+      "cavern": "Dreamlit Actor",
+      "planar": "City of Converging Stars"
+    },
+    {
+      "name": "Aeon Aha",
+      "character_id": 1511,
+      "eidolon": 0,
+      "cone": "Mushy Shroomy's Adventures",
+      "superimposition": 5,
+      "hp": 4767.7,
+      "atk": 1607.7,
+      "defense": 1049.8,
+      "speed": 146,
+      "crit_rate": 0.834,
+      "crit_dmg": 1.916,
+      "err": 1,
+      "cavern": "Dreamlit Actor",
+      "planar": "God's Moment of Joy"
+    }
+  ],
+  "assumptions": [
+    "Silver Wolf Lv.999: combat SPD estimated 192.80, card shows 192",
+    "Yao Guang: combat SPD estimated 180.82, card shows 180",
+    "Pearl: combat SPD estimated 160.00, card shows 160",
+    "Aha: removed 12 base SPD at an assumed 12% SPD multiplier",
+    "Aeon Aha: combat SPD estimated 146.56, card shows 146",
+    "Relics and substats copied from HoS's cards; flat substats folded into the stat multiplier"
+  ]
+}
