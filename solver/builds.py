@@ -50,18 +50,27 @@ DIVINER_EL = 0.10        # Diviner of Distant Reach (Yao Guang): all allies Elat
 GO_BANANA_DMG = 0.50     # Attacker DMG Boost on BPSkill and Ultra attack types (Elation-type hits don't qualify,
                          # and Elation DMG ignores DMG Boost anyway)
 GO_BANANA_PUNCHLINE = 10 # Punchline gained whenever any ally uses an Ult
-MUSHY_EL = 0.20          # Mushy Shroomy's Adventures S5: wearer's Elation +20%
+MUSHY_EL = 0.20           # Mushy Shroomy's Adventures S5: wearer's Elation +20%
+# Special-event stage buff "Aha's Big Help" (MazeBuff 3034013, ChallengePeakBattle_GluttonyAbility_BUFF_LV3),
+# present in the record run (user, 2026-12-18): all allies ATK +300, DEF +240, Max HP +600, SPD +12,
+# CRIT DMG +30%. Not in the before-battle panels above, so it is added on top in combat.
+BIG_HELP_ATK, BIG_HELP_DEF, BIG_HELP_HP, BIG_HELP_SPD, BIG_HELP_CD = 300, 240, 600, 12, 0.30
 
 
 def eva_crit_dmg():
     """Evanescia's CRIT DMG in combat, for the Ults from 0:35 on."""
-    return EVA["crit_dmg"] + PUNKLORDE_CD + AHA_PUNCHLINE_CD + KEEL_CD + DREAMLIT_CD
+    return EVA["crit_dmg"] + BIG_HELP_CD + PUNKLORDE_CD + AHA_PUNCHLINE_CD + KEEL_CD + DREAMLIT_CD
+
+
+def eva_atk():
+    """Evanescia's ATK in combat: before-battle panel + Aha's Big Help."""
+    return EVA["atk"] + BIG_HELP_ATK
 
 
 def yg_elation():
     """Yao Guang's Elation in combat from 0:35 on: trace 10%, SPD trace 30% + 1% per SPD over 120, Mushy,
     Diviner, and Dreamlit from Pearl's phase-1 Ult."""
-    return 0.10 + 0.30 + (min(200, YG["spd"]) - 120) * 0.01 + MUSHY_EL + DIVINER_EL + DREAMLIT_EL
+    return 0.10 + 0.30 + (min(200, YG["spd"] + BIG_HELP_SPD) - 120) * 0.01 + MUSHY_EL + DIVINER_EL + DREAMLIT_EL
 
 
 def eva_elation():

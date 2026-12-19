@@ -47,7 +47,7 @@ class Phase2(unittest.TestCase):
     def test_build_numbers_drive_the_sim(self):
         import builds
         self.assertFalse(hasattr(builds, "MAGIC_TIME_EL"))       # the run used Go Banana, not Magic Time
-        self.assertAlmostEqual(builds.eva_crit_dmg(), 2.771 + 0.32 + 0.40 + 0.10 + 0.12)
+        self.assertAlmostEqual(builds.eva_crit_dmg(), 2.771 + 0.30 + 0.32 + 0.40 + 0.10 + 0.12)   # + Big Help 30%
         self.assertAlmostEqual(S.EL_BASE, builds.eva_elation())
 
     def test_yg_respen_is_up_at_phase1_ults_as_written(self):
