@@ -6,3 +6,6 @@ solver/data/dimbreath/
 
 # Rust build output
 solver/pompom_rs/target/
+
+# Search cache (results saved between runs; thrown away when the sim code changes)
+solver/.cache/
