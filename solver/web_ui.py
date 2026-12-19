@@ -1,0 +1,462 @@
+"""Interactive Web UI for the HSR 4.7 Cold-Start Bilevel Optimizer.
+
+Includes all 99 characters, 172 light cones, 34 cavern sets, and 30 planar sets
+from solver/data/starrailres/, plus boss encounter selection (currently AS 4.7
+King Pom-Pom Difficulty IV). Press Enter anywhere to run the optimizer with
+live Server-Sent Events (SSE) progress streaming.
+
+    python solver/web_ui.py
+    # Opens http://127.0.0.1:8765
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import queue
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import roster
+import universal_sim
+
+HTML_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HSR 4.7 Bilevel Optimizer</title>
+<style>
+  :root {
+    --bg: #0f111a; --panel: #171a26; --card: #1e2233; --border: #2c324a;
+    --text: #e6e9f2; --muted: #8b93ad; --accent: #6c8cff; --accent2: #a855f7;
+    --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 22px; background: #131622; border-bottom: 1px solid var(--border); }
+  label.ctl { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+  select, input[type="number"], input[type="text"] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 13px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  button.run-btn {
+    margin-left: auto; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px;
+    font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  }
+  button.run-btn:disabled { opacity: 0.55; cursor: wait; }
+  .kbd { background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-family: monospace; }
+  main { padding: 16px 22px; display: grid; gap: 16px; }
+  .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; }
+  .slot-title { font-weight: 700; font-size: 14px; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+  .badge.full { background: rgba(52,211,153,0.16); color: var(--ok); border: 1px solid rgba(52,211,153,0.4); }
+  .badge.gen { background: rgba(251,191,36,0.15); color: var(--warn); border: 1px solid rgba(251,191,36,0.35); }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .stats-grid input { width: 100%; padding: 5px 6px; font-size: 12px; }
+  .output-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
+  @media (max-width: 960px) { .output-wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .log { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; max-height: 360px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .kpi .v { font-size: 18px; font-weight: 700; color: var(--ok); }
+  .kpi .k { font-size: 11px; color: var(--muted); }
+  .steps { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; max-height: 290px; overflow-y: auto; display: grid; gap: 3px; }
+  .step-item { padding: 3px 6px; background: rgba(255,255,255,0.03); border-radius: 4px; }
+  .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>HSR 4.7 Cold-Start Bilevel Optimizer</h1>
+    <div class="sub" id="db-counts">Loading 4.7 database...</div>
+  </div>
+  <div class="sub">Press <span class="kbd">Enter</span> anywhere to run the optimizer</div>
+</header>
+
+<div class="controls">
+  <label class="ctl">
+    Boss Encounter
+    <select id="encounter"></select>
+  </label>
+  <label class="ctl">
+    AS Buff
+    <select id="as_buff"></select>
+  </label>
+  <label class="ctl">
+    Team Preset
+    <select id="preset"></select>
+  </label>
+  <label class="ctl">
+    Optimize Speeds
+    <select id="opt_speeds">
+      <option value="true" selected>Yes (Pattern Search)</option>
+      <option value="false">No (Fixed Panel SPD)</option>
+    </select>
+  </label>
+  <label class="ctl">
+    Beam Width
+    <input id="beam_width" type="number" value="20" min="8" max="64" style="width:74px" />
+  </label>
+  <label class="ctl">
+    Verify Seeds
+    <input id="verify_seeds" type="number" value="100" min="20" max="300" style="width:82px" />
+  </label>
+  <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
+</div>
+
+<main>
+  <div class="team-grid" id="team-grid"></div>
+  <div class="output-wrap">
+    <div class="panel">
+      <h2>Live Search Progress</h2>
+      <div class="log" id="log">Ready. Select your team, light cones, relic & planar sets, then press Enter.</div>
+    </div>
+    <div class="panel">
+      <h2>Discovered Optimal Result</h2>
+      <div class="kpis" id="kpis">
+        <div class="kpi"><div class="v" id="k-av10">—</div><div class="k">≥10% Remaining AV</div></div>
+        <div class="kpi"><div class="v" id="k-rate">—</div><div class="k">Rate at Target</div></div>
+        <div class="kpi"><div class="v" id="k-med">—</div><div class="k">Median AV</div></div>
+        <div class="kpi"><div class="v" id="k-buff">—</div><div class="k">Best Buff</div></div>
+      </div>
+      <div class="sub" id="k-speeds" style="margin-bottom:8px;">Optimal Panel SPD: —</div>
+      <div class="steps" id="steps"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+let DB = null;
+let running = false;
+
+function optHtml(items, labelFn) {
+  return items.map(it => `<option value="${it.id}">${labelFn(it)}</option>`).join('');
+}
+
+function filterSelect(selectEl, items, query, labelFn) {
+  const cur = selectEl.value;
+  const q = query.trim().toLowerCase();
+  const filtered = q ? items.filter(it => labelFn(it).toLowerCase().includes(q)) : items;
+  selectEl.innerHTML = optHtml(filtered.length ? filtered : items, labelFn);
+  if (filtered.some(it => it.id === cur)) selectEl.value = cur;
+}
+
+function buildCards() {
+  const grid = document.getElementById('team-grid');
+  grid.innerHTML = '';
+  const charLabel = c => `${c.name} (${c.element} · ${c.path})${c.full_kit ? ' ★' : ''}`;
+  const coneLabel = lc => `${lc.name} (${lc.rarity}★ ${lc.path})${lc.full_kit ? ' ★' : ''}`;
+  const setLabel = s => `${s.name}${s.full_kit ? ' ★' : ''}`;
+
+  for (let i = 0; i < 4; i++) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-head">
+        <span class="slot-title">Slot ${i + 1}</span>
+        <span class="badge full" id="badge-${i}">Full Kit</span>
+      </div>
+      <div class="row">
+        <div class="field">
+          Character (99)
+          <input class="filter-inp" placeholder="Filter character..." data-filter="char-${i}" />
+          <select id="char-${i}">${optHtml(DB.characters, charLabel)}</select>
+        </div>
+        <div class="field">
+          Eidolon
+          <select id="eid-${i}">${[0,1,2,3,4,5,6].map(e => `<option value="${e}">E${e}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          Light Cone (172)
+          <input class="filter-inp" placeholder="Filter light cone..." data-filter="cone-${i}" />
+          <select id="cone-${i}">${optHtml(DB.light_cones, coneLabel)}</select>
+        </div>
+        <div class="field">
+          Superimp
+          <select id="sup-${i}">${[1,2,3,4,5].map(s => `<option value="${s}">S${s}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="field">
+        Cavern Relic Set (34)
+        <select id="cav-${i}">${optHtml(DB.cavern_sets, setLabel)}</select>
+      </div>
+      <div class="field">
+        Planar Ornament Set (30)
+        <select id="pln-${i}">${optHtml(DB.planar_sets, setLabel)}</select>
+      </div>
+      <div class="stats-grid">
+        <div class="field">SPD<input id="spd-${i}" type="number" step="0.1" /></div>
+        <div class="field">CR%<input id="cr-${i}" type="number" step="0.1" /></div>
+        <div class="field">CD%<input id="cd-${i}" type="number" step="0.1" /></div>
+        <div class="field">ATK<input id="atk-${i}" type="number" step="1" /></div>
+        <div class="field">DEF<input id="def-${i}" type="number" step="1" /></div>
+      </div>
+    `;
+    grid.appendChild(card);
+
+    card.querySelector(`[data-filter="char-${i}"]`).addEventListener('input', e => {
+      filterSelect(document.getElementById(`char-${i}`), DB.characters, e.target.value, charLabel);
+    });
+    card.querySelector(`[data-filter="cone-${i}"]`).addEventListener('input', e => {
+      filterSelect(document.getElementById(`cone-${i}`), DB.light_cones, e.target.value, coneLabel);
+    });
+    document.getElementById(`char-${i}`).addEventListener('change', () => onCharChange(i));
+  }
+}
+
+function onCharChange(i) {
+  const cid = document.getElementById(`char-${i}`).value;
+  const c = DB.characters.find(x => x.id === cid);
+  if (!c) return;
+  const b = document.getElementById(`badge-${i}`);
+  b.textContent = c.full_kit ? 'Full Kit' : 'Data-Driven';
+  b.className = 'badge ' + (c.full_kit ? 'full' : 'gen');
+  document.getElementById(`spd-${i}`).value = c.default_panel.spd;
+  document.getElementById(`cr-${i}`).value = (c.default_panel.cr * 100).toFixed(1);
+  document.getElementById(`cd-${i}`).value = (c.default_panel.cd * 100).toFixed(1);
+  document.getElementById(`atk-${i}`).value = c.default_panel.atk;
+  document.getElementById(`def-${i}`).value = c.default_panel.defense;
+}
+
+function applyPreset(idx) {
+  const p = DB.presets[idx];
+  if (!p) return;
+  document.getElementById('encounter').value = p.encounter;
+  document.getElementById('as_buff').value = p.as_buff;
+  p.units.forEach((u, i) => {
+    document.getElementById(`char-${i}`).value = u.char_id;
+    onCharChange(i);
+    document.getElementById(`eid-${i}`).value = u.eidolon;
+    document.getElementById(`cone-${i}`).value = u.cone_id;
+    document.getElementById(`sup-${i}`).value = u.superimposition;
+    document.getElementById(`cav-${i}`).value = u.cavern_id;
+    document.getElementById(`pln-${i}`).value = u.planar_id;
+    document.getElementById(`spd-${i}`).value = u.spd;
+    document.getElementById(`cr-${i}`).value = u.cr;
+    document.getElementById(`cd-${i}`).value = u.cd;
+    document.getElementById(`atk-${i}`).value = u.atk;
+    document.getElementById(`def-${i}`).value = u.defense;
+  });
+}
+
+function collectPayload() {
+  const units = [];
+  for (let i = 0; i < 4; i++) {
+    units.push({
+      char_id: document.getElementById(`char-${i}`).value,
+      eidolon: parseInt(document.getElementById(`eid-${i}`).value, 10),
+      cone_id: document.getElementById(`cone-${i}`).value,
+      superimposition: parseInt(document.getElementById(`sup-${i}`).value, 10),
+      cavern_id: document.getElementById(`cav-${i}`).value,
+      planar_id: document.getElementById(`pln-${i}`).value,
+      spd: parseFloat(document.getElementById(`spd-${i}`).value),
+      cr: parseFloat(document.getElementById(`cr-${i}`).value),
+      cd: parseFloat(document.getElementById(`cd-${i}`).value),
+      atk: parseFloat(document.getElementById(`atk-${i}`).value),
+      defense: parseFloat(document.getElementById(`def-${i}`).value),
+    });
+  }
+  return {
+    encounter: document.getElementById('encounter').value,
+    as_buff: document.getElementById('as_buff').value,
+    optimize_speeds: document.getElementById('opt_speeds').value === 'true',
+    beam_width: parseInt(document.getElementById('beam_width').value, 10),
+    verify_seeds: parseInt(document.getElementById('verify_seeds').value, 10),
+    units,
+  };
+}
+
+function appendLog(line) {
+  const el = document.getElementById('log');
+  el.textContent += '\n' + line;
+  el.scrollTop = el.scrollHeight;
+}
+
+async function runSearch() {
+  if (running) return;
+  running = true;
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  document.getElementById('log').textContent = 'Starting cold-start bilevel search...';
+  document.getElementById('steps').innerHTML = '';
+
+  try {
+    const resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(collectPayload()),
+    });
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop();
+      for (const chunk of parts) {
+        const line = chunk.trim();
+        if (!line.startsWith('data: ')) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === 'status') {
+          appendLog(ev.msg);
+        } else if (ev.type === 'candidate') {
+          appendLog(`[${ev.elapsed}s] ${ev.buff.toUpperCase()} SPD=${JSON.stringify(ev.speeds)} => >=10% AV: ${ev.mc.av10} (rate ${ev.mc.rate10}%, med ${ev.mc.median})`);
+        } else if (ev.type === 'done') {
+          const r = ev.result;
+          if (!r.cleared) {
+            appendLog(`Finished in ${r.elapsed}s: ${r.message || 'No clear found.'}`);
+            document.getElementById('k-av10').textContent = 'No Clear';
+          } else {
+            appendLog(`DONE in ${r.elapsed}s! Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
+            document.getElementById('k-av10').textContent = r.mc.av10;
+            document.getElementById('k-rate').textContent = r.mc.rate10 + '%';
+            document.getElementById('k-med').textContent = r.mc.median;
+            document.getElementById('k-buff').textContent = r.as_buff.toUpperCase();
+            document.getElementById('k-speeds').textContent =
+              'Optimal Panel SPD: ' + r.unit_names.map((n, i) => `${n} ${r.speeds[i]}`).join(' | ');
+            document.getElementById('steps').innerHTML = r.steps
+              .map((s, i) => `<div class="step-item">${String(i + 1).padStart(2, ' ')}. ${s}</div>`)
+              .join('');
+          }
+        } else if (ev.type === 'error') {
+          appendLog('ERROR: ' + ev.msg);
+        }
+      }
+    }
+  } catch (err) {
+    appendLog('Request error: ' + err);
+  } finally {
+    running = false;
+    btn.disabled = false;
+  }
+}
+
+async function init() {
+  const resp = await fetch('/api/catalog');
+  DB = await resp.json();
+  document.getElementById('db-counts').textContent =
+    `${DB.characters.length} Characters · ${DB.light_cones.length} Light Cones · ${DB.cavern_sets.length} Cavern Sets · ${DB.planar_sets.length} Planar Sets · ${DB.encounters.length} Boss Encounter`;
+
+  const encSel = document.getElementById('encounter');
+  encSel.innerHTML = DB.encounters.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  const buffSel = document.getElementById('as_buff');
+  buffSel.innerHTML = DB.encounters[0].buffs.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  const preSel = document.getElementById('preset');
+  preSel.innerHTML = DB.presets.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
+  preSel.addEventListener('change', () => applyPreset(parseInt(preSel.value, 10)));
+
+  buildCards();
+  applyPreset(0);
+  document.getElementById('run-btn').addEventListener('click', runSearch);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      runSearch();
+    }
+  });
+}
+init();
+</script>
+</body>
+</html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass  # keep terminal clean
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            body = HTML_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/api/catalog":
+            body = json.dumps(roster.catalog_payload()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        if self.path != "/api/run":
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        payload = json.loads(self.rfile.read(length).decode("utf-8"))
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+        q: queue.Queue = queue.Queue()
+
+        def worker():
+            try:
+                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put)
+                if not res.get("cleared"):
+                    q.put({"type": "done", "result": res})
+            except Exception as exc:
+                q.put({"type": "error", "msg": str(exc)})
+            finally:
+                q.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
+        while True:
+            ev = q.get()
+            if ev is None:
+                break
+            chunk = f"data: {json.dumps(ev)}\n\n".encode("utf-8")
+            try:
+                self.wfile.write(chunk)
+                self.wfile.flush()
+            except BrokenPipeError:
+                break
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+    srv = ThreadingHTTPServer((args.host, args.port), Handler)
+    url = f"http://{args.host}:{args.port}"
+    print(f"HSR 4.7 Bilevel Optimizer UI running at {url} (Ctrl+C to stop)", flush=True)
+    if not args.no_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()
