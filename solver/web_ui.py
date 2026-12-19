@@ -58,6 +58,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-weight: 600; cursor: pointer; display: none; align-items: center; gap: 6px;
   }
   button.stop-btn:disabled { opacity: 0.5; cursor: wait; }
+  button.pause-btn {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff; border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    font-weight: 600; cursor: pointer; display: none; align-items: center; gap: 6px;
+  }
+  button.pause-btn.resume { background: linear-gradient(135deg, #22c55e, #16a34a); }
+  button.pause-btn:disabled { opacity: 0.5; cursor: wait; }
   .kbd { background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-family: monospace; }
   main { padding: 16px 22px; display: grid; gap: 16px; }
   .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
@@ -161,7 +168,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </select>
   </label>
   <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
-  <button class="stop-btn" id="stop-btn">Stop</button>
+  <button class="pause-btn" id="pause-btn" title="Pause the search; Resume picks up where it left off">Pause</button>
+  <button class="stop-btn" id="stop-btn" title="Stop now and keep the best clears found so far">Stop</button>
 </div>
 
 <main>
@@ -447,6 +455,8 @@ let activeRotIdx = 0;
 let activeJobId = null;
 let swTimer = null;
 let swStartMs = 0;
+let swPausedAt = null;   // performance.now() when paused, else null
+let searchPaused = false;
 
 function formatElapsed(ms) {
   const s = ms / 1000;
@@ -464,17 +474,37 @@ function startStopwatch() {
   txt.textContent = 'Running 00.0s';
   btn.innerHTML = 'Running 00.0s...';
   clearInterval(swTimer);
+  swPausedAt = null;
   swTimer = setInterval(() => {
+    if (swPausedAt !== null) return;
     const f = formatElapsed(performance.now() - swStartMs);
     txt.textContent = `Running ${f}`;
     btn.innerHTML = `Running ${f}...`;
   }, 100);
 }
 
+// Paused time is left out of the stopwatch, as it is on the server.
+function pauseStopwatch() {
+  if (swPausedAt !== null) return;
+  swPausedAt = performance.now();
+  const f = formatElapsed(swPausedAt - swStartMs);
+  document.getElementById('sw-dot').classList.remove('live');
+  document.getElementById('sw-time').textContent = `Paused ${f}`;
+  document.getElementById('run-btn').innerHTML = `Paused ${f}`;
+}
+
+function resumeStopwatch() {
+  if (swPausedAt === null) return;
+  swStartMs += performance.now() - swPausedAt;
+  swPausedAt = null;
+  document.getElementById('sw-dot').classList.add('live');
+}
+
 function stopStopwatch(finalLabel) {
   clearInterval(swTimer);
   swTimer = null;
-  const f = formatElapsed(performance.now() - swStartMs);
+  const f = formatElapsed((swPausedAt !== null ? swPausedAt : performance.now()) - swStartMs);
+  swPausedAt = null;
   document.getElementById('sw-dot').classList.remove('live');
   document.getElementById('sw-time').textContent = `${finalLabel} (${f})`;
   document.getElementById('tick-line').textContent = '';
@@ -574,11 +604,39 @@ function renderLeaderboard(rots, isLive) {
   applyRngFilters();
 }
 
+async function togglePause() {
+  if (!running || !activeJobId) return;
+  const pbtn = document.getElementById('pause-btn');
+  const wantPause = !searchPaused;
+  pbtn.disabled = true;
+  pbtn.textContent = wantPause ? 'Pausing...' : 'Resuming...';
+  try {
+    await fetch(wantPause ? '/api/pause' : '/api/resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: activeJobId }),
+    });
+  } catch (_) {
+    pbtn.disabled = false;
+    pbtn.textContent = searchPaused ? 'Resume' : 'Pause';
+  }
+}
+
+function setPausedUI(paused) {
+  searchPaused = paused;
+  const pbtn = document.getElementById('pause-btn');
+  pbtn.disabled = false;
+  pbtn.textContent = paused ? 'Resume' : 'Pause';
+  pbtn.classList.toggle('resume', paused);
+  if (paused) pauseStopwatch(); else resumeStopwatch();
+}
+
 async function stopSearch() {
   if (!running || !activeJobId) return;
   const sbtn = document.getElementById('stop-btn');
   sbtn.disabled = true;
   sbtn.textContent = 'Stopping...';
+  document.getElementById('pause-btn').disabled = true;
   try {
     await fetch('/api/stop', {
       method: 'POST',
@@ -599,6 +657,12 @@ async function runSearch() {
   sbtn.style.display = 'inline-flex';
   sbtn.disabled = false;
   sbtn.textContent = 'Stop';
+  const pbtn = document.getElementById('pause-btn');
+  pbtn.style.display = 'inline-flex';
+  pbtn.disabled = false;
+  pbtn.textContent = 'Pause';
+  pbtn.classList.remove('resume');
+  searchPaused = false;
   startStopwatch();
   document.getElementById('log').textContent = 'Starting cold-start bilevel search...';
   document.getElementById('tick-line').textContent = 'Initializing simulator & beam search...';
@@ -634,6 +698,14 @@ async function runSearch() {
         } else if (ev.type === 'status') {
           appendLog(ev.msg);
           document.getElementById('tick-line').textContent = ev.msg;
+        } else if (ev.type === 'paused') {
+          setPausedUI(true);
+          appendLog(`[${ev.elapsed}s] Paused. Press Resume to continue, or Stop to finish with the clears found so far.`);
+          document.getElementById('tick-line').textContent = `[${ev.elapsed}s] Paused`;
+        } else if (ev.type === 'resumed') {
+          setPausedUI(false);
+          appendLog(`[${ev.elapsed}s] Resumed.`);
+          document.getElementById('tick-line').textContent = `[${ev.elapsed}s] Resumed`;
         } else if (ev.type === 'tick') {
           document.getElementById('tick-line').textContent = `[${ev.elapsed}s] ${ev.msg}`;
         } else if (ev.type === 'leaderboard') {
@@ -669,6 +741,8 @@ async function runSearch() {
     activeJobId = null;
     btn.disabled = false;
     document.getElementById('stop-btn').style.display = 'none';
+    document.getElementById('pause-btn').style.display = 'none';
+    searchPaused = false;
     stopStopwatch(finalStatus);
   }
 }
@@ -697,6 +771,7 @@ async function init() {
   });
   document.getElementById('run-btn').addEventListener('click', runSearch);
   document.getElementById('stop-btn').addEventListener('click', stopSearch);
+  document.getElementById('pause-btn').addEventListener('click', togglePause);
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -711,7 +786,7 @@ init();
 """
 
 
-ACTIVE_JOBS: dict[str, threading.Event] = {}
+ACTIVE_JOBS: dict[str, tuple[threading.Event, threading.Event]] = {}   # job_id -> (cancel, pause)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -737,14 +812,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path == "/api/stop":
+        if self.path in ("/api/stop", "/api/pause", "/api/resume"):
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
-            jid = body.get("job_id")
-            ev = ACTIVE_JOBS.get(jid)
-            if ev is not None:
-                ev.set()
-            resp = json.dumps({"ok": ev is not None}).encode("utf-8")
+            job = ACTIVE_JOBS.get(body.get("job_id"))
+            if job is not None:
+                cancel_ev, pause_ev = job
+                if self.path == "/api/stop":
+                    cancel_ev.set()                  # a paused search wakes up and stops
+                elif self.path == "/api/pause":
+                    pause_ev.set()
+                else:
+                    pause_ev.clear()
+            resp = json.dumps({"ok": job is not None}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(resp)))
@@ -765,12 +845,13 @@ class Handler(BaseHTTPRequestHandler):
         q: queue.Queue = queue.Queue()
         job_id = uuid.uuid4().hex[:12]
         cancel_ev = threading.Event()
-        ACTIVE_JOBS[job_id] = cancel_ev
+        pause_ev = threading.Event()                 # set = paused
+        ACTIVE_JOBS[job_id] = (cancel_ev, pause_ev)
         q.put({"type": "job", "job_id": job_id})
 
         def worker():
             try:
-                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put, cancel_event=cancel_ev)
+                res = universal_sim.run_bilevel_job(payload, progress_cb=q.put, cancel_event=cancel_ev, pause_event=pause_ev)
                 if not res.get("cleared"):
                     q.put({"type": "done", "result": res})
             except Exception as exc:
