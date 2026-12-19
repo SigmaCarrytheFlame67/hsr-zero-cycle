@@ -807,6 +807,7 @@ class UniversalSim:
             self.aha_threshold = True
             self.aha_cd_buff = 3
             self.aha_wish = min(10, self.aha_wish + 1)
+            self._log("[PROC] Aeon ★ Aha: Work Wonders with THEM (+40% team CD, +1 Wishpower)")
 
     def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0, couple: bool = True, count_fox: bool = True):
         if i < 0 or i in (self.sw_slot, self.aha_slot):
@@ -2030,7 +2031,6 @@ class UniversalSim:
         if extra and kind == "pearl":
             self.gain_cb(i, 30, temp=True)
             self.gain_punchline(60, temp=True)
-            self._resolve_triggers()
 
     def _end_turn(self, i: int, extra: bool = False):
         if extra:
