@@ -299,3 +299,32 @@ Taken by the user in their own run of stage 420564. Their team differs (they hav
 - **If it's truly absent at 2:53 (and not just past the 5th slot),** Ult 3 is lower still: 133,603 at CB 1,444, the
   video ×1.236. That would make the gap bigger, not smaller.
 - **Not conclusive:** at 2:53 her first five are flower, mask, person, hand, mask; more are hidden behind ">".
+
+---
+
+## Round 6 (2026-12-18): phase-2 Ult 3 decomposed hit by hit
+
+**The 3:08.5 "debuff drop" was a mid-animation frame.** At 0.5 s steps from 3:04 to 3:16.5 the boss shows 3 DMG-taken
+and 3 Elation-taken debuffs throughout, the same as at both Ult 3s. Nothing drops before Ult 4.
+
+**Ult 3's counter, read frame by frame (30 fps):** 1,046,751 → 1,211,926 → 1,377,101 → 1,542,276 → 1,767,749.
+Steps: +165,175, +165,175, +165,175, +225,473.
+
+**It splits cleanly into boss and add hits** (Ult = AoE on both, then 5 + 2 = 7 bounces):
+
+| Reading | Hits | Computed (boss ×1/0.9) | Video | Video ÷ computed |
+|---|---|---:|---:|---:|
+| 1st | boss AoE 150,079 + add AoE 270,282 + 1 add bounce 297,450 + 2 boss bounces | 1,048,840 | 1,046,751 | 0.998 |
+| 2nd–4th | 1 boss bounce each | 165,514 | 165,175 | 0.998 |
+| 5th | 7th bounce, on the add: the killing blow | 297,450 full | 225,473 | 0.758 (add's remaining HP) |
+
+- **The add's numbers use** Physical RES 80% − 60% Disheartened − 40% PEN, +30% DMG taken, unbroken ×0.9, and no
+  reduction (all confirmed in game). They fit with no adjustment.
+- **The boss's numbers fit only with an extra ×1.109.** Two single-factor options remain:
+  1. **No unbroken ×0.9 on the boss at 2:54.** Residual 0.998 on Ult 3 and 0.9987 on Ult 4 (same small offset,
+     likely a slight CB overcount, cf. Issue 4). Possible cause: the phase-2 boss is Weakness Protected while
+     "Raring to Go" ("this unit's Toughness cannot be reduced").
+  2. **+20% DMG taken on the boss at 2:54, gone by 3:09,** with no icon (the debuff row is unchanged). Residual 0.999
+     on Ult 3. No source found.
+- **Decisive in-game test:** hit the phase-2 boss with the same attack while it's "Raring to Go" and again after that
+  ends but before it's broken. A ×1/0.9 = 1.111 difference means option 1. Also needed: the full "Raring to Go" text.
