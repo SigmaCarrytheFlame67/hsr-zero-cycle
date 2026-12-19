@@ -811,13 +811,17 @@ class UniversalSim:
         err = u.err + (0.12 if (u.cone_name == "When She Decided to See" and self.fortune > 0) else 0.0)
         gain = base * err + fixed
         if i == self.eva_slot and gain > 0:
+            banked = 0.0
             if self.ascend > 0 and count_fox:
                 spill = max(0.0, self.energy[i] + gain - u.max_energy)
                 cap_ov = 240.0 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 60.0
-                self.eva_overflow = min(cap_ov, self.eva_overflow + spill)
+                prev_ov = self.eva_overflow
+                self.eva_overflow = min(cap_ov, prev_ov + spill)
+                banked = self.eva_overflow - prev_ov
             self.energy[i] = min(u.max_energy, self.energy[i] + gain)
-            if count_fox:
-                self.eva_fox_acc = min(240.0, self.eva_fox_acc + min(240.0, gain))
+            fox_gain = gain - banked
+            if count_fox and fox_gain > 0:
+                self.eva_fox_acc = min(240.0, self.eva_fox_acc + min(240.0, fox_gain))
             if couple:
                 self.gain_cb(i, int(min(100.0, gain)), couple=False)
             return
@@ -1392,23 +1396,13 @@ class UniversalSim:
             else:
                 self._log(f"[POMMY] Alloy Pommy EB (-80 Charge, rem {self.pommy}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
 
-    def _resolve_triggers(self):
+    def _resolve_triggers(self, defer_pommy: bool = False):
         if self.aha_slot >= 0 and self.points >= 40 and not self.aha_threshold:
             self.aha_threshold = True
             self.aha_cd_buff = 3
             self.aha_wish = min(10, self.aha_wish + 1)
             self._log("[PROC] Aeon ★ Aha: Work Wonders with THEM (+40% team CD, +1 Wishpower)")
-        self._resolve_pommy()
-        if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
-            # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
-            if self.boss_hp > 0:
-                self.boss_hp = 0.0
-            if self.phase == 1:
-                self._spawn_phase(2)
-            else:
-                self.cleared = True
-                return
-        # Evanescia Master Fox follow-up (every 240 accumulated Energy)
+        # HSR priority: Follow-Up Attacks (Master Fox) resolve BEFORE Extra Turns (Alloy Pommy EB, E1 Elation Skill)
         if self.eva_slot >= 0 and not self.cleared:
             guard = 0
             while self.eva_fox_acc >= 240.0 and not self.cleared and guard < 6:
@@ -1427,7 +1421,6 @@ class UniversalSim:
                     self._tally_adds(live, True)
                     self._post_attack_procs(ev, live)
                 self.gain_energy(ev, 10.0)
-                self._resolve_pommy()
                 if self.units[ev].eidolon >= 1:
                     self.pending_e1_elation += 1
                 if self.boss_hp <= 0:
@@ -1436,16 +1429,30 @@ class UniversalSim:
                     else:
                         self.cleared = True
                         break
-                # Do NOT force E1 Elation Skill ahead of ready Player Ults or queued Extra Turns;
-                # settle() resolves pending_e1_elation in exact HSR priority order (and carries it
-                # into Phase 2 before Potent Foam Soap if Ults finish Phase 1 first!).
-                if (
-                    not self.extras
-                    and not self.p2_opening_pending
-                    and not self.cleared
-                    and not any(self.can_ult(k) for k in range(4))
-                ):
-                    self._fire_e1_elation()
+        if defer_pommy:
+            return
+        self._resolve_pommy()
+        if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
+            # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
+            if self.boss_hp > 0:
+                self.boss_hp = 0.0
+            if self.phase == 1:
+                self._spawn_phase(2)
+            else:
+                self.cleared = True
+                return
+        # Do NOT force E1 Elation Skill ahead of ready Player Ults or queued Extra Turns;
+        # settle() resolves pending_e1_elation in exact HSR priority order (and carries it
+        # into Phase 2 before Potent Foam Soap if Ults finish Phase 1 first!).
+        if (
+            self.pending_e1_elation > 0
+            and not self.extras
+            and not self.p2_opening_pending
+            and not self.cleared
+            and not any(self.can_ult(k) for k in range(4))
+        ):
+            while self.pending_e1_elation > 0 and not self.cleared and not any(self.can_ult(k) for k in range(4)):
+                self._fire_e1_elation()
 
     def _fire_e1_elation(self):
         if self.eva_slot < 0 or self.cleared or self.pending_e1_elation <= 0:
@@ -1810,7 +1817,7 @@ class UniversalSim:
             if self.eva_overflow > 0:
                 ov = self.eva_overflow
                 self.eva_overflow = 0.0
-                self.gain_energy(i, fixed=ov, couple=False, count_fox=False)
+                self.gain_energy(i, fixed=ov, couple=False, count_fox=True)
             self.gain_energy(i, 5.0)
             if ban:
                 self.gain_punchline(ban)
@@ -2052,7 +2059,7 @@ class UniversalSim:
                 if self.eva_slot >= 0 and i != self.eva_slot and ended_temp > 0:
                     mult = 1.0 if self.units[self.eva_slot].eidolon >= 2 else 0.50
                     self.gain_cb(self.eva_slot, int(mult * ended_temp), couple=True)
-                    self._resolve_triggers()
+                self._resolve_triggers()
             return
         if i not in (self.pe_slot, self.eva_slot):
             expired_cb = sum(a for a, d in self.cb_layers[i] if d <= 1)
@@ -2345,7 +2352,7 @@ class UniversalSim:
                 self.gain_energy(i, 30.0)
                 self.gain_punchline(3)
                 self._sp_trigger_box()
-                self._resolve_triggers()
+                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
             elif i == self.yg_slot and kind == "basic":
                 self.sp = min(5, self.sp + 1)
                 self.gain_energy(i, 30.0)
@@ -2355,7 +2362,7 @@ class UniversalSim:
                     self._deal_hit(i, adj, 0.30, kind="ordinary")
                 self._tally_adds(live[:3], False)
                 self._post_attack_procs(i, live[:3])
-                self._resolve_triggers()
+                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
             elif i == self.sp_slot and kind == "farm":
                 clicks = 0
                 while clicks < arg and (self.thrill > 0 or self.sp > 0):
@@ -2548,7 +2555,7 @@ class UniversalSim:
                         self._tally_adds(tgts, False)
                         self._post_attack_procs(i, tgts, spent_sp=True)
                 self._sp_trigger_box()
-                self._resolve_triggers()
+                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
             else:  # basic
                 self.sp = min(5, self.sp + 1)
                 self.gain_energy(i, 20.0 + self.lc_effs[i].attack_energy)
@@ -2565,7 +2572,7 @@ class UniversalSim:
                     self._deal_hit(i, etgt, 0.40, kind="elation", points=self.cb(i))
                 self._tally_adds([etgt], i == self.sw_slot and self.cb(i) > 0)
                 self._post_attack_procs(i, [etgt])
-                self._resolve_triggers()
+                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
         if self.work_bliss[i]:
             if kind == "skill":
                 self.work_bliss[i] = False
