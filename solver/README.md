@@ -30,6 +30,21 @@ The demonstration uses the fixed panels from the reference build. The solver can
 | **Reset Evanescia 0 AV preset** | Restores the demonstration and its search controls. Run the search again to replace an old result. |
 | **Original rotation** | Opens the [short, timestamped video rotation](../docs/ORIGINAL_ROTATION.txt). |
 | **Video combat log** | Opens the annotated King Pom-Pom recording log. It distinguishes observed events, queue indications and inferred events. |
+| **MoC · Hoolay replay** | Opens a separate [50-command experiment](../docs/moc/REPLAY.md) with a fixed team. It leaves the Pom-Pom search settings alone. |
+
+### Replay the Hoolay showcase
+
+Open [the replay](http://127.0.0.1:8790/moc). Start with **Unforced clear**, then select **Try printed gloves**. The gear change swaps Trailblazer's and Tingyun's second turns. **Missed Ult** shows an Energy shortfall instead. **Showcase hypothesis** fixes some targets and tests a disputed phase change.
+
+| Control | What it does |
+| --- | --- |
+| **Seed** | Repeats the simulated rolls under the same model and settings. The number has no relationship to an in-game account. |
+| **Tingyun’s gloves** | Compares the end card against a legal piece inferred from combat. The exact combat equipment is unknown. |
+| **Targeting** | Rolls all targets, fixes enemy targets and wolf types, or also fixes both sets of Aha bounces. CRITs and other outcomes still roll. |
+| **Phase change** | Resets Toughness normally or tests whether late hits can break Hoolay and keep the broken damage multiplier on his second bar. |
+| **Replay** | Recomputes the inputs up to victory, timeout or the first unavailable action. Copy the page URL to share the settings with another local installation. |
+| **Target rolls and summons** | Shows the chosen targets, wolf types and Aha bounces. |
+| **Show automatic actions and enemies** | Adds the attacks that occur between button presses. A numbered row is a player input. Expand an action to see damage, Energy gained and remaining enemy HP, Toughness and AV. |
 
 ### Off-team passives
 

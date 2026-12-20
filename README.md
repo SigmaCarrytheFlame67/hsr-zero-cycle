@@ -24,7 +24,7 @@ The example uses Evanescia, Yao Guang, Aeon ★ Aha and Pearl against **4.7 Apoc
 
 ## Check a result
 
-For Memory of Chaos, see [the blind Hoolay reconstruction](docs/moc/README.md). Run `python tools/moc_gear.py` to compare the 24 equipment pieces in the recording against the combat HUD. The [stage data](docs/MOC_DATA.md) and the gear hypothesis can be tested independently.
+For Memory of Chaos, open [the local Hoolay replay](http://127.0.0.1:8790/moc) or run `python tools/moc_run.py --inputs`. This experiment tests a [recorded rotation](docs/moc/README.md) against two waves, with new target rolls and a strict 150 AV clock per wave. Changing one piece swaps two turns. See [how to reproduce the results and where they differ from the video](docs/moc/REPLAY.md). Run `python tools/moc_gear.py` to compare the 24 equipment pieces against the combat HUD. The [stage data](docs/MOC_DATA.md) and equipment can be tested independently.
 
 The [opening hit experiment](docs/SEARCH_CHECKS.md) tests the same candidate on 10,000 more seeds under two input policies. It explains Yao Guang's Energy threshold, Aha's two Skills and the second Pommy prompt.
 

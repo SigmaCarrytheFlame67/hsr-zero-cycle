@@ -18,6 +18,14 @@ EVENT_SPD = 100
 PUNCHLINE_PER_ULT = 5  # TeamLight Ultra before skill use.
 AHA_PUNCHLINE = 20  # An extra, non-consuming Aha turn at each cycle start.
 AHA_CONSUMES_PUNCHLINE = False
+# BattleEventSkillConfig 7000102/3. Skill41 indexes 1,2,3,4 supply the
+# multiplier, ally/enemy odds and Energy. Index 0 is not the multiplier.
+INSTANT_SPD = 80.
+INSTANT_COEF = 3.
+INSTANT_ODDS = (.5, .5)
+INSTANT_HITS = 10
+INSTANT_ENERGY = 2.
+INSTANT_BASE = 9398.516  # ElationBasicLevelDamage at the stage's level
 
 REBEL, SHADOW, HOOLAY = 5013010, 800304016, 2034010
 WOLF_1, WOLF_2 = 203201003, 203202004

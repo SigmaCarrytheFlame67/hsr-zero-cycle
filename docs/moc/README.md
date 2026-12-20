@@ -4,6 +4,8 @@
 
 The 4.7 Hoolay filter in the archive returned no cost-zero entry and three entries at cost one when checked. This is one of them. The archive doesn't establish a minimum for all players. The stage is Memory of Chaos 12, Survival of the Fittest, first side. Each wave has a fresh 150 AV budget for a zero-cycle attempt. Hoolay's second HP bar shares the second wave's clock.
 
+**[Run the replay](REPLAY.md)** to check the recorded commands against the simulator, change the target rolls and compare gear. The following predictions were frozen before the replay existed.
+
 ## What could be recovered without seeing the run?
 
 The person or program predicting a run should never receive the complete video or a saved rotation before freezing its prediction. Here a separate agent worked from staged disclosures. I kept each submission, including incorrect predictions, for comparison. The tables in those files are hypotheses.
@@ -89,4 +91,4 @@ Timestamps identify sections to inspect. They are playback times, independent of
 
 - Verify Tingyun's equipment during this attempt. A screenshot of her raw stats before entering or active stats with buffs visible would narrow down the other substats.
 - The player's last-bar Energy claim gives a useful independent test. Remove Hoolay's last hit on H and the expected pre-Ult Energy is **147/150**. The 15-base-energy hit reaches the cap. Overcap cannot be saved for a future ordinary Ultimate.
-- A displayed damage total can include several hits and True DMG. The clip alone does not identify all bounce, critical and debuff rolls. The observed rotation and the blind hypotheses do not establish a simulated damage clear.
+- A displayed damage total can include several hits and True DMG. The clip alone does not identify all bounce, critical and debuff rolls. The [simulation](REPLAY.md) can finish with several different rolls. Several damage totals still differ from the recording.

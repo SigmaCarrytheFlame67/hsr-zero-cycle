@@ -34,12 +34,45 @@ def _named(rows, name):
 
 
 def _optional(files, path, missing):
-    # The compact checkout predates three auxiliary files. Never access
+    # The compact checkout predates several auxiliary files. Never access
     # the network to fill a missing --offline file.
     if files.offline and not (files.offline / path).is_file():
         missing.append(path)
         return None
     return files.data(path)
+
+
+def _instant(files, missing):
+    paths = ("ExcelOutput/BattleEventSkillConfig.json", "ExcelOutput/ElationBasicLevelDamage.json",
+             "Config/ConfigAbility/BattleEvent/StageAbility_Elation.json",
+             "Config/ConfigCharacter/BattleEvent/BattleEvent_Elation_Config.json")
+    skills, levels, stage, actor = [_optional(files, p, missing) for p in paths]
+    if not all((skills, levels, stage, actor)):
+        return
+    speed, = (s for s in skills if s["SkillID"] == 7000102)
+    skill, = (s for s in skills if s["SkillID"] == 7000103)
+    level, = (s for s in levels if s["Level"] == moc.LEVEL)
+    yield "natural Instant base and speed", (
+        level["ElationBasicLevelDamage"]["Value"], speed["ParamList"][0]["Value"]
+    ), (moc.INSTANT_BASE, moc.INSTANT_SPD)
+    ability = _named(stage["AbilityList"], "BattleEventAbility_Elation_00_Skill41_Phase2")
+    loop, = [item for item in nodes(ability) if _kind(item) == "LoopExecuteTaskListWithInterval"]
+    odds, = (x for x in loop["TaskList"] if _kind(x) == "RandomConfig")
+    hit, = [x for x in nodes(odds) if _kind(x) == "DamageByAttackProperty"
+            and x["AttackProperty"].get("FormulaType") == "ByElationDamage"]
+    gain, = [x for x in nodes(odds) if _kind(x) == "ModifySPNew"]
+
+    def param(expr):
+        ref, = expr["PostfixExpr"]["DynamicHashes"]
+        field = actor["DynamicValues"]["Floats"][str(ref)]["ReadInfo"]
+        if field["Type"] != "SkillParam" or field["TriggerKey"] != skill["SkillTriggerKey"]:
+            raise ValueError(f"Expected a direct Skill41 parameter, got {field}")
+        return skill["ParamList"][field["Index"]]["Value"]
+
+    yield "Instant rolls, damage and ally Energy", (
+        _fixed(loop["MaxLoopCount"]), tuple(param(x) for x in odds["OddsList"]),
+        param(hit["AttackProperty"]["ElationDamagePercentage"]), param(gain["AddValue"])
+    ), (moc.INSTANT_HITS, moc.INSTANT_ODDS, moc.INSTANT_COEF, moc.INSTANT_ENERGY)
 
 
 def _event_script(script):
@@ -258,6 +291,14 @@ def audit(files, missing=None):
     extra = _optional(files, "Config/ConfigAbility/BattleEventAbility_2.json", missing)
     if extra is not None:
         yield from _event_script(extra)
+    yield from _instant(files, missing)
+    for source, sid, removable in (("AvatarStatusConfig", 10010047, False),
+                                   ("AvatarStatusConfig", 10010044, True),
+                                   ("StatusConfig", 40210611, True)):
+        rows = _optional(files, f"ExcelOutput/{source}.json", missing)
+        if rows:
+            status, = (row for row in rows if row["StatusID"] == sid)
+            yield f"dispel {sid}", status.get("CanDispel", False), removable
     scores = files.data("Config/GlobalConfig/GameCoreConstValue.json")["MonsterRankScore"]
     yield "rank scores only, not a kill-energy proof", {
         k: scores[k]["Value"] for k in moc.RANK_SCORE}, moc.RANK_SCORE

@@ -152,6 +152,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <div class="shortcuts">
     <a href="/original" target="_blank" rel="noopener">Original rotation ↗</a>
     <a href="/reference" target="_blank" rel="noopener">Video combat log ↗</a>
+    <a href="/moc" target="_blank" rel="noopener">MoC · Hoolay replay ↗</a>
     <button type="button" id="eva-demo" disabled>Reset Evanescia 0 AV preset</button>
   </div>
 </header>
@@ -1298,6 +1299,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             body = HTML_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path.partition("?")[0] == "/moc":
+            from moc_web import render
+            try:
+                body = render(self.path.partition("?")[2]).encode("utf-8")
+            except ValueError:
+                self.send_error(400, "Invalid replay settings")
+                return
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))

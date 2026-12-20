@@ -69,6 +69,22 @@ delays. An engine should preserve gauge distance when speed changes.
   first and second requests use SkillP03 parameter indexes 1 and 2,
   0.15 and 0.33. These are request positions, not wolf species.
 
+### Aha's natural turn without an Elation ally
+
+The [event skill table](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/ExcelOutput/BattleEventSkillConfig.json)
+row 7000103 and the [event configuration](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigCharacter/BattleEvent/BattleEvent_Elation_Config.json)
+bind the values used by [Skill41](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/BattleEvent/StageAbility_Elation.json#L1262-L1429).
+The replay uses ten bounces, a 50/50 team choice, 2 base Energy per ally
+hit and a coefficient of 3 for enemy Elation damage. The level 95
+[base](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/ExcelOutput/ElationBasicLevelDamage.json)
+is 9,398.516. The natural turn has 80 SPD here, placing it at 125 AV.
+Within a team the replay samples with replacement. This is an interpretation
+of [bounce selection](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalTaskListTemplate/GlobalTaskListTemplate.json#L3281-L3326).
+The [replay notes](moc/REPLAY.md) distinguish the visible enemy hit count
+from the inferred ally targets. The controlled example omits an extra
+cycle-start action at entry, consistent with the opening HUD. Further
+cycle starts are outside this first-cycle simulation.
+
 ## Attacks and conditional decisions
 
 The numeric source is

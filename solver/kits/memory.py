@@ -135,7 +135,8 @@ class Memomaster(Kit):
     def receive_memo_hit(self, s, raw_damage, source):
         if self.memo_aggro(s):
             defense = self.stat(s, self.i, "def")
-            damage = raw_damage * 1100 / (1100 + defense)
+            constant = getattr(s, "defense_constant", 1100.)
+            damage = raw_damage * constant / (constant + defense)
             damage *= max(0., 1 - self.stat(s, self.i, "dr"))
             if s.pe_slot >= 0:
                 damage = s._pearl_protect(damage, self.fraction)

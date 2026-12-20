@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoolay replay · HSR 4.7</title>
+<style>
+:root{color-scheme:dark;--bg:#10121b;--panel:#181c2a;--edge:#303649;--key:#adbdff;--mid:#aeb8cd;--text:#edf1ff}
+*{box-sizing:border-box}
+body{font:14px/1.45 system-ui, sans-serif;background:var(--bg);color:var(--text);margin:0}
+main{max-width:1120px;margin:auto;padding:22px 24px 48px}
+nav,header,form,.result,.choices,.metrics{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{justify-content:space-between;margin-bottom:28px;font-size:13px}
+a{color:var(--key);text-underline-offset:3px}
+nav a,.choices a{text-decoration:none}
+a:hover{text-decoration:underline}
+header{justify-content:space-between}
+small{font:600 11px/1.5 system-ui,sans-serif;color:var(--key);letter-spacing:.11em;text-transform:uppercase}
+h1{font-size:27px;letter-spacing:-.03em;margin:2px 0}
+h2{font-size:19px;margin:0}
+p{color:var(--mid);margin:3px 0}
+form{margin:20px 0 12px;padding:16px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;align-items:flex-end}
+label{font-size:12px;color:#c2cce0}
+form label{flex:1}
+form label:first-child{flex:0 0 104px}
+input,button,select{font:inherit}
+select,button,input[type=number]{display:block;color:var(--text);border:1px solid #414966;border-radius:6px;background:#111521;padding:8px 9px;width:100%;height:38px;margin-top:5px;font-size:13px}
+button{width:auto;cursor:pointer;font-weight:700;border-color:#aebeff;background:#adbdff;color:#141a2b;padding:0 20px}
+button:hover{background:#cfdaff}
+:focus-visible{outline:3px solid #ffe2a1;outline-offset:3px}
+.choices{font-size:13px;gap:18px}
+.choices a:last-child{margin-left:auto}
+.result{margin:24px 0 10px;justify-content:space-between;gap:16px}
+.result p{font-size:13px}
+.win{color:#62e4c7}.stop{color:#ffc57f}
+.metrics{gap:26px;font-size:12px;color:var(--mid)}
+.metrics strong{font:600 22px/1.2 ui-monospace,Consolas,monospace;color:var(--text);display:block}
+.rolls{margin:16px 0;padding:10px 14px;border:1px solid var(--edge);border-radius:8px;font-size:13px}
+summary{cursor:pointer;color:var(--key)}
+.rolls summary{color:var(--mid)}
+#auto{accent-color:#a9baff;margin:0 5px 0 0;vertical-align:middle}
+#auto+label{cursor:pointer;font-size:13px}
+#auto:not(:checked)~.table .auto{display:none}
+.table{margin-top:12px;border:1px solid var(--edge);border-radius:9px;overflow:auto}
+table{border-spacing:0;width:100%;font:13px/1.4 ui-monospace,Consolas,monospace;white-space:nowrap}
+th,td{text-align:right;padding:8px 12px;border-bottom:1px solid #272e40}
+th{font:600 12px/1.3 system-ui,sans-serif;background:#212739;color:#bac7e1}
+td:nth-child(1),td:nth-child(2){color:var(--mid)}
+td:nth-child(3),th:nth-child(3){text-align:left;width:35%}
+td summary{color:var(--text);font:500 14px/1.25 system-ui,sans-serif}
+td summary::marker{font-size:10px;color:#8094c6}
+tr.auto td,tr.auto summary{color:var(--mid)}
+tbody tr:hover{background:#1c2132}
+.section th{text-align:left;color:#b7c6ff;background:#1c2335;padding:10px 14px}
+.more{padding:8px 0;color:var(--mid);font:12px/1.6 system-ui,sans-serif;white-space:normal;max-width:370px}
+footer{margin-top:16px;color:var(--mid);font-size:13px}
+@media(max-width:860px){main{padding:16px 12px}form label,form label:first-child{flex:1 1 44%}select{max-width:100%}td,th{padding:7px 6px}form{padding:10px}.choices a:last-child{margin:0}}
+@media(max-width:620px){form label,form label:first-child{flex:1 1 100%}button{width:100%}.metrics strong{font-size:18px}.choices{gap:8px 16px}main{padding-top:12px}nav{margin-bottom:14px}h1{font-size:24px}td summary{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/">← King Pom-Pom solver</a><a href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/pompom-0av/docs/moc" target="_blank" rel="noopener">Evidence &amp; assumptions ↗</a></nav>
+<header><div><small>4.7 · Memory of Chaos 12 · Side 1</small>
+<h1>Hoolay replay</h1>
+<p>Himeko • Nova E0 / Welt E4 / Remembrance Trailblazer E6 / Tingyun E6</p></div>
+<a href="https://www.youtube.com/watch?v=SbUpj1LnkG4&amp;t=10s" target="_blank" rel="noopener">Watch the showcase ↗</a></header>
+<form action="/moc" method="get">
+<label>Seed<input name="seed" type="number" required min="0" max="2147483647" value="$seed"></label>
+<label>Tingyun’s gloves<select name="gear">$gear</select></label>
+<label>Targeting<select name="condition">$rolls</select></label>
+<label>Phase change<select name="reset">$reset</select></label>
+<button type="submit">Replay</button>
+</form>
+<div class="choices"><a href="/moc?seed=52">Unforced clear</a><a href="/moc?seed=1">Missed Ult</a>
+<a href="/moc?seed=1&amp;condition=example&amp;reset=carry">Showcase hypothesis</a>
+<a href="/moc?$comparison">$compare_text →</a></div>
+<div class="result"><div><h2 class="$status">$title</h2><p>$note</p></div>
+<div class="metrics"><span>Wave 1 AV<strong>$first</strong></span><span>Wave 2 AV<strong>$second</strong></span><span>Limit per wave<strong>150</strong></span></div></div>
+<p>Experimental replay of a fixed rotation. Damage and some trigger timings still differ from the recording.</p>
+<details class="rolls"><summary>Target rolls and summons · Tingyun $tingyun SPD</summary>
+<p>Enemy target rolls in order · $hits</p><p>Wolves · $wolves</p><p>$bounces</p>
+<p>H = Himeko, W = Welt, R = Trailblazer, T = Tingyun. Mem shares Energy with Trailblazer.</p></details>
+<input type="checkbox" id="auto" $show><label for="auto">Show automatic actions and enemies</label>
+<div class="table" tabindex="0" aria-label="Action log. Scroll horizontally for Energy and Mem charge.">
+<table><thead><tr><th>#</th><th>AV used</th><th>Action · expand for details</th><th>Himeko</th><th>Welt</th><th>Trailblazer</th><th>Tingyun</th><th>SP</th><th>Mem</th></tr></thead>
+<tbody>$event_rows</tbody></table>
+</div>
+<footer>Energy is shown just after each event. An Assist press queues its damage. Expand automatic actions to see it resolve. Both boss bars share wave two’s clock.</footer>
+</main>
+</body>
+</html>

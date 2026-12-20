@@ -18,6 +18,9 @@ class Kit:
         self.e = eidolon
 
     def params(self, skill_id):
+        levels = getattr(self, "trace_levels", None)
+        if levels and skill_id in levels:
+            return skill_data.params(self.cid, self.e, skill_id, levels[skill_id])
         return skill_data.params(self.cid, self.e, skill_id)
 
     def p(self, skill_id, param_index=0):
