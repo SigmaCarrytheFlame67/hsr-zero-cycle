@@ -1,6 +1,8 @@
 # Simulator controls
 
-This is the guide for the local Python website on [`pompom-0av`](https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/pompom-0av). To add a character, model a boss or report a discrepancy, use [CONTRIBUTING.md](../CONTRIBUTING.md).
+Use the [public optimizer](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/) or run the Python website on [`pompom-0av`](https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/pompom-0av). To help with a character, encounter or discrepancy, see [the contributor guide](../contributors.md).
+
+On the public site, **Try seed 21** resets the Evanescia team and starts a fresh search at the known example seed. **Reset preset** restores the original start at seed 1. Open **Search settings** for beam width and seed counts. Switch from **First 0 AV clear** to **Beam** for automatic SPD and **Preview six pieces**. The first calculation downloads the runtime. Closing the tab ends that search. [Open the public Hoolay page](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html).
 
 ## Run the example
 

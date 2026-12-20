@@ -1,5 +1,7 @@
 # Contributing to the HSR 0-cycle solver
 
+New here? [Try a search and pick a first contribution](contributors.md). This guide covers implementation details for kits, encounters and tests.
+
 The goal is to answer a player's question. **With this team and investment, which builds and actions can clear the stage, and which rolls have to go our way?**
 
 You can help with a single timestamp, a test case, a character kit, or an encounter. A failed run with known builds can tell us as much as a clear.

@@ -2,9 +2,13 @@
 
 Can a team clear an encounter before the clock moves? This branch searches for legal combat inputs, replays the winning sequence and tests it on other random rolls. It also generates six-piece relic builds for speed tuning.
 
-**Start here** · [Website controls](solver/README.md) · [Open questions and clips we need](docs/HELP_WANTED.md) · [Contribute a kit or boss](CONTRIBUTING.md)
+**[Open the optimizer](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/)** · [Website controls](solver/README.md) · [Start contributing](contributors.md) · [Open questions and clips we need](docs/HELP_WANTED.md)
 
-## Try the fixed-speed example
+Choose **Try seed 21** for the fixed-speed Evanescia example or **Run search** to start at seed 1. The browser runs the solver on your device. [Hoolay route 186](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186) opens a separate two-wave replay. Both models are experimental.
+
+See [the browser build](browser/README.md) to run the public version locally or test changes to the web interface.
+
+## Run the fixed-speed example locally
 
 Use Python 3.12. The local website and simulator use the standard library.
 
