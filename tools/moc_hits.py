@@ -22,13 +22,15 @@ def shadow(units, seed, path):
             outcome = "Clear"
         elif sim.stop:
             outcome = f"{sim.stop}, Mem {100 * sim.kits[R].charge:.0f}%"
-        else:
+        elif completed == 9:
             outcome = f"Trailblazer {sim.energy[R]:.3f}/160"
+        else:
+            outcome = "Next input unavailable"
         print(f"  {ALLY_NAMES[slot]:3}  {completed:2} inputs  {outcome}")
 
 
-def wolf(units, path, seeds):
-    print("Route 1 · first wolf species and target · conditional on previously winning seeds")
+def wolf(units, route, path, seeds):
+    print(f"Route {route} · first wolf species and target · conditional on previously winning seeds")
     for wolf_id in (WOLF_1, WOLF_2):
         for slot in TARGETS:
             outcomes = Counter()
@@ -42,12 +44,12 @@ def wolf(units, path, seeds):
 
 def main():
     units = team()
-    for seed in (1, 28):
+    for seed in (186, 1, 16, 181, 28):
         data, path = load(ROOT / "docs" / "moc" / f"card-{seed}.json")
         print(f"Route {seed} · Decaying Shadow target on the original seed")
         shadow(units, seed, path)
-        if seed == 1:
-            wolf(units, path, [seed, *data["verification"]["wins"]])
+        if seed in (1, 186):
+            wolf(units, seed, path, [seed, *data["verification"]["wins"]])
     print("These are target overrides on selected seeds. Outcome counts do not estimate clear odds.")
 
 

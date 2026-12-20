@@ -8,7 +8,7 @@ from unittest.mock import patch
 from moc import MocSim
 from moc_builds import H, W, R, T, team
 from moc_data import WOLF_1, WOLF_2
-from moc_report import inputs
+from moc_report import inputs, timing
 from moc_search import checked_search, follow, load, try_path, verify
 from moc_web import render
 
@@ -43,7 +43,7 @@ class PlanningTests(unittest.TestCase):
         self.assertAlmostEqual(actions[basic]["energy"][H] - actions[basic-1]["energy"][H], 25.)
 
     def test_saved_routes_and_repeats_are_replayable(self):
-        for seed in (1, 28):
+        for seed in (1, 16, 28, 181, 186):
             settings, path = load(DOCS / f"card-{seed}.json")
             sample = settings["verification"]
             self.assertNotIn(seed, range(sample["first"], sample["first"] + sample["count"]))
@@ -53,12 +53,21 @@ class PlanningTests(unittest.TestCase):
                 s, n, blocked = try_path(self.units, check, path, record=True)
                 self.assertIsNone(blocked)
                 self.assertTrue(s.victory)
-                self.assertLessEqual(n, settings["commands"])
+                self.assertEqual(n, settings["commands"])
+                self.assertEqual(s.moon_entries, 0)
+                if settings.get("finish_assists"):
+                    self.assertFalse(any(row.get("pending") not in
+                                         (None, "", "kit_auto:nova_entry") for row in s.trace))
+                prompts = [(r["wave"], r["phase"], r["reserved"], timing(r))
+                           for r in s.trace if "command" in r]
                 if check == seed:
+                    expected_prompts = prompts
                     self.assertEqual(s.hit_seq, settings["hits"])
                     self.assertEqual(list(map(list, s.instants)), settings["instants"])
                     log = (DOCS / f"card-{seed}.txt").read_text("utf-8").splitlines()[1:]
                     self.assertEqual(log, list(inputs(s)))
+                else:
+                    self.assertEqual(prompts, expected_prompts)
 
     def test_reject_unavailable_action_without_changing_inputs(self):
         s, n, blocked = try_path(self.units, 2, self.path)
@@ -98,7 +107,8 @@ class PlanningTests(unittest.TestCase):
                     self.assertEqual(s.energy[H], 141 if wolf == WOLF_1 or victim == H else 131)
 
     def test_web_and_saved_route_replay(self):
-        for mode, n in [("plan1", 50), ("plan28", 48)]:
+        for mode, n in [("plan1", 50), ("plan16", 49), ("plan28", 48),
+                        ("plan181", 50), ("plan186", 50)]:
             page = render("mode=" + mode)
             self.assertEqual(page.count('class="command"'), n)
             self.assertIn("Simulated clear", page)
@@ -108,3 +118,18 @@ class PlanningTests(unittest.TestCase):
         for invalid in ("mode=plan1&reset=carry", "mode=search&condition=example", "mode=other"):
             with self.assertRaises(ValueError):
                 render(invalid)
+
+    def test_search_allows_entry_but_waits_for_assist_damage(self):
+        result = checked_search(self.units, 186, finish_assists=True, avoid_rage=True)
+        self.assertTrue(result.clear)
+        _, saved = load(DOCS / "card-186.json")
+        self.assertEqual(result.node.path, saved)
+        labels = [row["label"] for row in result.node.state.trace if "command" in row]
+        self.assertEqual(labels[6:9], ["H assist", "W ult", "H ult"])
+        lines = list(inputs(result.node.state))
+        self.assertTrue(any("Welt Ult (after Assist damage)" in x for x in lines))
+        self.assertTrue(any("Welt Ult (after both wolves arrive)" in x for x in lines))
+        self.assertNotIn("before Assist damage", "\n".join(lines))
+        self.assertIn("Bloodlust", render("mode=plan186&seed=1326"))
+        with self.assertRaises(ValueError):
+            render("mode=plan9")

@@ -15,9 +15,10 @@ from moc_report import input_name, is_command, reason, visible, target_names, SH
 from moc_search import checked_search, load, remaining, try_path
 from moc_stage import NAMES
 
+PLANS = {f"plan{i}": i for i in (186, 1, 16, 181, 28)}
 MODES = {"video": "Showcase inputs", "search": "Find a rotation",
-         "plan1": "Replay route 1", "plan28": "Replay route 28"}
-PLANS = {"plan1": "card-1.json", "plan28": "card-28.json"}
+         "settle": "Search · finish Assists and avoid Moon Rage",
+         **{key: f"Replay route {seed}" for key, seed in PLANS.items()}}
 GEAR = {"hands": "Combat hypothesis · 180.852 SPD", "card": "End card · 182.852 SPD"}
 ROLLS = {"none": "Roll all targets", "enemies": "Fix wolves and enemy targets",
          "example": "Also fix Aha bounces"}
@@ -45,6 +46,9 @@ def _event(row, number):
             info.append(f"{name}  {int(hp):,} HP · {toughness:g} Toughness · {av:.2f} AV")
     info.append("Team HP  " + " / ".join(str(floor(h)) for h in row["hp"]))
     info.append(f'Punchline {row["points"]} · Decimation {row["dec"]}/9 · Verdict {row["verdict"]}/2')
+    if row["wave"] == 2:
+        info.append(f'Moon Rage · Irate {row["irate"]}/8' if row["moon"]
+                    else f'Bloodlust {row["bloodlust"]}/6')
     detail = "<br>".join(escape(s) for s in info)
     name = escape(input_name(row))
     n = f"{number:02d}" if player else "·"
@@ -81,18 +85,20 @@ def _run(mode, gear, seed, condition, carry):
     if condition != "none" or carry:
         raise ValueError("Search and saved plans require random targets and normal reset")
     units = team(alternate=gear == "hands")
-    if mode == "search":
+    if mode in ("search", "settle"):
         start = perf_counter()
-        result = checked_search(units, seed)
+        result = checked_search(units, seed, finish_assists=mode == "settle",
+                                avoid_rage=mode == "settle")
         s = result.node.state
         n = sum(x != WAIT for x in result.node.path)
         note = f"{n} commands · {result.expanded:,} options · {perf_counter()-start:.2f} s"
         if not s.victory:
             note += f" · {remaining(s):,.0f} HP left"
+        method = "Finish Assists and avoid Moon Rage" if mode == "settle" else "New search"
         return (s, "Simulated clear" if s.victory else "No clear found within search limits",
-                note, "New search · width 10. Replayed with the same seed. Other routes may exist.")
+                note, f"{method} · width 10. Replayed with the same seed. Other routes may exist.")
     folder = Path(__file__).resolve().parents[1] / "docs" / "moc"
-    settings, path = load(folder / PLANS[mode])
+    settings, path = load(folder / f"card-{PLANS[mode]}.json")
     s, n, blocked = try_path(units, seed, path, record=True)
     label = "Simulated clear" if s.victory else (s.stop or "Inputs exhausted")
     if blocked is not None:
@@ -106,6 +112,8 @@ def _run(mode, gear, seed, condition, carry):
                 label += f" ({s.energy[actor]:.3f}/{units[actor].max_energy:g})"
     note = f"Route {settings['seed']} · {n} of {settings['commands']} commands · roll seed {seed}"
     extra = "Saved inputs and waits. Changing the seed rolls new targets."
+    if settings.get("finish_assists"):
+        extra += " This route lets each Assist finish before the next Ult."
     sample = settings.get("verification")
     if gear == settings["gear"] and sample and sample["count"]:
         extra += (f" Previously cleared {len(sample['wins']):,}/{sample['count']:,} "
@@ -120,7 +128,7 @@ def render(query):
         raise ValueError("Unknown or duplicate replay parameter")
     args = {k: v[0] for k, v in params.items()}
     mode = args.get("mode", "video")
-    default_seed = 52 if mode == "video" else 28 if mode == "plan28" else 1
+    default_seed = PLANS.get(mode, {"video": 52, "settle": 186}.get(mode, 1))
     seed = int(args.get("seed", default_seed))
     if not 0 <= seed <= 2147483647:
         raise ValueError("Use a seed from 0 to 2147483647")

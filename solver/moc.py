@@ -103,6 +103,7 @@ class MocSim(NovaEngine, Stage):
             return
         mem, nova = self.kits[R], self.kits[H]
         self.trace.append(dict(wave=self.wave, phase=self.phase, av=self.av, label=label,
+            bloodlust=self.bloodlust, irate=self.irate, moon=self.rage_gauge is not None,
             energy=tuple(self.energy), hp=tuple(self.ally_hp), sp=self.sp, points=self.points,
             mem=mem.charge * 100, remainder=mem.energy_remainder, uses=nova.uses,
             protocol=nova.protocol, dec=nova.decimation, verdict=nova.verdict,

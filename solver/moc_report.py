@@ -65,6 +65,10 @@ def timing(row):
     prior = row["prior"]
     if prior.startswith("Aha "):
         return "after Aha"
+    if prior.startswith(("Eclipse Skill01", "Sableclaw Skill01")):
+        return "after the wolf attacks"
+    if prior.startswith("Summon "):
+        return "after both wolves arrive" if "," in prior else "after the wolf arrives"
     if prior.startswith("Mem support"):
         return "after Mem Support"
     if prior.startswith("nova_manual"):

@@ -24,7 +24,7 @@ The example uses Evanescia, Yao Guang, Aeon ★ Aha and Pearl against **4.7 Apoc
 
 ## Check a result
 
-For 4.7 Memory of Chaos 12, [search the printed Hoolay gear locally](http://127.0.0.1:8790/moc?mode=search&gear=card&seed=1) or run `python tools/moc_solve.py`. See [two routes found without supplying the video inputs](docs/moc/SEARCH.md), including a route that repeated on 11 of 10,000 fresh seeds. This experimental solver covers one team and the first side. Each wave has a strict 150 AV clock.
+For 4.7 Memory of Chaos 12, [search the printed Hoolay gear locally](http://127.0.0.1:8790/moc?mode=settle&gear=card&seed=186) or run `python tools/moc_solve.py --seed 186 --finish-assists --avoid-rage`. See [five routes found without supplying the video inputs](docs/moc/SEARCH.md). Route 186 repeated on 16 of 10,000 fresh seeds. This experimental solver covers one team and the first side. Each wave has a strict 150 AV clock.
 
 To compare the [showcase](docs/moc/README.md), choose **Showcase inputs** or run `python tools/moc_run.py --inputs`. Changing one piece swaps two turns. See [how the simulation differs from the video](docs/moc/REPLAY.md). Run `python tools/moc_gear.py` to compare the 24 equipment pieces against the combat HUD. The [stage data](docs/MOC_DATA.md) and equipment can be tested independently.
 

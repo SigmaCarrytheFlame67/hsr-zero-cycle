@@ -115,9 +115,19 @@ def _keep(pool, width, key=_rank):
     return chosen + reserve[:width - len(chosen)]
 
 
-def _moves(s, wide=False):
+def _choices(s, finish_assists):
+    actions = s.legal_actions()
+    # A player preference, independent of the engine's legal input model.
+    # Keep the demonstrated wave-entry window before the free Skill.
+    if (finish_assists and s.inserts.actions and WAIT in actions
+            and s.inserts.actions[0][0] != "kit_auto:nova_entry"):
+        return [WAIT]
+    return actions
+
+
+def _moves(s, wide=False, finish_assists=False):
     """Prefer Himeko for single-ally buffs in the narrower search."""
-    for action in s.legal_actions():
+    for action in _choices(s, finish_assists):
         kind, who, target = action
         if not wide:
             if (kind == "support" or (who == T and kind in ("skill", "ult"))) and target != H:
@@ -127,18 +137,18 @@ def _moves(s, wide=False):
         yield action
 
 
-def _child(node, move):
+def _child(node, move, finish_assists):
     s = node.state.clone()
     path = node.path + (move,)
     wave = s.wave
     s.step(move)
-    while not s.stop and s.wave == wave and s.legal_actions() == [WAIT]:
+    while not s.stop and s.wave == wave and _choices(s, finish_assists) == [WAIT]:
         s.step(WAIT)
         path += (WAIT,)
     return Node(s, path)
 
 
-def _refine(root, attempt, width, depth, wide):
+def _refine(root, attempt, width, depth, wide, finish_assists, avoid_rage):
     """Reopen the last fifth of the clock on the most promising line.
 
     A narrow beam can discard an entire ending because a Basic appears to
@@ -157,9 +167,12 @@ def _refine(root, attempt, width, depth, wide):
     for _ in range(depth):
         pool = []
         for node in beam:
-            for move in _moves(node.state, wide):
-                child = _child(node, move)
+            for move in _moves(node.state, wide, finish_assists):
+                child = _child(node, move, finish_assists)
                 attempt.expanded += 1
+                if avoid_rage and child.state.moon_entries:
+                    attempt.exits["Avoid Moon Rage"] += 1
+                    continue
                 if child.state.victory:
                     attempt.node = child
                     return
@@ -174,7 +187,8 @@ def _refine(root, attempt, width, depth, wide):
         beam = _keep(pool, width)
 
 
-def search(units, seed, *, width=10, depth=75, wide=False, report=None, refine=True):
+def search(units, seed, *, width=10, depth=75, wide=False, report=None, refine=True,
+           finish_assists=False, avoid_rage=False):
     if width < 1 or depth < 1:
         raise ValueError("Positive search limits required")
     root = Node(MocSim(units, seed=seed, record=False))
@@ -186,10 +200,13 @@ def search(units, seed, *, width=10, depth=75, wide=False, report=None, refine=T
         for d in range(depth):
             pool = []
             for node in beam:
-                for move in _moves(node.state, wide):
-                    child = _child(node, move)
+                for move in _moves(node.state, wide, finish_assists):
+                    child = _child(node, move, finish_assists)
                     expanded += 1
                     s = child.state
+                    if avoid_rage and s.moon_entries:
+                        exits["Avoid Moon Rage"] += 1
+                        continue
                     if s.victory:
                         return Attempt(child, expanded, exits, starts)
                     if s.stop:
@@ -211,7 +228,7 @@ def search(units, seed, *, width=10, depth=75, wide=False, report=None, refine=T
         starts = len(beam)
     result = Attempt(best, expanded, exits, starts)
     if refine and best.state.wave == 2 and best.state.phase == 2:
-        _refine(root, result, width * 3, depth, wide)
+        _refine(root, result, width * 3, depth, wide, finish_assists, avoid_rage)
     return result
 
 
@@ -228,8 +245,13 @@ def checked_search(units, seed, **limits):
     attempt = search(units, seed, **limits)
     before = attempt.node.state
     after = execute(units, seed, attempt.node.path)
+    if limits.get("avoid_rage") and after.moon_entries:
+        raise RuntimeError("Unexpected Moon Rage in replay")
+    if limits.get("finish_assists") and any(
+            row.get("pending") not in (None, "", "kit_auto:nova_entry") for row in after.trace):
+        raise RuntimeError("Unexpected interruption while an Assist was pending")
     for attr in ("victory", "stop", "wave", "phase", "av", "energy", "ally_hp",
-                 "dealt", "hit_seq", "wolves", "instants"):
+                 "dealt", "hit_seq", "wolves", "instants", "bloodlust", "irate", "rage_gauge"):
         if getattr(before, attr) != getattr(after, attr):
             raise RuntimeError(f"Replay diverged on {attr}")
     if after.rng.getstate() != before.rng.getstate():

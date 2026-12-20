@@ -36,7 +36,7 @@ The demonstration uses the fixed panels from the reference build. The solver can
 
 Open [the replay](http://127.0.0.1:8790/moc). Start with **Unforced clear**, then select **Try printed gloves**. The gear change swaps Trailblazer's and Tingyun's second turns. **Missed Ult** shows an Energy shortfall instead. **Showcase hypothesis** fixes some targets and tests a disputed phase change.
 
-Click **Search printed gear** to find a different rotation for the end card. **Route 1** and **Route 28** open the saved plans. To test a plan, change **Seed** while keeping that route selected. Route 1 wins on seed 1284 and misses the first Trailblazer Ult on seed 2. To plan again on a different seed, choose **Find a rotation**.
+Click **Search printed gear** to find a different rotation for the end card. **Finish Assists and avoid Moon Rage** searches without interrupting a pending Assist or restart. It drops branches that enter Moon Rage. Playback still applies enemy mechanics. The opening Ult window before the free Skill remains available. To test a saved plan, choose **Replay route 186, 1, 16, 181 or 28** under Rotation and change **Seed**. Route 1 wins on seed 1284 and misses the first Trailblazer Ult on seed 2. Route 186 wins on seed 1326. Picking a saved route loads its planning seed and printed gear. You can then change them before replaying. Choose **Find a rotation** to plan again on any seed.
 
 | Control | What it does |
 | --- | --- |

@@ -180,7 +180,11 @@ _BOSS = ENEMIES[HOOLAY].skills
 WOLF_DELAYS = _BOSS["SkillP03"].params[1:]
 RAGE_SPEED_BONUS = {1: _BOSS["SkillP01"].params[0], 2: _BOSS["SkillP01"].params[3]}
 RAGE_ATTACK_LIMIT = _BOSS["SkillP01"].params[2]
-BLOOD_RAGE_LIMIT = _BOSS["SkillP02"].params[0]
+RAGE_EVENT_ID, RAGE_EVENT_SPD = 20009, 105.
+(BLOOD_RAGE_LIMIT, IRATE_INITIAL, _STANCE, IRATE_RESET,
+ IRATE_DELAY) = _BOSS["SkillP02"].params
+IRATE_TOUGHNESS = _STANCE / 3
+WOLF_RAGE_SPEED = {mid: ENEMIES[mid].skills["Skill02"].params[0] for mid in SUMMONS}
 REBEL_BLAST_INDEX = 1  # Zero-based in the sorted, living AllLightTeam list.
 REBEL_HIGHEST_FIRST = {"Skill01": False, "Skill02": True}
 SHADOW_SKILL03_ENERGY_SHARES = (.5, .5)

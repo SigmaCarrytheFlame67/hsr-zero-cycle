@@ -22,6 +22,10 @@ def main():
     p.add_argument("--width", type=int, default=10, help="States kept per decision")
     p.add_argument("--depth", type=int, default=75, help="Decision layers per wave")
     p.add_argument("--wide", action="store_true", help="Allow more ally targets and Himeko Basics")
+    p.add_argument("--finish-assists", action="store_true",
+                   help="Only interrupt the free entry Skill, never a pending Assist or restart")
+    p.add_argument("--avoid-rage", action="store_true",
+                   help="Discard branches that enter Moon Rage while planning")
     p.add_argument("--load", type=Path, help="Skip planning and replay an exported action file")
     p.add_argument("--verify", type=int, default=0, help="Count of additional trials")
     p.add_argument("--first", type=int, default=1001, help="First verification seed")
@@ -50,7 +54,8 @@ def main():
         if rejected is not None:
             print(f"First unavailable command after {n} inputs  {rejected}")
     else:
-        result = checked_search(units, seed, width=args.width, depth=args.depth, wide=args.wide)
+        result = checked_search(units, seed, width=args.width, depth=args.depth, wide=args.wide,
+                                finish_assists=args.finish_assists, avoid_rage=args.avoid_rage)
         s, path = result.node.state, result.node.path
         print(f"{result.expanded:,} options, {result.starts} wave-two starts, "
               f"{perf_counter()-t0:.2f} s including replay")
@@ -83,6 +88,7 @@ def main():
             print(f"{failure['count']:5} after {failure['after']:2} inputs  {failure['reason']}")
     if args.out:
         data = dict(format=FORMAT, stage=STAGE_ID, revision=REV, seed=seed, gear=gear,
+                    finish_assists=args.finish_assists, avoid_rage=args.avoid_rage,
                     width=args.width, depth=args.depth, wide=args.wide, expanded=result.expanded,
                     commands=sum(x != WAIT for x in path), clear=s.victory, clocks=clocks,
                     hits=s.hit_seq, wolves=s.wolves, instants=s.instants,

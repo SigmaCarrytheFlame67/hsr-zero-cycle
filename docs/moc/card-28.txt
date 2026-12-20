@@ -24,7 +24,7 @@ Wave 1
 22. 147.688  Himeko Ult (after Himeko Skill)
 Wave 2 · Bar 1
 23.   0.000  Welt Ult (before Resume Starblazer)
-24.   9.470  Tingyun Ult → Himeko (after Eclipse Skill01)
+24.   9.470  Tingyun Ult → Himeko (after the wolf attacks)
 25.  27.614  Welt calls Nova
 26.  27.614  Himeko Ult (on Welt’s extra turn)
 27.  27.614  Welt Basic → Hoolay
@@ -38,7 +38,7 @@ Wave 2 · Bar 1
 35.  86.700  Mem supports Himeko
 36.  86.700  Himeko self Assist
 Wave 2 · Bar 2
-37.  95.238  Welt Ult (after Summon Sableclaw, Eclipse)
+37.  95.238  Welt Ult (after both wolves arrive)
 38. 104.655  Trailblazer calls Nova
 39. 104.655  Himeko Ult (on Trailblazer’s extra turn)
 40. 104.655  Trailblazer + Mem Basic

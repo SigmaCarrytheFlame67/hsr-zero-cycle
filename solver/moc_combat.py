@@ -37,6 +37,7 @@ class EnemyState:
     burned: float = 0.
     burn_left: int = 0
     inherited_break: bool = False
+    enraged: bool = False
 
     @property
     def data(self):

@@ -75,6 +75,8 @@ footer{margin-top:16px;color:var(--mid);font-size:13px}
 <button type="submit">Replay</button>
 </form>
 <div class="choices"><a href="/moc?mode=search&amp;seed=1&amp;gear=card">Search printed gear</a>
+<a href="/moc?mode=settle&amp;seed=186&amp;gear=card">Finish Assists and avoid Moon Rage</a>
+<a href="/moc?mode=plan186">Route 186</a>
 <a href="/moc?mode=plan1">Route 1</a><a href="/moc?mode=plan28">Route 28</a>
 <a href="/moc?seed=52">Unforced clear</a><a href="/moc?seed=1">Missed Ult</a>
 <a href="/moc?seed=1&amp;condition=example&amp;reset=carry">Showcase hypothesis</a>
@@ -96,19 +98,26 @@ footer{margin-top:16px;color:var(--mid);font-size:13px}
 const form = document.querySelector('form');
 const mode = form.elements.mode;
 const button = form.querySelector('button');
+const isSearch = () => mode.value === 'search' || mode.value === 'settle';
 function updateControls() {
   for (const field of [form.elements.condition, form.elements.namedItem('reset')]) {
     field.disabled = mode.value !== 'video';
     field.closest('label').hidden = field.disabled;
   }
   button.disabled = false;
-  button.textContent = mode.value === 'search' ? 'Search' : 'Replay';
+  button.textContent = isSearch() ? 'Search' : 'Replay';
 }
-mode.addEventListener('change', updateControls);
+mode.addEventListener('change', () => {
+  if (mode.value.startsWith('plan')) {
+    form.elements.seed.value = mode.value.slice(4);
+    form.elements.gear.value = 'card';
+  }
+  updateControls();
+});
 window.addEventListener('pageshow', updateControls);
 form.addEventListener('submit', () => {
   button.disabled = true;
-  button.textContent = mode.value === 'search' ? 'Searching…' : 'Replaying…';
+  button.textContent = isSearch() ? 'Searching…' : 'Replaying…';
 });
 updateControls();
 </script>

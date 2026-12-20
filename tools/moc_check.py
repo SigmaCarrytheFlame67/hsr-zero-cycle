@@ -164,6 +164,86 @@ def _summon_script(script, actor):
     ), (True, True, [1])
 
 
+def _moon_script(files, missing, script, actor):
+    """Check the data flow connecting the wolf controller to Hoolay's actions."""
+    abilities = script["AbilityList"]
+    boss = "Monster_W2_LycanKing_00_"
+    init = _named(abilities, boss + "PassiveSkillInitiate")
+    mods = init["Modifiers"]
+
+    def tasks(node, kind):
+        return [x for x in nodes(node) if _kind(x) == kind]
+
+    def callback(mod, event):
+        row, = (x for x in mod["_CallbackList"] if x["Event"] == event)
+        return row["CallbackConfig"]
+
+    def param(expr):
+        ref, = expr["PostfixExpr"]["DynamicHashes"]
+        link = actor["DynamicValues"]["Floats"][str(ref)]["ReadInfo"]
+        return moc.ENEMIES[moc.HOOLAY].skills[link["TriggerKey"]].params[link["Index"]]
+
+    ctrl, = [x for x in tasks(init["OnStart"], "AddModifier")
+             if x["ModifierName"]["Value"].endswith("RageControllerV2")]
+    yield "Bloodlust initial threshold", param(ctrl["DynamicValues"]["MaxAttackCount"]), moc.RAGE_ATTACK_LIMIT
+    lycan = _optional(files, "Config/ConfigAbility/Monster/Monster_W2_Lycan_00_Ability.json", missing)
+    if lycan:
+        controller = lycan["GlobalModifiers"][ctrl["ModifierName"]["Value"]]
+        hit = callback(controller, "OnListenAfterAttack")
+        add, = tasks(hit, "SetDynamicValueByAddValue")
+        test, = [t for t in tasks(hit, "ByCompareDynamicValue")
+                 if t["DynamicKey"]["Value"] == "Wolf_AttackCount"]
+        reaction, = [t for t in tasks(hit, "TurnInsertAbility")
+                     if t["AbilityName"]["Value"] == boss + "Skill07_Phase01"]
+        yield "enemy attack counter and Moon Rage insertion", (
+            hit[0]["Predicate"]["PredicateList"][0]["Team"], add["Key"]["Value"],
+            _fixed(add["AddValue"]), test["CompareType"], add["Max"] == test["CompareValue"],
+            reaction["InsertAbilityPriority"]
+        ), ("TeamDark", "Wolf_AttackCount", 1, "Equal", True, "MonsterChangeState")
+        timer = _named(lycan["AbilityList"], "BattleEventAbility_Monster_Lycan_Rage")
+        yield "RageEnd initial distance", _fixed(timer["OnAdd"][0]["NormalizedValue"]), 1
+    phase = _named(abilities, boss + "PassiveSkill_Insert")
+    yield "bar resets Bloodlust", [_fixed(t["Value"]) for t in tasks(phase, "SetDynamicValue")
+                                   if t["DynamicKey"]["Value"] == "Wolf_AttackCount"], [0]
+    rage = callback(mods["M" + boss + "RageListener"], "OnModifierAdd")
+    yield "Moon Rage ready gauge, cost and SPD by bar", (
+        [_fixed(t["Value"]) for t in tasks(rage, "SetActionDelay")],
+        [_fixed(t["NormalizedValue"]) for t in tasks(rage, "ModifyCurrentSkillDelayCost")],
+        [param(t["DynamicValues"]["MDF_SpeedUpRatio"]) for t in tasks(rage, "AddModifier")
+         if "MDF_SpeedUpRatio" in t.get("DynamicValues", {})]
+    ), ([0, 0], [0, 0], [moc.RAGE_SPEED_BONUS[i] for i in (1, 2)])
+    second = callback(mods["M" + boss + "RageStatusPhase2"], "OnStack")
+    yield "bar two Moon Rage AIFlag", [_fixed(t["Value"]) for t in tasks(second, "SetDynamicValue")
+                                      if t["DynamicKey"]["Value"] == "AIFlag"], [5]
+    irate = mods["M" + boss + "BloodRage"]
+    enter = callback(irate, "OnStack")
+    own = callback(irate, "OnAfterAttack")
+    each = callback(irate, "OnListenAfterAttack")
+    yield "Irate cap and initial count", (
+        [param(t["Value"]) for t in tasks(init["OnStart"], "SetDynamicValue")
+         if t["DynamicKey"]["Value"] == "WolfBoss_BloodRageMaxCount"],
+        param(enter[0]["Value"])
+    ), ([moc.BLOOD_RAGE_LIMIT], moc.IRATE_INITIAL)
+    yield "Irate per Hoolay, dark and light attack", (
+        [t["Team"] for t in tasks(each, "ByTargetTeam")],
+        [_fixed(t["AddValue"]) for t in tasks(own, "SetDynamicValueByAddValue")],
+        [_fixed(t["AddValue"]) for t in tasks(each, "SetDynamicValueByAddValue")]
+    ), (["TeamDark", "TeamLight"], [1], [1, -1])
+    reset, = [t for t in tasks(each, "TurnInsertAbility")
+              if t["AbilityName"]["Value"].endswith("_StanceDamage")]
+    fields = reset["DynamicValues"]
+    yield "Irate depletion", (reset["InsertAbilityPriority"], param(fields["ResetBloodRageCount"]),
+                               param(fields["DelayRatio"]), param(fields["StanceDamage"]) / 3), (
+        "MonsterChangeState", moc.IRATE_RESET, moc.IRATE_DELAY, moc.IRATE_TOUGHNESS)
+    roar = _named(abilities, boss + "Skill04_Phase02")
+    yield "Skill04 delay by team", [(t["TargetType"]["Alias"], param(t["AddNormalizedValue"]))
+                                     for t in tasks(roar, "ModifyActionDelay")], [
+        ("AllLightTeam", .2), ("AllTeammate", .3)]
+    yield "Skill04 damage by team", [
+        (t["TargetType"]["Alias"], param(t["AttackProperty"]["DamagePercentage"]))
+        for t in tasks(roar, "DamageByAttackProperty")], [("AllEnemy", .5), ("AllTeammate", 1000)]
+
+
 def _ai_edges(decisions, flag_key):
     """Read all branches without choosing targets or simulating their order."""
     edges = {}
@@ -268,6 +348,7 @@ def _unit(files, row, template, skills, level, elite, missing):
             yield tag + " phase list", tuple(p["PhaseNum"] for p in actor["PhaseList"]), (1, 2)
             yield tag + " summons", tuple(row["SummonIDList"]), moc.SUMMONS
             yield from _summon_script(script, actor)
+            yield from _moon_script(files, missing, script, actor)
     yield tag + " HP bars", actor.get("MaxMonsterPhase", 1), data.phases
     for s in data.skills.values():
         info = _named(actor["SkillList"], s.key)["TargetInfo"]
@@ -305,7 +386,11 @@ def audit(files, missing=None):
                  if x["BFLIFKBEOPJ"] == "_CreateBattleEvent")
     yield "battle event", int(event_id), moc.EVENT_ID
     events = {r["BattleEventID"]: r for r in table("BattleEventConfig")}
+    yield "Aha event allegiance", [events[i]["Team"] for i in (70001, 70002)], [
+        "TeamNeutral", "TeamNeutral"]
     for eid, ability, speed in [(moc.EVENT_ID, moc.EVENT_ABILITY, moc.EVENT_SPD),
+                                (moc.RAGE_EVENT_ID, "BattleEventAbility_Monster_Lycan_Rage",
+                                 moc.RAGE_EVENT_SPD),
                                 (moc.SUMMON_EVENT_ID, moc.SUMMON_EVENT_ABILITY, moc.SUMMON_EVENT_SPD)]:
         e = events[eid]
         yield f"event {eid}", (e["AbilityList"], e["Speed"]["Value"]), ([ability], speed)

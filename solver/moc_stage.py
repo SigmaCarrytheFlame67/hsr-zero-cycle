@@ -6,10 +6,11 @@ conditioned by the caller. The stage has no knowledge of a saved rotation.
 from __future__ import annotations
 
 from moc_builds import R, W
-from moc_combat import Combat, EnemyState, HOLIDAY
+from moc_combat import EnemyState, HOLIDAY
+from moc_rage import MoonRage
 from moc_data import (AHA_PUNCHLINE, AI, CYCLE_AV, ENEMIES, HOOLAY, REBEL,
                       INSTANT_BASE, INSTANT_COEF, INSTANT_ENERGY, INSTANT_HITS, INSTANT_ODDS, INSTANT_SPD,
-                      SHADOW, SUMMONS, SUMMON_EVENT_SPD, WAVES, WOLF_1, WOLF_2,
+                      RAGE_EVENT_SPD, SHADOW, SUMMONS, SUMMON_EVENT_SPD, WAVES, WOLF_1, WOLF_2,
                       WOLF_DELAYS, SUMMON_REQUESTS, SUMMON_TEAM_LIMIT)
 from pommy import toughness_multiplier
 from universal_sim import punchline_mult
@@ -19,7 +20,7 @@ NAMES = {REBEL: "Rebel", SHADOW: "Shadow", HOOLAY: "Hoolay",
 ALLY_NAMES = {0: "H", 1: "W", 2: "R", 3: "T", 12: "Mem"}
 
 
-class Stage(Combat):
+class Stage(MoonRage):
     def _new_enemy(self, mid, gauge=None):
         d = ENEMIES[mid]
         if gauge is None:
@@ -31,6 +32,8 @@ class Stage(Combat):
         self.phase = 1
         self.av = 0.
         self.enemies = []
+        self.moon_entries = 0
+        self._reset_moon()
         self.gauge = [10000.] * 4
         self.zero_tick, self.zero_at = 0, [0] * 4
         self.wolf_gauge = 0. if wave == 2 else None
@@ -51,6 +54,7 @@ class Stage(Combat):
     def _next_phase(self):
         t = self.enemies[0]
         self.phase = t.phase = 2
+        self._reset_moon()
         self.change_bar = False
         t.inherited_break = self.carry_break and t.broken
         t.hp, t.toughness = t.data.raw_hp, t.data.toughness
@@ -86,6 +90,8 @@ class Stage(Combat):
             yield "enemy", t.index, t.gauge, self.enemy_speed(t, t.data.spd), 200 + t.index
         if self.wolf_gauge is not None:
             yield "spawn", 0, self.wolf_gauge, SUMMON_EVENT_SPD, 250
+        if self.rage_gauge is not None:
+            yield "rage", 0, self.rage_gauge, RAGE_EVENT_SPD, 240
         yield "instant", 0, self.instant_gauge, INSTANT_SPD, 300
 
     def _advance_clock(self):
@@ -108,6 +114,8 @@ class Stage(Combat):
                 self.enemies[j].gauge = left
             elif role == "instant":
                 self.instant_gauge = left
+            elif role == "rage":
+                self.rage_gauge = left
             else:
                 self.wolf_gauge = left
         if kind == "ally":
@@ -122,6 +130,8 @@ class Stage(Combat):
         elif kind == "instant":
             self.instant_gauge = 10000.
             self._instant()
+        elif kind == "rage":
+            self._moon_end()
         else:
             self.wolf_gauge = 10000.
             self._wolves()
@@ -224,9 +234,34 @@ class Stage(Combat):
             self.stop = f"Unmodeled enemy action {t.mid}/{key}"
             self._note(self.stop)
             return
+        if t.mid == HOOLAY and key == "Skill04":
+            # Param 0 is a delay. Param 2 is the player damage ratio.
+            delay, pack_delay, ratio, pack_ratio = skill.params
+            for i in range(4):
+                self._adv_gauge(i, -10000. * delay)
+            for summon in self.summons.values():
+                summon.gauge += 10000. * delay
+            for wolf in self.live_targets():
+                if wolf is t:
+                    continue
+                wolf.gauge += 10000. * pack_delay
+                damage = (t.data.atk * pack_ratio * self.defense_constant /
+                          (self.defense_constant + wolf.data.defense) *
+                          (1 - wolf.data.res.get("Lightning", 0.)) *
+                          toughness_multiplier(wolf.broken, wolf.inherited_break))
+                # Friendly fire cannot generate a player kill reward or
+                # contribute to the player's damage total.
+                wolf.hp = max(0., wolf.hp - damage)
+        else:
+            ratio = skill.params[0]
         for j in struck:
             adjacent = t.mid == HOOLAY and skill.target == "blast" and j != center
-            self.receive_single(j, t.data.atk * skill.params[int(adjacent)], skill.energy, t)
+            self.receive_single(j, t.data.atk * (skill.params[1] if adjacent else ratio), skill.energy, t)
+        if self.wave == 2:
+            if t.enraged and t.mid == WOLF_2:
+                heal = t.data.skills["Skill02"].params[1] * t.data.raw_hp
+                t.hp = min(t.data.raw_hp, t.hp + heal)
+            self._dark_attack(t, key)
         self._note(f"{NAMES[t.mid]} {key} -> " + " ".join(ALLY_NAMES[j] for j in struck))
         if any(hp <= 0 for hp in self.ally_hp):
             self.stop = "Ally defeated"
@@ -253,7 +288,7 @@ class Stage(Combat):
             self._strike(t, "Skill01")
             self._strike(t, "Skill03")
         else:
-            for _ in range(2 if t.mid == HOOLAY else 1):
+            for j in range(2 if t.mid == HOOLAY else 1):
                 options = AI[t.mid].get(t.flag, ())
                 if len(options) != 1:
                     self.stop = f"Unmodeled AI branch {t.mid}/{t.flag}"
@@ -261,7 +296,12 @@ class Stage(Combat):
                     break
                 decision, = options
                 t.flag = decision.next_flag or t.flag
+                if t.enraged and t.mid == WOLF_1:
+                    self.stop = "Unmodeled Sableclaw Bleed"
+                    self._note(self.stop)
+                    break
                 self._strike(t, decision.skill)
+                self._rage_reaction(mid_pair=t.mid == HOOLAY and j == 0)
                 if self.stop:
                     break
         self.enemy_end(t)

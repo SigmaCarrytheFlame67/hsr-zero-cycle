@@ -38,7 +38,10 @@ Remaining work
 [ ] Audit all 172 Light Cone entries for correct Path, rank, start effects,
     stack changes and triggered effects. Include A Star That Lights the
     Night (23060). Data availability does not imply passive coverage.
-[ ] Add recorded non-Elation clears as end-to-end regression tests.
+[x] Replay a recorded non-Elation team against 4.7 MoC Hoolay. The
+    experimental replay and five independently planned routes are in
+    docs/moc. Some damage totals and priority rules are still unresolved.
+[ ] Test another non-Elation team and record a failed branch.
 
 Read docs/KITS_*.md for per-module sources and limits. Run the suite with
 python -m unittest discover -s solver

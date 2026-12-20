@@ -112,13 +112,17 @@ reverses that order for Skill02. Damage goes to left, center and right.
 Include eligible memosprites in formation order before applying that
 selection. Do not award SPHitBase separately for every animation frame.
 
-Hoolay's phase insert includes DispelStatus, Monster_ChangePhase, clearing
-Wolf_AttackCount and returning AIFlag to 1. The rage listener can also
-set the gauge to zero and apply SPD modifiers. The speed bonus inputs are
-0.4 and 0.8 for the two rage states, with thresholds 6 for the wolf attack
-counter and 8 for the blood-rage counter. These modifiers do not change
-the stored base SPD. The AI tables describe conditional decisions, not a
-timed replay. Wolf flag 1 is a local representation of the common sequence.
+## Bloodlust, Moon Rage and Irate
+
+The [wolf listener](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_Lycan_00_Ability.json#L3654-L4085) adds one Bloodlust per TeamDark attack. A blast, a multi-hit AoE and a single-target strike each count once. A wolf summon adds nothing. On the sixth attack, the normal Hoolay branch requests Skill07 at MonsterChangeState priority. [Changing bars](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L6920-L7050) clears this counter. The distinction matters because a 3 + 4 sequence across bars never reaches six.
+
+[Hoolay's listener](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L501-L748) sets his gauge to zero. It sets the current skill cost to zero too if he owns the turn. His Moon Rage SPD bonuses are 40% and 80% by bar. This makes the second-bar rate 475.2 before debuffs. The second bar starts its rage sequence at AIFlag 5. The countdown is event 20009 at 105 SPD. Each affected wolf receives its own mark and 30% SPD. Weakness Break removes an individual mark.
+
+[Irate](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L1175-L1998) starts at three. Each attacking wolf adds one. Hoolay adds two via the team and personal callbacks. A player attack removes one, including an attack by Mem or a damaging Assist. Pressing the Assist button alone changes nothing. The ordinary filter uses TeamLight. The [event table](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/ExcelOutput/BattleEventConfig.json) assigns Aha 70001 and 70002 to TeamNeutral, so the simulator leaves Irate unchanged on Aha's natural turn.
+
+When allies reduce Irate to zero, the [reaction](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L9691-L9850) adds a 25% action delay, removes 180 internal stance units (60 displayed Toughness) and resets Irate to four unless the mark has ended. At eight, Hoolay can request Skill05. The [Skill04 script](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L5638-L5810) separately delays the player team by 20% and other enemies by 30%. It references parameter index 2 for player damage. Treating the first parameter as damage loses both the correct damage and the delay.
+
+The [implementation](../solver/moc_rage.py) applies the state change before the next input and permits an Ult before Hoolay spends the new turn. Native timing between paired attacks, friendly fire, break attribution on the stage reaction and countdown ties need clips. The simulator explicitly stops on unsupported interrupts, the enraged Sableclaw Bleed and unresolved Fear after Skill05. No published success in the [printed-gear sample](moc/SEARCH.md) enters Moon Rage. The [rejected route](moc/rejected-9.json) exercises it in a [regression test](../solver/test_moc_rage.py).
 
 **Kill energy remains inferred.** GameCoreConstValue contains rank scores
 of 1, 1.5 and 2 for the corresponding enemy ranks. A working assumption
