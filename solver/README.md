@@ -30,15 +30,19 @@ The demonstration uses the fixed panels from the reference build. The solver can
 | **Reset Evanescia 0 AV preset** | Restores the demonstration and its search controls. Run the search again to replace an old result. |
 | **Original rotation** | Opens the [short, timestamped video rotation](../docs/ORIGINAL_ROTATION.txt). |
 | **Video combat log** | Opens the annotated King Pom-Pom recording log. It distinguishes observed events, queue indications and inferred events. |
-| **MoC · Hoolay replay** | Opens a separate [50-command experiment](../docs/moc/REPLAY.md) with a fixed team. It leaves the Pom-Pom search settings alone. |
+| **MoC · Hoolay replay** | Opens a separate [two-wave search](../docs/moc/SEARCH.md) and [showcase replay](../docs/moc/REPLAY.md) with a fixed team. It leaves the Pom-Pom search settings alone. |
 
 ### Replay the Hoolay showcase
 
 Open [the replay](http://127.0.0.1:8790/moc). Start with **Unforced clear**, then select **Try printed gloves**. The gear change swaps Trailblazer's and Tingyun's second turns. **Missed Ult** shows an Energy shortfall instead. **Showcase hypothesis** fixes some targets and tests a disputed phase change.
 
+Click **Search printed gear** to find a different rotation for the end card. **Route 1** and **Route 28** open the saved plans. To test a plan, change **Seed** while keeping that route selected. Route 1 wins on seed 1284 and misses the first Trailblazer Ult on seed 2. To plan again on a different seed, choose **Find a rotation**.
+
 | Control | What it does |
 | --- | --- |
 | **Seed** | Repeats the simulated rolls under the same model and settings. The number has no relationship to an in-game account. |
+| **Rotation** | Selects the recorded inputs, a fresh search or a saved plan. Search and saved plans always roll targets and use the normal phase reset. |
+| **Search** | Tries new moves from the selected gear and seed, then replays the best line. A failed search can miss a valid rotation. |
 | **Tingyun’s gloves** | Compares the end card against a legal piece inferred from combat. The exact combat equipment is unknown. |
 | **Targeting** | Rolls all targets, fixes enemy targets and wolf types, or also fixes both sets of Aha bounces. CRITs and other outcomes still roll. |
 | **Phase change** | Resets Toughness normally or tests whether late hits can break Hoolay and keep the broken damage multiplier on his second bar. |

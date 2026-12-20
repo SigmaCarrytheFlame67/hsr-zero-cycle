@@ -4,7 +4,7 @@
 
 The 4.7 Hoolay filter in the archive returned no cost-zero entry and three entries at cost one when checked. This is one of them. The archive doesn't establish a minimum for all players. The stage is Memory of Chaos 12, Survival of the Fittest, first side. Each wave has a fresh 150 AV budget for a zero-cycle attempt. Hoolay's second HP bar shares the second wave's clock.
 
-**[Run the replay](REPLAY.md)** to check the recorded commands against the simulator, change the target rolls and compare gear. The following predictions were frozen before the replay existed.
+**[Search the end-card gear](SEARCH.md)** for a new rotation or **[run the replay](REPLAY.md)** to check the recorded commands, change target rolls and compare gear. The following predictions were frozen before the replay existed.
 
 ## What could be recovered without seeing the run?
 

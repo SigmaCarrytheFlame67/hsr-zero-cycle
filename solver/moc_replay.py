@@ -99,7 +99,8 @@ def play(s, route=ROUTE, *, finish=True):
                 return Result(s, count, s.stop or f"Missed {token[1:]} prompt")
             continue
         if token[1] != "U":
-            _advance_to(s, lambda: s.active >= 0 or bool(s.summon_input))
+            _advance_to(s, lambda: (s.active >= 0 and not s.inserts.actions)
+                        or bool(s.summon_input))
         action = _action(s, token)
         if action not in s.legal_actions():
             if s.stop:

@@ -193,6 +193,22 @@ class HoolayTests(unittest.TestCase):
         self.assertEqual(right.ally_hp, parent.ally_hp)
         self.assertEqual(right.rng.getstate(), parent.rng.getstate())
 
+    def test_ult_triggered_auto_precedes_reserved_normal_action(self):
+        s = MocSim(self.units, seed=52)
+        while s.active < 0 and WAIT in s.legal_actions():
+            s.step(WAIT)
+        self.assertEqual(s.active, R)
+        s.kits[H].protocol = "verdict"
+        s.kits[H].verdict = 1
+        s.step(("ult", T, H))
+        self.assertEqual(s.inserts.actions[0][0], "kit_auto:nova_verdict")
+        self.assertIn(WAIT, s.legal_actions())
+        self.assertNotIn(("skill", R, -1), s.legal_actions())
+        s.step(WAIT)
+        self.assertEqual(s.trace[-1]["label"], "nova_verdict")
+        self.assertIn(("skill", R, -1), s.legal_actions())
+        self.assertEqual(s.active, R)
+
     def test_local_view(self):
         page = render("")
         self.assertIn("Simulated clear", page)

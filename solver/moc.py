@@ -179,7 +179,10 @@ class MocSim(NovaEngine, Stage):
             i, key = self.summon_input
             return self.kits[i].choices(self, key)
         out = list(self._ult_actions())
-        if self.active >= 0:
+        # An Ultimate can trigger an automatic Assist while an ordinary
+        # actor is waiting. Settle that insert before the actor can spend
+        # its action. An Ultimate can still be buffered during the gap.
+        if self.active >= 0 and not self.inserts.actions:
             i = self.active
             out.extend(self.kits[i].actions(self))
             if self._can_himeko_assist(i):
@@ -228,6 +231,11 @@ class MocSim(NovaEngine, Stage):
             raise ValueError(f"Illegal action {action} on wave {self.wave} at {self.av:.3f} AV")
         self._packet_mods.clear()
         kind, actor, arg = action
+        if self.record and action != WAIT:
+            prior = self.trace[-1]["label"]
+            reserved = self.active
+            extra = self.active_kind
+            pending = self.inserts.actions[0][0] if self.inserts.actions else ""
         if action == WAIT:
             self._advance()
         elif kind == "ult":
@@ -240,3 +248,6 @@ class MocSim(NovaEngine, Stage):
             self._note(f"Mem support {ALLY_NAMES[arg]}")
         else:
             self._turn(action)
+        if self.record and action != WAIT:
+            self.trace[-1].update(command=action, prior=prior, reserved=reserved,
+                                  extra=extra, pending=pending)

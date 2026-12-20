@@ -4,7 +4,7 @@
 
 **What works** — The simulator can execute all 50 recorded commands in less than 150 AV per wave. The example takes **147.688 AV** and **149.847 AV**. It assumes [one different pair of gloves on Tingyun](README.md#the-end-card-puts-tingyun-ahead-of-trailblazer). The printed build swaps two turns and fails at command 13. The model still disagrees with some damage numbers in the video. The actual equipped gloves and hidden rolls remain unknown.
 
-The [earlier blind attempts](README.md#what-could-be-recovered-without-seeing-the-run) predicted parts of the rotation. This replay uses the commands from the video. Finding the inputs from scratch is a separate search problem.
+The [earlier blind attempts](README.md#what-could-be-recovered-without-seeing-the-run) predicted parts of the rotation. This replay uses the commands from the video. The [separate planner](SEARCH.md) finds different rotations from scratch with the printed gloves.
 
 ## Try it
 

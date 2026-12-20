@@ -24,7 +24,9 @@ The example uses Evanescia, Yao Guang, Aeon ★ Aha and Pearl against **4.7 Apoc
 
 ## Check a result
 
-For Memory of Chaos, open [the local Hoolay replay](http://127.0.0.1:8790/moc) or run `python tools/moc_run.py --inputs`. This experiment tests a [recorded rotation](docs/moc/README.md) against two waves, with new target rolls and a strict 150 AV clock per wave. Changing one piece swaps two turns. See [how to reproduce the results and where they differ from the video](docs/moc/REPLAY.md). Run `python tools/moc_gear.py` to compare the 24 equipment pieces against the combat HUD. The [stage data](docs/MOC_DATA.md) and equipment can be tested independently.
+For 4.7 Memory of Chaos 12, [search the printed Hoolay gear locally](http://127.0.0.1:8790/moc?mode=search&gear=card&seed=1) or run `python tools/moc_solve.py`. See [two routes found without supplying the video inputs](docs/moc/SEARCH.md), including a route that repeated on 11 of 10,000 fresh seeds. This experimental solver covers one team and the first side. Each wave has a strict 150 AV clock.
+
+To compare the [showcase](docs/moc/README.md), choose **Showcase inputs** or run `python tools/moc_run.py --inputs`. Changing one piece swaps two turns. See [how the simulation differs from the video](docs/moc/REPLAY.md). Run `python tools/moc_gear.py` to compare the 24 equipment pieces against the combat HUD. The [stage data](docs/MOC_DATA.md) and equipment can be tested independently.
 
 The [opening hit experiment](docs/SEARCH_CHECKS.md) tests the same candidate on 10,000 more seeds under two input policies. It explains Yao Guang's Energy threshold, Aha's two Skills and the second Pommy prompt.
 
@@ -39,6 +41,6 @@ The search reads a team and a stage. Its [example result](docs/replay/blind.json
 
 ## Scope
 
-The web solver currently targets King Pom-Pom IV. The [4.7 catalog](solver/data/starrailres/MANIFEST.json) contains more entries than have dedicated combat logic. Read [character coverage](CHARACTER_TODO.txt) before interpreting a run. Some Light Cone triggers, enemy decisions and simultaneous effects still need in-game checks. A simulator win is a candidate to test in the client.
+The main team builder targets King Pom-Pom IV. The Hoolay page uses Himeko • Nova, Welt, Remembrance Trailblazer and Tingyun. The [4.7 catalog](solver/data/starrailres/MANIFEST.json) contains more entries than have dedicated combat logic. Read [character coverage](CHARACTER_TODO.txt) before interpreting a run. Some Light Cone triggers, enemy decisions and simultaneous effects still need in-game checks. A simulator win is a candidate to test in the client.
 
 The Python code in [solver](solver/) is the active implementation. [Tools](tools/) contain release-data checks and video analysis. [The optional video workflow](skills/hsr-combat-log/SKILL.md) has separate dependencies. [The Rust prototype](solver/pompom_rs/), [older experiments](archive/) and [account examples](account/) have separate assumptions. The repository's [main branch](https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/main) contains a different solver. Target `pompom-0av` for pull requests about this site.

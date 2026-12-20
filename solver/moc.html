@@ -23,6 +23,7 @@ form{margin:20px 0 12px;padding:16px;background:var(--panel);border:1px solid va
 label{font-size:12px;color:#c2cce0}
 form label{flex:1}
 form label:first-child{flex:0 0 104px}
+form label[hidden]{display:none}
 input,button,select{font:inherit}
 select,button,input[type=number]{display:block;color:var(--text);border:1px solid #414966;border-radius:6px;background:#111521;padding:8px 9px;width:100%;height:38px;margin-top:5px;font-size:13px}
 button{width:auto;cursor:pointer;font-weight:700;border-color:#aebeff;background:#adbdff;color:#141a2b;padding:0 20px}
@@ -67,17 +68,20 @@ footer{margin-top:16px;color:var(--mid);font-size:13px}
 <a href="https://www.youtube.com/watch?v=SbUpj1LnkG4&amp;t=10s" target="_blank" rel="noopener">Watch the showcase ↗</a></header>
 <form action="/moc" method="get">
 <label>Seed<input name="seed" type="number" required min="0" max="2147483647" value="$seed"></label>
+<label>Rotation<select name="mode">$mode</select></label>
 <label>Tingyun’s gloves<select name="gear">$gear</select></label>
 <label>Targeting<select name="condition">$rolls</select></label>
 <label>Phase change<select name="reset">$reset</select></label>
 <button type="submit">Replay</button>
 </form>
-<div class="choices"><a href="/moc?seed=52">Unforced clear</a><a href="/moc?seed=1">Missed Ult</a>
+<div class="choices"><a href="/moc?mode=search&amp;seed=1&amp;gear=card">Search printed gear</a>
+<a href="/moc?mode=plan1">Route 1</a><a href="/moc?mode=plan28">Route 28</a>
+<a href="/moc?seed=52">Unforced clear</a><a href="/moc?seed=1">Missed Ult</a>
 <a href="/moc?seed=1&amp;condition=example&amp;reset=carry">Showcase hypothesis</a>
 <a href="/moc?$comparison">$compare_text →</a></div>
 <div class="result"><div><h2 class="$status">$title</h2><p>$note</p></div>
 <div class="metrics"><span>Wave 1 AV<strong>$first</strong></span><span>Wave 2 AV<strong>$second</strong></span><span>Limit per wave<strong>150</strong></span></div></div>
-<p>Experimental replay of a fixed rotation. Damage and some trigger timings still differ from the recording.</p>
+<p>$scope Experimental model. Damage and some trigger timings still differ from the recording.</p>
 <details class="rolls"><summary>Target rolls and summons · Tingyun $tingyun SPD</summary>
 <p>Enemy target rolls in order · $hits</p><p>Wolves · $wolves</p><p>$bounces</p>
 <p>H = Himeko, W = Welt, R = Trailblazer, T = Tingyun. Mem shares Energy with Trailblazer.</p></details>
@@ -88,5 +92,25 @@ footer{margin-top:16px;color:var(--mid);font-size:13px}
 </div>
 <footer>Energy is shown just after each event. An Assist press queues its damage. Expand automatic actions to see it resolve. Both boss bars share wave two’s clock.</footer>
 </main>
+<script>
+const form = document.querySelector('form');
+const mode = form.elements.mode;
+const button = form.querySelector('button');
+function updateControls() {
+  for (const field of [form.elements.condition, form.elements.namedItem('reset')]) {
+    field.disabled = mode.value !== 'video';
+    field.closest('label').hidden = field.disabled;
+  }
+  button.disabled = false;
+  button.textContent = mode.value === 'search' ? 'Search' : 'Replay';
+}
+mode.addEventListener('change', updateControls);
+window.addEventListener('pageshow', updateControls);
+form.addEventListener('submit', () => {
+  button.disabled = true;
+  button.textContent = mode.value === 'search' ? 'Searching…' : 'Replaying…';
+});
+updateControls();
+</script>
 </body>
 </html>

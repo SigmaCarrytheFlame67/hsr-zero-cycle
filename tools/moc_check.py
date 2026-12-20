@@ -75,6 +75,30 @@ def _instant(files, missing):
     ), (moc.INSTANT_HITS, moc.INSTANT_ODDS, moc.INSTANT_COEF, moc.INSTANT_ENERGY)
 
 
+def _nova(files, missing):
+    """Two assumptions that matter for the printed-gear alternatives."""
+    skills = _optional(files, "ExcelOutput/AvatarSkillConfig.json", missing)
+    if skills:
+        basic, = (s for s in skills if s["SkillID"] == 151001 and s["Level"] == 6)
+        yield "Nova Basic damage, Energy, SP and Toughness", (
+            basic["AttackType"], basic["ParamList"][0]["Value"], basic["SPBase"]["Value"],
+            basic["BPAdd"]["Value"], basic["StanceDamageDisplay"]
+        ), ("Normal", 1, 20, 1, 10)
+    script = _optional(files, "Config/ConfigAbility/Avatar/Avatar_HimekoNova_00_Ability.json", missing)
+    if not script:
+        return
+    skill = _named(script["AbilityList"], "Avatar_HimekoNova_00_Skill01_Phase02")
+    hits = [x for x in nodes(skill) if _kind(x) == "DamageByAttackProperty"]
+    yield "Nova Basic packet count", len(hits), 1
+    resume = script["GlobalModifiers"]["MAvatar_HimekoNova_00_ReStartUltraSkill"]
+    events = {x["Event"] for x in resume["_CallbackList"]}
+    yield "Nova wave and HP phase listeners", {"OnWaveMonster", "OnMonsterPhaseChanged"} <= events, True
+    request, = [x for x in nodes(resume) if _kind(x) == "TurnInsertAction"]
+    yield "Nova resume request", (request["SkillType"], request["InsertActionPriority"],
+                                  request["CanInsertUltraSkill"], request["IgnoreSPDec"]), (
+        "ControlSkill03", "Character_ChainSkill", True, True)
+
+
 def _event_script(script):
     ability = _named(script["AbilityList"], moc.EVENT_ABILITY)
     modifier, = ability["Modifiers"].values()
@@ -292,6 +316,7 @@ def audit(files, missing=None):
     if extra is not None:
         yield from _event_script(extra)
     yield from _instant(files, missing)
+    yield from _nova(files, missing)
     for source, sid, removable in (("AvatarStatusConfig", 10010047, False),
                                    ("AvatarStatusConfig", 10010044, True),
                                    ("StatusConfig", 40210611, True)):
