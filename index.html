@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HSR 0-Cycle Optimizer · King Pom-Pom</title>
+<meta name="description" content="Build a team, search for a 0 AV clear and see how often it works on fresh rolls in Honkai: Star Rail 4.7."><meta name="theme-color" content="#10121d"><link rel="icon" href="mark.svg">
+<style>
+  :root {
+    --bg: #0f111a; --panel: #171a26; --card: #1e2233; --border: #2c324a;
+    --text: #e6e9f2; --muted: #8b93ad; --accent: #6c8cff; --accent2: #a855f7;
+    --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 22px; background: #131622; border-bottom: 1px solid var(--border); }
+  label.ctl { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+  select, input[type="number"], input[type="text"] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 13px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  button.run-btn {
+    margin-left: auto; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px;
+    font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  }
+  button.run-btn:disabled { opacity: 0.55; cursor: wait; }
+  button.stop-btn {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: #fff; border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    font-weight: 600; cursor: pointer; display: none; align-items: center; gap: 6px;
+  }
+  button.stop-btn:disabled { opacity: 0.5; cursor: wait; }
+  button.pause-btn {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff; border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    font-weight: 600; cursor: pointer; display: none; align-items: center; gap: 6px;
+  }
+  button.pause-btn.resume { background: linear-gradient(135deg, #22c55e, #16a34a); }
+  button.pause-btn:disabled { opacity: 0.5; cursor: wait; }
+  .kbd { background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-family: monospace; }
+  main { padding: 16px 22px; display: grid; gap: 16px; }
+  .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; }
+  .slot-title { font-weight: 700; font-size: 14px; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+  .badge.full { background: rgba(52,211,153,0.16); color: var(--ok); border: 1px solid rgba(52,211,153,0.4); }
+  .badge.gen { background: rgba(251,191,36,0.15); color: var(--warn); border: 1px solid rgba(251,191,36,0.35); }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .stats-grid input { width: 100%; padding: 5px 6px; font-size: 12px; }
+  .output-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
+  @media (max-width: 960px) { .output-wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; display: flex; justify-content: space-between; align-items: center; }
+  .stopwatch { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: var(--ok); display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .tick-line { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--accent); margin-bottom: 6px; min-height: 16px; }
+  .log { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; max-height: 360px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .kpi .v { font-size: 18px; font-weight: 700; color: var(--ok); }
+  .kpi .k { font-size: 11px; color: var(--muted); }
+  .steps { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; max-height: 290px; overflow-y: auto; display: grid; gap: 3px; }
+  .step-item { padding: 3px 6px; background: rgba(255,255,255,0.03); border-radius: 4px; }
+  .rot-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .rot-tab { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .rot-tab:hover { border-color: var(--accent); color: var(--text); }
+  .rot-tab.active { background: rgba(99,102,241,0.22); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .rng-bar { display: none; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; padding: 6px 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; color: var(--muted); }
+  .rng-bar select { font-size: 11px; padding: 3px 6px; }
+  .sw-disclaimer { display: none; padding: 8px 12px; border-radius: 8px; background: rgba(251,191,36,0.10); border: 1px solid rgba(251,191,36,0.38); color: #fde68a; font-size: 12px; line-height: 1.45; }
+  .spd-disclaimer { padding: 8px 12px; border-radius: 8px; background: rgba(99,102,241,0.10); border: 1px solid rgba(99,102,241,0.35); color: #c7d2fe; font-size: 12px; line-height: 1.45; }
+  .slot-flags { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
+  .slot-flags label { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }
+  .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
+  .shortcuts { display:flex; align-items:center; flex-wrap:wrap; gap:14px; }
+  .shortcuts a, .shortcuts button { color:#b1c5ff; font-size:13px; }
+  .shortcuts button { background:#212c4c; border:1px solid #425785; padding:8px 12px; font-weight:600; border-radius:6px; cursor:pointer; }
+  .shortcuts button:hover { background:#2d3c66; }
+  .hint { font-size:13px; line-height:1.55; color:#bac8e2; }
+  .hint strong { color:#8ce4cc; }
+  .panel, .card, main, .field { min-width:0; }
+  .controls select, .controls label { max-width:100%; }
+  .steps { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .kpis .v { overflow-wrap:anywhere; }
+  @media(max-width:680px){ .team-grid, .output-wrap {grid-template-columns:minmax(0,1fr)} .kpis {grid-template-columns:repeat(2,1fr)} main, .controls, header {padding:12px} }
+  .gear-controls { display:flex; gap:10px 16px; align-items:end; flex-wrap:wrap; }
+  .gear-controls .ctl { flex:0 1 auto; }
+  .gear-info { font-size:12px; line-height:1.5; color:var(--muted); }
+  .gear-block { margin:10px 0; padding:12px; border-radius:10px; border:1px solid var(--border); }
+  .gear-block[hidden], .gear-controls[hidden] { display:none; }
+  #opening-data { margin:0 0 10px; font-size:12px; line-height:1.6; }
+  #opening-data summary { cursor:pointer; color:#80ded2; }
+  #opening-data table { width:100%; border-collapse:collapse; margin:8px 0; }
+  #opening-data th, #opening-data td { text-align:right; border-bottom:1px solid var(--border); padding:4px; }
+  #opening-data th:first-child, #opening-data td:first-child { text-align:left; }
+  #opening-data select { font-size:12px; margin-left:5px; }
+  .gear-panel { margin-top:8px; }
+  .gear-panel summary { padding:6px 0; cursor:pointer; font-weight:600; font-size:12px; }
+  .gear-panel .grid { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); }
+  .gear-piece { background:rgba(100,116,139,.09); border-radius:7px; padding:8px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .gear-row { display:flex; justify-content:space-between; gap:8px; margin:4px 0; }
+  .gear-row small { display:block; color:var(--muted); line-height:1.45; }
+  .gear-row.spd { color:#93c5fd; font-weight:600; }
+  .gear-row.filler { color:var(--muted); }
+  .gear-prefs { margin-top:8px; font-size:12px; }
+  .gear-prefs summary { cursor:pointer; }
+  .gear-prefs .stats-grid { grid-template-columns:1fr 1fr; }
+  .gear-prefs select { width:100%; }
+</style>
+<link rel="stylesheet" href="site.css"></head>
+<body>
+<header>
+  <div class="brand"><img alt="" src="mark.svg" width="44" height="44"><div>
+    <h1>HSR 0-Cycle Optimizer</h1>
+    <div class="sub" id="db-counts">Loading 4.7 database...</div>
+  </div>
+  </div><div class="shortcuts">
+    <a href="original.html" target="_blank" rel="noopener">Original rotation</a>
+    <a href="reference.html" target="_blank" rel="noopener">Video combat log</a>
+    <a href="moc.html" target="_blank" rel="noopener">MoC · Hoolay</a>
+<a href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/blob/pompom-0av/solver/README.md" rel="noopener" target="_blank">Guide</a><a class="repo" href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/pompom-0av" rel="noopener" target="_blank">GitHub</a>
+  </div>
+</header>
+
+<section class="bar" aria-label="Search actions">
+  <div class="fight">
+    <span class="kicker">4.7 &nbsp; / &nbsp; Apocalyptic Shadow</span>
+    <h2>King Pom-Pom IV</h2>
+  </div>
+  <div class="actions">
+    <div class="engine-status"><span id="engine-state" aria-live="polite">Loading team…</span>
+      <button type="button" class="plain" id="retry" hidden>Retry</button></div>
+    <button type="button" id="eva-demo" disabled title="Reset the fixed-speed Evanescia preset and search from seed 1">Reset preset</button>
+    <button type="button" id="quick" disabled title="Use the Evanescia preset and start the search on known seed 21. The rotation is calculated from scratch.">Try seed 21</button>
+    <div id="search-buttons"></div>
+  </div>
+</section>
+<div id="notice" role="alert" hidden></div>
+<noscript>This optimizer needs JavaScript and WebAssembly. You can also run the <a href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/pompom-0av">Python version</a>.</noscript>
+
+<div class="controls">
+  <label class="ctl">
+    Boss Encounter
+    <select id="encounter"></select>
+  </label>
+  <label class="ctl">
+    AS buff
+    <select id="as_buff"></select>
+  </label>
+  <label class="ctl">
+    Team preset
+    <select id="preset"></select>
+  </label>
+  <label class="ctl">
+    Speed mode
+    <select id="speed_mode">
+      <option value="auto_all">Auto (Algorithm Decides All Speeds)</option>
+      <option value="custom">Custom / Per-Slot Auto</option>
+      <option value="fixed" selected>Fixed Panel SPD</option>
+    </select>
+  </label>
+  <label class="ctl">
+    Beam Width
+    <input id="beam_width" type="number" value="48" min="8" max="64" style="width:74px" />
+  </label>
+  <label class="ctl">
+    Verify Seeds
+    <input id="verify_seeds" type="number" value="500" min="20" max="10000" style="width:90px" />
+  </label>
+  <label class="ctl">
+    Top Clears
+    <span style="display:flex;gap:4px;align-items:center;">
+      <select id="top_k_mode" style="width:104px">
+        <option value="1">Top 1</option>
+        <option value="5" selected>Top 5</option>
+        <option value="10">Top 10</option>
+        <option value="25">Top 25</option>
+        <option value="custom">Custom...</option>
+      </select>
+      <input id="top_k_custom" type="number" value="25" min="1" max="200" style="width:62px;display:none;" />
+    </span>
+  </label>
+  <label class="ctl">
+    Useful rolls per unit
+    <select id="max_subs" style="width:136px">
+      <option value="30">Up to 30</option>
+      <option value="35">Up to 35</option>
+      <option value="40" selected>Up to 40</option>
+      <option value="45">Up to 45</option>
+      <option value="50">Up to 50</option>
+      <option value="54">Up to 54</option>
+    </select>
+  </label>
+  <label class="ctl" title="Beam is fast but keeps only the best Beam Width states at each step, so nothing it finds is proven best. Exhaustive then tries every action sequence on the best build for each proof seed and reports PROVEN, NONE, or INCOMPLETE if it runs out of time.">
+    Search mode
+    <select id="search_mode" style="width:150px">
+      <option value="zero" selected>First 0 AV clear</option>
+      <option value="beam">Beam (fast, unproven)</option>
+      <option value="exhaustive">Beam + Exhaustive proof</option>
+    </select>
+  </label>
+  <label class="ctl zero-ctl" style="display:none" title="Exact uses every recorded pass. Match windows keeps all moves and targets, and waits for the same type of Ultimate prompt.">Verification timing
+    <select id="timing"><option value="fixed">Exact inputs</option><option value="window">Match windows</option></select>
+  </label>
+  <label class="ctl zero-ctl" style="display:none">First seed
+    <input id="seed_start" type="number" min="0" value="1" style="width:76px">
+  </label>
+  <label class="ctl zero-ctl" style="display:none">Seeds to search
+    <input id="plan_seeds" type="number" min="1" max="10000" value="32" style="width:84px">
+  </label>
+  <label class="ctl proof-ctl" style="display:none" title="Seeds 1..N. A proof is for one seed's RNG stream: the best exact route on that seed.">
+    Proof Seeds
+    <input id="proof_seeds" type="number" value="4" min="1" max="50" style="width:62px" />
+  </label>
+  <label class="ctl proof-ctl" style="display:none" title="Per seed. When it runs out, that seed is INCOMPLETE: best found so far plus what an unexplored branch could still reach.">
+    Proof Time/Seed (s)
+    <input id="proof_time" type="number" value="60" min="5" max="3600" style="width:72px" />
+  </label>
+  <button disabled class="run-btn" id="run-btn">Run search <span class="kbd">Enter</span></button>
+  <button class="pause-btn" id="pause-btn" title="Pause the search; Resume picks up where it left off">Pause</button>
+  <button class="stop-btn" id="stop-btn" title="Stop now and keep the best clears found so far">Stop</button>
+</div>
+
+<main>
+  <div class="hint" id="global-passives">
+    <strong>Off-team passives</strong>
+    <label><input type="checkbox" id="global_castorice"> Castorice · Mooncocoon</label>
+    <label><input type="checkbox" id="global_sw"> Silver Wolf LV.999 · Firewall</label>
+    <label><input type="checkbox" id="global_aha"> Aeon ★ Aha · Instant SPD</label>
+    <label id="global-aha-details" hidden>Aha's base SPD
+      <select id="global_aha_base_spd">
+        <option value="94">94 · No signature</option>
+        <option value="106">106 · S1</option>
+        <option value="108">108 · S2</option>
+        <option value="110">110 · S3</option>
+        <option value="112">112 · S4</option>
+        <option value="114">114 · S5</option>
+      </select>
+    </label>
+    <span class="sub">Characters on the team always supply their own passive.</span>
+  </div>
+  <div class="hint" id="zero-note" hidden><strong>Fixed build · 0 AV</strong> &nbsp; The search stops at the first win. The replay shows that run. Fresh seeds measure how often the inputs work.</div>
+  <div class="team-grid" id="team-grid"></div>
+  <section class="gear-block" id="gear-settings" hidden>
+    <div class="gear-controls">
+      <label class="ctl">Initial lines
+        <select id="initial_substats"><option value="4">4 per piece</option><option value="3">3 per piece</option></select>
+      </label>
+      <label class="ctl">SPD rolls
+        <select id="speed_tier"><option value="-1">Any legal mix</option><option value="0">2.0</option><option value="1">2.3</option><option value="2">2.6</option></select>
+      </label>
+      <label class="ctl">Other useful rolls
+        <select id="substat_tier"><option value="0">Low</option><option value="1" selected>Mid</option><option value="2">High</option></select>
+      </label>
+      <button type="button" class="btn" id="preview-gear">Preview six pieces</button>
+    </div>
+    <p class="gear-info">Auto slots use your stats as targets. Every trial equips six +15 five-star pieces and recalculates the panel. SPD boots cannot roll SPD. A four-line start allows up to six rolls of one stat, a three-line start up to five. Fixed slots keep their entered panels.</p>
+    <div id="preview-pieces" aria-live="polite"></div>
+  </section>
+  <p class="speed-note">Exact SPD matters. Two characters showing 167 SPD can act in a different order at 167.2 and 167.3. Check decimals in <a href="https://fribbels.github.io/hsr-optimizer/" target="_blank" rel="noopener">Fribbels</a>.</p>
+  <div class="sw-disclaimer" id="sw-disclaimer">
+    <strong>SW999 RNG Note:</strong> Silver Wolf LV.999 has high micro-RNG (Top Loot Box item rolls: +20% DMG / +2 SP / +3 Punchline, decaying SP-spend trigger chances 100% &rarr; 20% &rarr; 4%, and EBA bounce spread). Because enumerating every micro-RNG branch is infeasible, clear consistency is evaluated via Monte Carlo across your Verify Seeds, and the timeline displays the exact rolled item &amp; trigger chance on the sample seed.
+  </div>
+  <div id="results" class="output-wrap">
+    <div class="panel">
+      <h2>
+        <span>Live Search Progress</span>
+        <span class="stopwatch"><span class="dot" id="sw-dot"></span><span id="sw-time">Idle</span></span>
+      </h2>
+      <div class="tick-line" id="tick-line" aria-live="polite"></div>
+      <div class="log" id="log">Choose a team and press Run search. The replay will appear here.</div>
+    </div>
+    <div class="panel">
+      <h2>Rotation &amp; replay <label class="sub"><input type="checkbox" id="only-inputs"> Inputs only</label>
+        <label class="sub"><input type="checkbox" id="debug-log"> Debug</label></h2>
+      <div class="kpis" id="kpis">
+        <div class="kpi"><div class="v" id="k-av10">—</div><div class="k">Best remaining AV</div></div>
+        <div class="kpi"><div class="v" id="k-rate">—</div><div class="k">Clear rate</div></div>
+        <div class="kpi"><div class="v" id="k-med">—</div><div class="k">Median remaining AV</div></div>
+        <div class="kpi"><div class="v" id="k-buff">—</div><div class="k">Stage buff</div></div>
+      </div>
+      <div class="sub" id="k-speeds" style="margin-bottom:8px;">Panel SPD: —</div>
+      <div id="result-pieces"></div>
+      <details id="opening-data" hidden>
+        <summary id="opening-summary">Opening hit and 0 AV replays</summary>
+        <div id="opening-body"></div>
+      </details>
+      <div class="rng-bar" id="rng-bar"></div>
+      <div class="sub" id="rng-note" style="margin:-4px 0 8px;font-size:12px;"></div>
+      <div class="rot-tabs" id="rot-tabs"></div>
+      <div class="steps" id="steps"></div>
+    </div>
+  </div>
+</main>
+<footer>Independent fan project · Experimental combat model · <a href="credits.html">Sources and licenses</a></footer>
+
+<script src="client.js"></script><script src="app.js"></script></body></html>

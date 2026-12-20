@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10121d">
+<title>Hoolay · HSR 0-Cycle Optimizer</title>
+<link rel="icon" href="mark.svg">
+<style>
+:root{color-scheme:dark}body{margin:0;background:#10121b;color:#edf1ff;font:1rem/1.5 system-ui,sans-serif}
+#waiting{max-width:760px;margin:10vh auto;padding:24px}
+#waiting a{color:#b6c5ff}#waiting button{font:inherit;border:1px solid #444e6e;padding:8px 14px;background:#232d46;border-radius:8px;cursor:pointer}
+#waiting img{display:block;margin:24px 0}#waiting p{color:#c6cde8}
+#waiting h1{font-size:1.6rem}
+</style>
+</head>
+<body>
+<div id="waiting">
+  <a href="./">HSR 0-Cycle Optimizer</a>
+  <img alt="" src="mark.svg" width="48" height="48">
+  <h1>Hoolay replay</h1>
+  <p id="moc-state" role="status">Loading the 4.7 engine…</p>
+  <p id="notice" hidden role="alert"></p>
+  <button type="button" id="cancel-moc">Cancel</button>
+  <a id="default-moc" href="moc.html" hidden>Open the default replay</a>
+  <noscript>JavaScript is required to run the encounter.</noscript>
+</div>
+<script src="client.js"></script>
+<script src="moc.js"></script>
+</body>
+</html>
