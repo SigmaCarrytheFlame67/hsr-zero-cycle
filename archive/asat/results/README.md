@@ -4,7 +4,7 @@
 
 Start with the [recording](https://www.bilibili.com/zh-Hans/video/BV1ThsT6aE5P/), [timestamped action notes](pom-pom/fox-notes.md), [reference Energy ledger](pom-pom/reference-branch.csv) and [kill-credit study](pom-pom/kill-branches.csv). The recording shows a 4,000-point clear. The model checks whether Evanescia can afford all eight Ultimates in the selected order. It has not reproduced the full damage and RNG sequence. The [direct damage cases](pom-pom/direct-hit-cases.csv) give coefficients before modifiers. No row certifies a clear.
 
-Run the following from the repository root with Python 3.12. No account or network connection is needed.
+Run the following from `archive/asat/` with Python 3.12. No account or network connection is needed.
 
 ~~~sh
 cd results/pom-pom

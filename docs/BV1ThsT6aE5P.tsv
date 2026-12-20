@@ -1,0 +1,114 @@
+time	phase	av	tag	actor	action	target	damage	detail	status
+0:00	1		TECH	Yao Guang	Technique already prepared	Party		Her automatic Skill resolves at 0:15. No separate overworld input is identifiable in the clip.	inferred
+0:00–0:01	1		TECH	Aeon ★ Aha	ABRACADABRA!	King Pom-Pom		Red cards and the technique field are already visible at the opening.	seen
+0:01–0:02	1		TECH	Pearl	Technique	Party		Pearl switches in. Blue effect and technique icon appear.	seen
+0:02–0:10	1		TECH	Evanescia	Initiating technique	King Pom-Pom		Sword strike into the card cinematic. Aha's Big Help Lv. 3 appears.	seen
+0:10	1	2000.0	PHASE		Phase 1 start			Apocalyptic Shadow IV • The Long-Suffering Conductor • 2,000 AV remaining.	seen
+0:10–0:11	1	2000.0	TECH	Evanescia	Entry attack	King Pom-Pom	12203	4,050 and 8,153 on screen. Fox 129%, SP 3, PL 4.	seen
+0:11–0:13	1	2000.0	BOSS	King Pom-Pom	Battle entry	Alloy Pommy		Allied Pommy joins the party.	seen
+0:12–0:13	1	2000.0	ADD	King Pom-Pom	Summon Rangers	Physical + Fire		Gray on the viewer's left, red on the right. Both force fields start at 0/16.	seen
+0:13–0:14	1	2000.0	FuA	Evanescia	Master Fox #1	All enemies	15253	Fox 129% → 35%. Pink Elation portrait waits behind the entry effects.	seen
+0:14–0:16	1	2000.0	TECH	Yao Guang	Automatic Skill	Party		SP stays 3. PL 4 → 7.	seen
+0:16–0:17	1	2000.0	AHA	Aha Instant	Technique • fixed 20			The fixed amount is separate from live PL.	seen
+0:17	1	2000.0	AHA	Pearl	Elation Skill 1/4	Party		渲染理性，解构欢愉. Buffs the team.	seen
+0:18	1	2000.0	AHA	Yao Guang	Elation Skill 2/4	All enemies		Right-hand counter 32,908.	seen
+0:19	1	2000.0	AHA	Evanescia	Elation Skill 3/4	All enemies		Right-hand counter 70,950. SP rises to 4.	seen
+0:20–0:23	1	2000.0	AHA	Aeon ★ Aha	Elation Skill 4/4	All enemies		Right-hand counter 132,465.	seen
+0:23–0:24	1	2000.0	PROC	Aha Instant	Ends		236324	Central Instant total. PL 7 → 11. A separate pink portrait remains.	seen
+0:24–0:26	1	2000.0	PROC	Evanescia	Standalone Elation Skill #1	All enemies	32927	Fox 88%. Both force fields show 10/16 before the boss acts.	seen
+0:26–0:27	1	2000.0	BOSS	King Pom-Pom	Soulmend Shears	Yao Guang		HP 3,817 → 3,460. Shield absorbs 535. PL stays 11.	seen
+0:27–0:29	1	2000.0	BOSS	King Pom-Pom	High-Temperature Sterilization			Steam Wash active. Antibac 2/2.	seen
+0:29–0:34	1	2000.0	ULT	Evanescia	Ultimate #1	Enemy field	67490	PL 11 → 21. Both Rangers survive.	seen
+0:34–0:39	1	2000.0	ULT	Pearl	Ultimate #1	Yao Guang		PL 21 → 31. Pearl grants the next extra turn.	seen
+0:39–0:40	1	2000.0	PROC	Pearl	Extra turn starts	Yao Guang		Temporary PL +60 → 91. Yao Guang already has control.	seen
+0:40	1	2000.0	QUEUE	Yao Guang	Current turn shown first			Pending portraits behind her show Aha, Evanescia, then Pommy.	queued
+0:40–0:41	1	2000.0	TURN	Yao Guang	Basic ATK • extra turn	King Pom-Pom	6386	Blast centered on boss. Fire shows 6,082 plus small 75s and reaches 14/16. SP 4 → 5. Aha's CRIT DMG buff has yet to appear.	seen
+0:41	1	2000.0	PROC	Pearl	Extra turn ends	Yao Guang		Basic +3 PL, temporary −60. PL 91 → 34 net.	seen
+0:41–0:44	1	2000.0	PROC	Aeon ★ Aha	CRIT DMG follow-up	Party		Cut-in at 34 PL. Wishpower 6/8 → 7/8, then CRIT DMG up.	seen
+0:44–0:45	1	2000.0	FuA	Evanescia	Master Fox #2	All enemies	33889	Physical field 15/16. Fox reads about 16%.	seen
+0:45–0:46	1	2000.0	ADD	Fire	Force field collapses		943702	HP loss. Fire survives.	seen
+0:47–0:49	1	2000.0	POMMY	Alloy Pommy	Enhanced Basic #1	King Pom-Pom	292835	Antibac 2 → 1.	seen
+0:49–0:52	1	2000.0	ULT	Yao Guang	Ultimate #1	Party		PL 34 → 44 → 49. A fixed 40 Instant is pending.	seen
+0:52–0:54	1	2000.0	PROC	Evanescia	Standalone Elation Skill #2	All enemies	318862	Separate pink cut-in at 49 PL, before the Instant.	seen
+0:54	1	2000.0	ADD	Physical	Force field collapses		943702	HP loss. Both Rangers are still present.	seen
+0:55	1	2000.0	AHA	Aha Instant	Yao Guang • fixed 40			PL stays 49 during the fixed Instant.	seen
+0:56	1	2000.0	AHA	Pearl	Elation Skill 1/4	Party		渲染理性，解构欢愉. Buffs the team.	seen
+0:57–0:59	1	2000.0	AHA	Yao Guang	Elation Skill 2/4	All enemies		Right-hand counter 673,691 at the handoff.	seen
+0:59–1:00	1	2000.0	AHA	Evanescia	Elation Skill 3/4	All enemies		Right-hand counter 1,240,195 at the handoff.	seen
+1:00–1:03	1	2000.0	AHA	Aeon ★ Aha	Elation Skill 4/4	All enemies		Right-hand counter 831,586.	seen
+1:03–1:04	1	2000.0	PROC	Aha Instant	Ends		2745473	Central Instant total. PL 49 → 53. Wishpower 8/8.	seen
+1:04–1:09	1	2000.0	ULT	Aeon ★ Aha	Ultimate #1	All enemies	2400288	PL 53 → 63. Wishpower 8/8 → 0/8. Evanescia's gauge rises during the transition.	seen
+1:08–1:09	1	2000.0	ADD	Fire	Green +2,516,540 appears			Purple bar visible. This is a refill, excluded from attack damage.	seen
+1:09	1	2000.0	ADD	Physical	Defeated			Gray is gone. Red Fire is still on the field.	seen
+1:09–1:11	1	2000.0	POMMY	Alloy Pommy	Enhanced Basic #2	King Pom-Pom	301877	Antibac 1 → 0.	seen
+1:11	1	2000.0	BOSS	King Pom-Pom	Steam Wash ends		1935799	Separate damage display on loss of last Antibac.	seen
+1:11–1:16	1	2000.0	ULT	Evanescia	Ultimate #2	Enemy field	1529816	PL 63 → 73. Fox exceeds 100%.	seen
+1:16	1	2000.0	ADD	Fire	Defeated			Only the boss remains.	seen
+1:16–1:17	1	2000.0	FuA	Evanescia	Master Fox #3	King Pom-Pom	146583	Evanescia's next Ult is ahead of Pommy.	seen
+1:17	1	2000.0	QUEUE	Evanescia	Upcoming portraits			Evanescia → Pommy → Evanescia. The next two attacks identify the front of the queue.	queued
+1:18–1:22	1	2000.0	ULT	Evanescia	Ultimate #3	King Pom-Pom	1214548	PL 73 → 83.	seen
+1:22–1:24	1	2000.0	POMMY	Alloy Pommy	Enhanced Basic #3	King Pom-Pom	351549	Boss Toughness depleted.	seen
+1:24–1:26	1	2000.0	BREAK	King Pom-Pom	Weakness Break	Party		Ruinous Embers refills Ultimates. Fox 15% → 115%, Wishpower 8/8. Boss 70%.	seen
+1:26	1	2000.0	QUEUE	Evanescia	Upcoming portraits			Evanescia → Evanescia → Aeon ★ Aha. The next Fox intervenes.	queued
+1:27–1:28	1	2000.0	FuA	Evanescia	Master Fox #4	King Pom-Pom	535155	Fox 115% → 15%. Boss 70% → 67%.	seen
+1:28–1:30	1	2000.0	PROC	Evanescia	Standalone Elation Skill #3	King Pom-Pom	834901	PL 83. Boss 67% → 63%.	seen
+1:31–1:35	1	2000.0	ULT	Evanescia	Ultimate #4	King Pom-Pom	11115260	PL 83 → 93. Fox 15% → 35%. Boss 63% → 5%.	seen
+1:35–1:40	1	2000.0	ULT	Aeon ★ Aha	Ultimate #2	King Pom-Pom	2653009	PL 93 → 103. Wishpower 8/8 → 0/8. Phase 1 ends.	seen
+1:40	1	2000.0	QUEUE	Evanescia	Pink portrait still pending			The next standalone Elation Skill resolves in phase 2.	queued
+1:41	2	2000.0	PHASE		Phase 2 start			First visible boss HP 90%. PL 103, SP 5.	seen
+1:42–1:44	2	2000.0	BOSS	King Pom-Pom	High-Temperature Sterilization			Steam Wash active. Antibac 4/4.	seen
+1:44–1:46	2	2000.0	ADD	King Pom-Pom	Summon Rangers	Four force fields		Left to right • Physical (灰烬), Imaginary (曙光), King, Quantum (苍翼), Fire (赤焰).	seen
+1:47–1:48	2	2000.0	PROC	Evanescia	Standalone Elation Skill #4	All enemies	241014	Carried across the phase boundary. PL 103. Fields 2/16.	seen
+1:49–1:50	2	2000.0	BOSS	King Pom-Pom	Potent Foam Soap	Party		PL 103 → 105. Pommy becomes ready.	seen
+1:51–1:53	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #4	King Pom-Pom	348443	Antibac 4 → 3. Boss 90% → 88%. All four adds survive.	seen
+1:53–1:55	2	2000.0	BOSS	King Pom-Pom	Zero-Blind-Spot Cleanse	Party		PL 105 → 108. Team HP 2,699 / 2,764 / 2,751 / 3,136.	seen
+1:56–1:58	2	2000.0	TURN	Aeon ★ Aha	Skill • regular turn	Evanescia		SP 5 → 4. PL 108. Fox 66% from 1:55 through 1:58. CB badges for Yao Guang, Aha and Pearl read 50, 50 and 33.	seen
+1:58–2:00	2	2000.0	FuA	Aeon ★ Aha	Emanator follow-up	All enemies	186727	SP back to 5. Fields 4/16. Wishpower 0/8 → 1/8.	seen
+2:01–2:04	2	2000.0	TURN	Evanescia	Skill • regular turn	Imaginary	59745	Yellow Ranger, immediately left of King. SP 5 → 4 → 5. PL 108 → 118. Fox 67% → 85%, Wishpower 2/8.	seen
+2:04–2:07	2	2000.0	ULT	Yao Guang	Ultimate #2	Party		PL 118 → 128 → 143. The requested Instant waits.	seen
+2:06	2	2000.0	QUEUE	Pearl	Ultimate portrait pending			Pearl is already queued during Yao Guang's animation.	queued
+2:08–2:12	2	2000.0	ULT	Pearl	Ultimate #2	Evanescia		PL 143 → 153. Team protection 7,172 → 9,172. Fox 85% → 90%.	seen
+2:13	2	2000.0	AHA	Aha Instant	Yao Guang • fixed 40			The fixed Instant starts before Evanescia's extra turn.	seen
+2:14	2	2000.0	AHA	Pearl	Elation Skill 1/4	Party		渲染理性，解构欢愉. Buffs the team.	seen
+2:14	2	2000.0	QUEUE	Aha Instant	Upcoming portraits			Yao Guang → Evanescia → Aeon ★ Aha → Evanescia. Last portrait is outside the four-skill chain.	queued
+2:15–2:16	2	2000.0	AHA	Yao Guang	Elation Skill 2/4	All enemies		Right-hand counter 171,229 at the handoff.	seen
+2:16–2:17	2	2000.0	AHA	Evanescia	Elation Skill 3/4	All enemies		Right-hand counter 493,632 at the handoff. Fox 90% → 102% by 2:18. The current Instant continues. CB badges for Yao Guang, Aha and Pearl still read 50, 50 and 45.	seen
+2:17–2:20	2	2000.0	AHA	Aeon ★ Aha	Elation Skill 4/4	All enemies		Red-card cut-in. Right-hand counter 350,627.	seen
+2:18	2	2000.0	QUEUE	Evanescia	Second portrait appears			Fox reads 102%. The Instant is still in progress.	queued
+2:20–2:21	2	2000.0	PROC	Aha Instant	Ends		1015489	Central Instant total. PL 153 → 157. CB badges reach 70, 70 and 65 by 2:21. Wishpower 3/8.	seen
+2:21–2:22	2	2000.0	FuA	Evanescia	Master Fox #5	All enemies	217274	Fox drops to 15%. This attack precedes the extra Skill. Team protection 13,172.	seen
+2:22–2:23	2	2000.0	PROC	Pearl	Extra turn starts	Evanescia		Temporary +60 PL. PL 157 → 217.	seen
+2:23	2	2000.0	QUEUE	Evanescia	Upcoming portraits			Evanescia → Pommy behind the current extra turn.	queued
+2:23–2:25	2	2000.0	TURN	Evanescia	Skill • extra turn	Quantum	137137	Blue Ranger, immediately right of King. SP 5 → 4. PL 217 → 227.	seen
+2:25	2	2000.0	PROC	Pearl	Extra turn ends	Evanescia		PL 227 → 179. 48 removed, 12 retained.	seen
+2:26–2:27	2	2000.0	PROC	Evanescia	Standalone Elation Skill #5	All enemies	466505	PL 179. Four field collapses follow.	seen
+2:28	2	2000.0	ADD	Fire	Force field collapses		943702	Far right. Still alive.	seen
+2:29	2	2000.0	ADD	Physical	Force field collapses		943702	Far left. Still alive.	seen
+2:30	2	2000.0	ADD	Quantum	Force field collapses		798517	Right of King. Still alive.	seen
+2:31	2	2000.0	ADD	Imaginary	Force field collapses		798517	Left of King. All four are still present.	seen
+2:32–2:34	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #5	King Pom-Pom	356206	Antibac 3 → 2. Boss 88% → 86%.	seen
+2:33	2	2000.0	QUEUE	Evanescia	Ultimate requested			Slot 1 flashes during Pommy’s shot.	queued
+2:34–2:38	2	2000.0	ULT	Evanescia	Ultimate #5	Enemy field	3490771	Phase 2 Ult 1. PL 179 → 189. Fox 15% → 115%.	seen
+2:39–2:40	2	2000.0	FuA	Evanescia	Master Fox #6	Enemy field	1344818	Fox 115% → 15%. Two adds disappear in this sequence.	seen
+2:40	2	2000.0	ADD	Imaginary + Fire	Defeated			Both gone by this frame. Exact order between them is obscured.	seen
+2:40	2	2000.0	ADD	Evanescia	Master Fox #6 receives both kills	Imaginary + Fire		The five-target Fox total requires both to survive Ultimate #5. Two +10 base Energy credits.	inferred
+2:41–2:42	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #6	King Pom-Pom	361229	Antibac 2 → 1. Boss 84%.	seen
+2:43–2:45	2	2000.0	PROC	Evanescia	Standalone Elation Skill #6	Enemy field	1769134	PL 189. Boss 83%. Executes between two Pommy attacks.	seen
+2:45	2	2000.0	ADD	Quantum	Voracity bar opens			Square III at 2:42, purple circular III at 2:46. The standalone Skill is the intervening hit.	inferred
+2:45–2:47	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #7	King Pom-Pom	366252	Antibac 1 → 0.	seen
+2:47	2	2000.0	BOSS	King Pom-Pom	Steam Wash ends		2322959	Boss 71%. Physical and Quantum remain.	seen
+2:48–2:52	2	2000.0	ULT	Evanescia	Ultimate #6	Enemy field	2358210	Phase 2 Ult 2. PL 189 → 199. Boss 71% → 69%. Fox 54% by 2:52.	seen
+2:52	2	2000.0	ADD	Physical	Voracity bar opens			Purple circular III visible at 2:52. This refill gives no kill Energy.	inferred
+2:52	2	2000.0	ADD	Quantum	Defeated			Only the gray Physical Ranger remains.	seen
+2:52–2:54	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #8	King Pom-Pom	371275	Boss 69% → 67%.	seen
+2:54–2:58	2	2000.0	ULT	Evanescia	Ultimate #7	Enemy field	1767749	Phase 2 Ult 3. PL 199 → 209. Boss 67% → 62%. Fox 63% by 2:58.	seen
+2:58	2	2000.0	ADD	Physical	Defeated			All four Rangers are gone.	seen
+2:59–3:00	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #9	King Pom-Pom	371275	Boss 62% → 61%. This is a second shot with the same damage.	seen
+3:01–3:03	2	2000.0	TURN	Evanescia	Skill • regular turn	King Pom-Pom	256182	SP 4 → 3. PL 209 → 219. Boss 60%. Fox 65% → 82%. Wishpower 4/8.	seen
+3:03–3:05	2	2000.0	POMMY	Alloy Pommy	Enhanced Basic #10	King Pom-Pom	394414	Boss 60% → 58%. Toughness breaks during this attack.	seen
+3:04–3:06	2	2000.0	BREAK	King Pom-Pom	Weakness Break	Party		Ruinous Embers refills Ultimates. Fox 82% → 182%, Wishpower 4/8 → 8/8.	seen
+3:07–3:08	2	2000.0	FuA	Evanescia	Master Fox #7	King Pom-Pom	632340	Fox 182% → 82%. Boss 58% → 55%.	seen
+3:09–3:17	2	2000.0	ULT	Evanescia	Ultimate #8	King Pom-Pom	12973435	Phase 2 Ult 4. PL 219 → 229. Fox 82% → 97%. Boss 55% → 0%.	seen
+3:10–3:14	2	2000.0	QUEUE	Evanescia	An additional pink portrait is pending			Inputs 2, 3, 1 flash during the lethal Ult. No further actions resolve.	queued
+3:14–3:18	2	2000.0	QUEUE	Party	Unplayed portraits at victory			Evanescia → Yao Guang → Aeon ★ Aha → Evanescia. The identical pink icons do not identify the two action types.	queued
+3:18	2	2000.0	VICTORY		Remaining AV 2000.0 (+0.0 AV)			PL 229, SP 3. Evanescia's CB badge reads 999+. End of combat.	seen

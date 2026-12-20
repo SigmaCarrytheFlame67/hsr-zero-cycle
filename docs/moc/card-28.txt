@@ -1,0 +1,52 @@
+4.7 Hoolay · Simulated clear · card · seed 28 · AV used
+Wave 1
+ 1.   0.000  Tingyun Ult → Himeko (before Nova's free Skill)
+ 2.  28.762  Trailblazer Skill
+ 3.  40.966  Tingyun Skill → Himeko
+ 4.  42.420  Welt calls Nova
+ 5.  42.420  Welt Basic → Rebel
+ 6.  42.420  Mem supports Himeko
+ 7.  42.420  Himeko self Assist
+ 8.  42.420  Welt Ult (before Assist damage)
+ 9.  42.420  Himeko Ult (after Assist damage)
+10.  83.029  Welt calls Nova
+11.  83.029  Welt Skill → Rebel
+12.  87.648  Tingyun Skill → Himeko
+13.  88.225  Trailblazer Basic → Rebel
+14.  88.225  Trailblazer Ult (after Trailblazer Basic)
+15. 117.983  Himeko self Assist
+16. 134.331  Tingyun Basic → Shadow
+17. 137.173  Welt Skill → Rebel
+18. 147.688  Trailblazer calls Nova
+19. 147.688  Trailblazer + Mem Basic
+20. 147.688  Mem supports Himeko
+21. 147.688  Himeko Skill
+22. 147.688  Himeko Ult (after Himeko Skill)
+Wave 2 · Bar 1
+23.   0.000  Welt Ult (before Resume Starblazer)
+24.   9.470  Tingyun Ult → Himeko (after the wolf attacks)
+25.  27.614  Welt calls Nova
+26.  27.614  Himeko Ult (on Welt’s extra turn)
+27.  27.614  Welt Basic → Hoolay
+28.  39.622  Tingyun Skill → Himeko
+29.  45.192  Trailblazer Basic → Hoolay
+30.  57.428  Himeko self Assist
+31.  81.758  Welt calls Nova
+32.  81.758  Welt Skill → Hoolay
+33.  86.305  Tingyun Skill → Himeko
+34.  86.700  Trailblazer Ult (after Hoolay Skill02)
+35.  86.700  Mem supports Himeko
+36.  86.700  Himeko self Assist
+Wave 2 · Bar 2
+37.  95.238  Welt Ult (after both wolves arrive)
+38. 104.655  Trailblazer calls Nova
+39. 104.655  Himeko Ult (on Trailblazer’s extra turn)
+40. 104.655  Trailblazer + Mem Basic
+41. 122.366  Welt Basic → Hoolay
+42. 132.988  Tingyun Basic → Hoolay
+43. 132.988  Tingyun Ult → Himeko (after Tingyun Basic)
+44. 146.787  Himeko self Assist
+45. 149.847  Trailblazer calls Nova
+46. 149.847  Trailblazer Skill
+47. 149.847  Trailblazer Ult (after Trailblazer Skill)
+48. 149.847  Himeko Ult (after Auto Verdict)

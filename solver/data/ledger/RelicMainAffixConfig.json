@@ -1,0 +1,12 @@
+[
+  {
+    "GroupID": 56,
+    "Property": "SPRatioBase",
+    "BaseValue": {
+      "Value": 0.031104
+    },
+    "LevelAdd": {
+      "Value": 0.010886001
+    }
+  }
+]

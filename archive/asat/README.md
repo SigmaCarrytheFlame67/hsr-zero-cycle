@@ -1,5 +1,7 @@
 # HSR Zero Cycle
 
+This is the original offline planner. Run its commands from `archive/asat/`. The [live optimizer](../../README.md) uses the [active solver](../../solver/).
+
 Find relics and a rotation for a fixed team before an action value (AV) deadline. The search can branch on hit targets, delays, crits and bounces. It reports a winning path, the probability of that path and bounds on the best adaptive clear rate.
 
 **Experimental, offline, Python 3.12+.** The solver needs a combat profile for each character and encounter. It cannot infer a complete kit from a name or reconstruct hidden AI from a video. The general planner provides probability bounds for its small supported profiles. A separate [300 AV simulation](FULL.md) searches for possible rotations against Asat Pramad using HoS's displayed team. Its candidate clears need in-game validation.
@@ -16,7 +18,7 @@ No packages, account access or game installation required.
 
 ```sh
 git clone https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle.git
-cd hsr-zero-cycle
+cd hsr-zero-cycle/archive/asat
 python party.py --interactive --out report.json
 python zero.py gear --first
 python zero.py gear --policy --out training.local.json

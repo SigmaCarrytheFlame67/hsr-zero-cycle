@@ -1,0 +1,28 @@
+Search candidate · seed 21 · 0 AV · 18 inputs · 34 decisions including passes
+Simulation only. Verify the input windows and targets in game.
+Opening hit → Yao Guang
+Repeated on 13/500 seeds from 33 through 532 · exact inputs
+
+[AV 2000.0] === PHASE 1 START (Boss HP 19,357,998, Tough 480) ===
+[AV 2000.0] [ULT] Evanescia (after boss opening)
+[AV 2000.0] [ULT] Pearl -> Yao Guang (after boss opening)
+[AV 2000.0] [TURN] Yao Guang BASIC -> King Pom-Pom (Pearl extra turn)
+[AV 2000.0] [ULT] Yao Guang (queue before Evanescia E1)
+[AV 2000.0] [ULT] Aeon ★ Aha (after Aha Instant)
+[AV 2000.0] [ULT] Evanescia (after Pommy)
+[AV 2000.0] [ULT] Evanescia (queue before Evanescia E1)
+[AV 2000.0] [ULT] Evanescia (queue before Evanescia E1)
+
+[AV 2000.0] === PHASE 2 START (Boss HP 20,906,638, Tough 840) ===
+[AV 2000.0] [ULT] Yao Guang (after boss opening)
+[AV 2000.0] [ULT] Pearl -> Aeon ★ Aha (after Evanescia E1)
+[AV 2000.0] [TURN] Aeon ★ Aha SKILL -> Evanescia (Pearl extra turn)
+[AV 2000.0] [TURN] Aeon ★ Aha SKILL -> Evanescia (regular turn)
+[AV 2000.0] [ULT] Aeon ★ Aha (before Evanescia acts)
+[AV 2000.0] [ULT] Evanescia (before Evanescia acts)
+[AV 2000.0] [TURN] Evanescia SKILL -> King Pom-Pom (after 2 Pommy attacks)
+[AV 2000.0] [ULT] Evanescia (queue before Pommy · prompt 2)
+[AV 2000.0] [ULT] Evanescia (after Pommy)
+[AV 2000.0] [ULT] Evanescia (after Evanescia E1)
+
+[AV 2000.0] [VICTORY] Remaining AV 2000.0 (+0.0 AV)

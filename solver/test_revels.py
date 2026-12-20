@@ -1,0 +1,183 @@
+"""4.7 coefficients, on-turn buff lifetimes and account-only passives."""
+import unittest
+import universal_sim as U
+from kits.revels import coefficients
+
+
+def battle(e=0, y=0, *, ids=("1505", "1502", "1002", "1201"), cones=None, **settings):
+    raw = [dict(char_id=cid, cone_id="20000", superimposition=1, eidolon=rank,
+                cavern_id="102", planar_id="301", spd=spd, err=100, cr=0, cd=.5)
+           for cid, rank, spd in zip(ids, (e, y, 0, 0), (110., 140., 191., 185.))]
+    for j, (cid, tier) in (cones or {}).items():
+        raw[j].update(cone_id=cid, superimposition=tier)
+    units = U.units_from_payload(dict(units=raw, speed_mode="fixed", **settings))
+    s = U.UniversalSim(units, seed=7, use_tech=[False] * 4)
+    s.init_battle()
+    s.p1_opening_pending = False
+    s.adds.clear()
+    s.record = True
+    s.hit_log.clear()
+    return s
+
+
+class Revels(unittest.TestCase):
+    def test_ascension_and_ranks(self):
+        self.assertEqual(coefficients("1505", 2).ult[:3], (1.6, 5, 1.2))
+        self.assertEqual(coefficients("1505", 3).ult[:3], (1.76, 5, 1.296))
+        self.assertEqual(coefficients("1505", 3).basic, (1.1,))
+        self.assertEqual(coefficients("1505", 5).talent[:2], (1.1, .275))
+        self.assertEqual(coefficients("1505", 5).skill[1:3], (3.3, 1.65))
+        self.assertEqual(coefficients("1505", 6).elation[1], 1.21)
+        self.assertEqual(coefficients("1502", 3).basic, (.99, .33))
+        self.assertEqual(coefficients("1502", 3).skill[1], .22)
+        self.assertEqual(coefficients("1502", 5).ult[1], .22)
+        self.assertEqual(coefficients("1502", 5).talent, (.22,))
+
+    def test_eva_e2_e4_e6(self):
+        base = battle(1)
+        s = battle(6)
+        self.assertAlmostEqual(s.crit_stats(0)[1] - base.crit_stats(0)[1], .36)
+        self.assertAlmostEqual(s.eva_ignore, .15)
+        self.assertEqual(base.eva_ignore, 0.)
+        s.cb_layers[0] = [[20., 2]]
+        self.assertAlmostEqual(s._eva_merry(), .15)
+        s.gain_cb(0, 2000, couple=False)
+        self.assertAlmostEqual(s._eva_merry(), .35)
+        self.assertEqual(s.cb_layers[0][-1][1], 3)
+        for index in range(1, 10):
+            s.energy[0] = 0.
+            s._eva_after_ultimate()
+            self.assertEqual(s.energy[0], 120 if index in (1, 5, 9) else 0)
+
+    def test_eva_recycles_and_shares_once(self):
+        for e, first, second in [(1, 20, 10), (2, 30, 20)]:
+            s = battle(e)
+            s.energy[0] = 0.
+            before, donor = s.cb(0), s.cb(1)
+            s.gain_cb(1, 40)
+            self.assertEqual(s.cb(1) - donor, 20)
+            self.assertEqual(s.cb(0) - before, first)
+            s._recycle_cb(1, 20)
+            self.assertEqual(s.cb(0) - before, first + second)
+            self.assertEqual(s.energy[0], first + second)
+
+    def test_cb_expires_after_queued_window_and_new_layers_survive(self):
+        s = battle()
+        s.cb_layers[0] = [[55., 1]]
+        s._start_turn(0)
+        s.gain_cb(0, 17., couple=False)
+        s._end_turn(0, followups=True)
+        self.assertEqual(s.cb(0), 72)
+        s.gain_cb(0, 5., couple=False)
+        s._expire_echo()
+        self.assertEqual(s.cb(0), 22)
+        self.assertEqual(s.cb_layers[0], [[17., 2], [5., 2]])
+        s._end_turn(0, extra=True, kind="assist")
+        s._end_turn(0)
+        self.assertEqual(s.cb(0), 22)
+        s._end_turn(0)
+        self.assertEqual(s.cb(0), 0)
+
+    def test_yao_zone_e2_and_instant_clock(self):
+        s = battle(y=2)
+        # The two fastest members in this example are not on Elation.
+        base = tuple(s.spd)
+        before = s.aha_spd
+        self.assertAlmostEqual(before, 80 + .20 * base[1] + .10 * base[0])
+        gauge = s.aha_gauge
+        s._set_zone(3)
+        for i, u in enumerate(s.units):
+            self.assertAlmostEqual(s.spd[i] - base[i], .12 * u.base_spd)
+        self.assertAlmostEqual(s.aha_spd, 80 + .20 * s.spd[1] + .10 * s.spd[0])
+        self.assertEqual(s.aha_gauge, gauge)
+        s._set_zone(0)
+        self.assertEqual(tuple(s.spd), base)
+        self.assertAlmostEqual(s.aha_spd, before)
+
+    def test_yao_e4_only_on_her_own_instant(self):
+        s = battle(y=4)
+        s.cb_layers[1] = []
+        t = s.clone()
+        s.do_instant(40)
+        t.do_instant(40, owner=1)
+        self.assertAlmostEqual(t.hit_log[0][5], 1.5 * s.hit_log[0][5])
+        self.assertFalse(t.yao_instant)
+        a = battle(y=6)
+        self.assertEqual(a.yao_merry, .25)
+        a.trigger_elation(1, 20)
+        self.assertEqual([p[3] for p in a.hit_log[:6]], [2.2] + [.44] * 5)
+
+    def test_mixed_mushy_refreshed_per_wearer(self):
+        s = battle(cones={0: ("21064", 1), 1: ("21064", 5)})
+        s._elation_cones(0)
+        self.assertAlmostEqual(s.mushy_bonus, .06)
+        s._elation_cones(1)
+        s._elation_cones(1)
+        self.assertAlmostEqual(s.mushy_bonus, .16)
+        self.assertEqual(s.mushy_stacks, 2)
+        s._spawn_phase(2)
+        self.assertEqual(s.mushy_bonus, 0.)
+
+    def test_flowers_vulnerability_scales(self):
+        for tier, value in [(1, .15), (5, .30)]:
+            s = battle(cones={0: ("23058", tier)})
+            pre = s._vulnerability()
+            s._elation_cones(0)
+            self.assertAlmostEqual(s._vulnerability() - pre, value)
+
+
+class GlobalSkills(unittest.TestCase):
+    def test_account_cache_identity_and_clones(self):
+        a = battle()
+        b = battle(global_castorice=True, global_sw=True, global_aha=True)
+        self.assertNotEqual(U._units_key(a.units), U._units_key(b.units))
+        self.assertAlmostEqual(b.aha_spd - a.aha_spd, 14)
+        self.assertEqual(b.aha_slot, -1)
+        c = b.clone()
+        c._enemy_hit(1, 1e8)
+        self.assertFalse(b.offteam_moon.moon)
+        self.assertTrue(b.offteam_moon.moon_available)
+        self.assertIn(1, c.offteam_moon.moon)
+        with self.assertRaises(ValueError):
+            battle(global_aha_base_spd=160)
+        with self.assertRaises(ValueError):
+            battle(global_sw="false")
+
+    def test_mooncocoon_same_attack_then_deadline(self):
+        s = battle(global_castorice=True)
+        s._enemy_hit(1, 1e8)
+        s._enemy_hit(2, 1e8)
+        self.assertFalse(s.wiped)
+        self.assertEqual(s.ally_hp[1:3], [1., 1.])
+        s._finish_action()
+        s.heal_unit(1, 2.)
+        self.assertNotIn(1, s.offteam_moon.moon)
+        s._start_turn(2, extra=True)
+        s._start_turn(2)
+        self.assertFalse(s.wiped)
+        t = s.clone()
+        t.ally_shield[2] = 10.
+        t._finish_action()
+        t._start_turn(2)
+        self.assertFalse(t.wiped)
+        s._start_turn(2)
+        self.assertTrue(s.wiped)
+        t._enemy_hit(3, 1e8)
+        self.assertTrue(t.wiped)
+
+    def test_firewall_leaves_original_control_and_does_not_refresh_at_phase(self):
+        s = battle(global_sw=True)
+        self.assertTrue(s.apply_cc(1))
+        s._finish_action()
+        self.assertEqual(s.cc[1], 1)
+        self.assertFalse(s.apply_cc(2))
+        s._end_turn(2, extra=True)
+        self.assertFalse(s.apply_cc(2))
+        s._end_turn(2)
+        self.assertTrue(s.apply_cc(2))
+        s._spawn_phase(2)
+        self.assertFalse(s.firewall_ready)
+        s._global_wave_start()
+        self.assertTrue(s.firewall_ready)
+        self.assertTrue(s.apply_cc(0, forced=True))
+        self.assertTrue(s.firewall_ready)

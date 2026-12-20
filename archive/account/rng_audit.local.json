@@ -1,0 +1,460 @@
+{
+ "picks": [
+  {
+   "n": 0,
+   "chosen": "Pearl",
+   "av": null,
+   "alternatives": {
+    "SW": "clear",
+    "YG": "blocked",
+    "Aha": "blocked"
+   }
+  }
+ ],
+ "delays": [
+  {
+   "n": 0,
+   "av": 45.363818,
+   "move": "Punchline Analysis",
+   "target": "SW",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 1,
+   "av": 45.363818,
+   "move": "Punchline Analysis",
+   "target": "YG",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 2,
+   "av": 45.363818,
+   "move": "Punchline Analysis",
+   "target": "Pearl",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 3,
+   "av": 45.363818,
+   "move": "Punchline Analysis",
+   "target": "Aha",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 4,
+   "av": 54.112554,
+   "move": "Mocked Gaze",
+   "target": "Pearl",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 5,
+   "av": 54.112554,
+   "move": "Existential Farce",
+   "target": "SW",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 6,
+   "av": 54.112554,
+   "move": "Existential Farce",
+   "target": "YG",
+   "delay": 0.1,
+   "flipped": "blocked"
+  },
+  {
+   "n": 7,
+   "av": 54.112554,
+   "move": "Existential Farce",
+   "target": "Pearl",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 8,
+   "av": 54.112554,
+   "move": "Existential Farce",
+   "target": "Aha",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 9,
+   "av": 108.225108,
+   "move": "Existential Farce",
+   "target": "SW",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 10,
+   "av": 108.225108,
+   "move": "Existential Farce",
+   "target": "YG",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 11,
+   "av": 108.225108,
+   "move": "Existential Farce",
+   "target": "Pearl",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 12,
+   "av": 108.225108,
+   "move": "Existential Farce",
+   "target": "Aha",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 13,
+   "av": 113.352054,
+   "move": "Die backlash",
+   "target": "SW",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 14,
+   "av": 113.352054,
+   "move": "Die backlash",
+   "target": "YG",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 15,
+   "av": 113.352054,
+   "move": "Die backlash",
+   "target": "Pearl",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 16,
+   "av": 113.352054,
+   "move": "Die backlash",
+   "target": "Aha",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 17,
+   "av": 145.388663,
+   "move": "Nihility's Joy",
+   "target": "SW",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 18,
+   "av": 145.388663,
+   "move": "Nihility's Joy",
+   "target": "YG",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 19,
+   "av": 145.388663,
+   "move": "Nihility's Joy",
+   "target": "Pearl",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 20,
+   "av": 145.388663,
+   "move": "Nihility's Joy",
+   "target": "Aha",
+   "delay": 0.05,
+   "flipped": "blocked"
+  },
+  {
+   "n": 21,
+   "av": 145.388663,
+   "move": "Board-Clearing Ball Game",
+   "target": "SW",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 22,
+   "av": 145.388663,
+   "move": "Board-Clearing Ball Game",
+   "target": "YG",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 23,
+   "av": 145.388663,
+   "move": "Board-Clearing Ball Game",
+   "target": "Pearl",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 24,
+   "av": 145.388663,
+   "move": "Board-Clearing Ball Game",
+   "target": "Aha",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 25,
+   "av": 172.44494,
+   "move": "Die backlash",
+   "target": "SW",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 26,
+   "av": 172.44494,
+   "move": "Die backlash",
+   "target": "YG",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 27,
+   "av": 172.44494,
+   "move": "Die backlash",
+   "target": "Pearl",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 28,
+   "av": 172.44494,
+   "move": "Die backlash",
+   "target": "Aha",
+   "delay": 0.05,
+   "flipped": "blocked"
+  },
+  {
+   "n": 29,
+   "av": 185.472036,
+   "move": "Triple Contempt",
+   "target": "SW",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 30,
+   "av": 185.472036,
+   "move": "Triple Contempt",
+   "target": "YG",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 31,
+   "av": 185.472036,
+   "move": "Triple Contempt",
+   "target": "Pearl",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 32,
+   "av": 185.472036,
+   "move": "Triple Contempt",
+   "target": "Aha",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 33,
+   "av": 185.472036,
+   "move": "Board-Clearing Ball Game",
+   "target": "SW",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 34,
+   "av": 185.472036,
+   "move": "Board-Clearing Ball Game",
+   "target": "YG",
+   "delay": 0.1,
+   "flipped": "clear"
+  },
+  {
+   "n": 35,
+   "av": 185.472036,
+   "move": "Board-Clearing Ball Game",
+   "target": "Pearl",
+   "delay": 0.05,
+   "flipped": "clear"
+  },
+  {
+   "n": 36,
+   "av": 185.472036,
+   "move": "Board-Clearing Ball Game",
+   "target": "Aha",
+   "delay": 0.05,
+   "flipped": "clear"
+  }
+ ],
+ "events": [
+  {
+   "key": [
+    "clock",
+    1,
+    2,
+    0
+   ],
+   "clears": 18,
+   "tries": 20,
+   "blocked": 2
+  },
+  {
+   "key": [
+    "clock",
+    1,
+    0,
+    0
+   ],
+   "clears": 8,
+   "tries": 20,
+   "blocked": 12
+  },
+  {
+   "key": [
+    "clock",
+    1,
+    1,
+    0
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "clock",
+    1,
+    0,
+    1
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "enter",
+    1,
+    0
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "choice",
+    "dice instant",
+    2,
+    0,
+    0,
+    []
+   ],
+   "clears": 17,
+   "tries": 20,
+   "blocked": 3
+  },
+  {
+   "key": [
+    "enter",
+    2,
+    0
+   ],
+   "clears": 9,
+   "tries": 20,
+   "blocked": 11
+  },
+  {
+   "key": [
+    "clock",
+    3,
+    4,
+    0
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "choice",
+    "dice instant",
+    3,
+    1,
+    0,
+    []
+   ],
+   "clears": 8,
+   "tries": 20,
+   "blocked": 12
+  },
+  {
+   "key": [
+    "clock",
+    3,
+    0,
+    0
+   ],
+   "clears": 19,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "enter",
+    3,
+    0
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "enter",
+    3,
+    1
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  },
+  {
+   "key": [
+    "enter",
+    3,
+    2
+   ],
+   "clears": 20,
+   "tries": 20,
+   "blocked": 0
+  }
+ ],
+ "player": {
+  "clears": 50,
+  "tries": 50
+ }
+}
