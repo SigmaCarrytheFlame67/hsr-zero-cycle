@@ -16,6 +16,12 @@ from pommy import toughness_multiplier
 
 HOLIDAY = "Thermae vulnerability"
 
+# Fast paths are specific to the four kits covered by this encounter.
+# Unlisted events use the full engine. The reference test routes *every*
+# event to all four kits to catch a new listener or a stale packet modifier.
+_RECIPIENTS = {"before_hit": (W,), "hit": (), "energy": (R,), "debuff": (),
+               "before_sp": (), "sp": (), "enemy_turn": (W,)}
+
 
 @dataclass(eq=False, slots=True)
 class EnemyState:
@@ -54,6 +60,8 @@ class Combat(KitEngine):
 
     def _prepare_equipment(self):
         self.deliverer = self.joint = False
+        self._speed_state = None
+        self._packet_mods = {}
         self.sees = 1 if self.units[H].cavern_id == "131" else 0
         self.sacerdos = [0] * 4
         self.sacerdos_life = [0] * 4
@@ -67,9 +75,24 @@ class Combat(KitEngine):
         # This lineup contains no Elation character.
         pass
 
+    def live_stat(self, actor, key):
+        # No temporary modifiers for these fields among this encounter's
+        # four kits and sets. Other teams use the general KitEngine method.
+        if key in ("def", "aggro", "ehr", "dr", "healing", "heal_taken"):
+            return self.raw_stat(actor, key)
+        return super().live_stat(actor, key)
+
     def refresh_stats(self):
-        super().refresh_stats()
+        if self._setting_up:
+            return
         mem = self.kits[R]
+        t = self.kits[T]
+        # These are the only clocks or effects in this lineup that change
+        # ally SPD or max HP. Reuse the full calculation between changes.
+        state = (mem.present, self.deliverer, t.haste, *t.e1_turns)
+        if state != self._speed_state:
+            super().refresh_stats()
+            self._speed_state = state
         if mem.present:
             mem.speed_bonus = .08 if self.units[R].planar_id == "323" else 0.
             mem._update_memo_speed(self)
@@ -102,6 +125,11 @@ class Combat(KitEngine):
     def emit(self, event, **kw):
         actor = kw.get("actor", -1)
         kind = kw.get("kind")
+        # Limit modifier reuse to a single attack. None of these four kits
+        # changes a damage modifier on Energy gain or post-hit. Retribution
+        # changes in before_hit, and is part of the key below.
+        if event not in ("before_hit", "hit", "energy"):
+            self._packet_mods.clear()
         if event == "turn_start" and not kw["extra"] and actor == H:
             self.sees = max(0, self.sees - 1)
         elif event == "turn_end" and not kw["extra"]:
@@ -121,7 +149,15 @@ class Combat(KitEngine):
                 self.sees = max(0, self.sees - 1)
             if actor == R and kind in ("basic", "skill") and self.units[R].cavern_id == "127":
                 self.deliverer = self.kits[R].present
-        super().emit(event, **kw)
+        self._notify_kits(event, **kw)
+
+    def _notify_kits(self, event, **kw):
+        slots = _RECIPIENTS.get(event)
+        if slots is None:
+            super().emit(event, **kw)
+        elif not self._setting_up:
+            for i in slots:
+                self.kits[i].event(self, event, **kw)
 
     def gain_energy(self, actor, amount=0., *, fixed=0.):
         before = self.energy[actor]
@@ -222,7 +258,10 @@ class Combat(KitEngine):
             return 0.
         u = self.units[actor]
         element = elem or u.element
-        m = self.modifiers(actor, t, tag)
+        key = (actor, t.index, tag, self.kits[W].retribution[actor])
+        if key not in self._packet_mods:
+            self._packet_mods[key] = self.modifiers(actor, t, tag)
+        m = self._packet_mods[key].copy()
         if mods:
             for k, v in mods.items():
                 m[k] = m.get(k, 0.) + v

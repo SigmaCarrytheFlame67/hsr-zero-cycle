@@ -139,8 +139,9 @@ class Kit:
 
     def has_debuff(self, s, target, name=None):
         code = self.code(s, target)
-        return any(c == code and (name is None or n == name) and ttl > 0
-                   for (c, n), ttl in s.debuffs.items())
+        if name is not None:
+            return s.debuffs.get((code, name), 0) > 0
+        return any(c == code and ttl > 0 for (c, _), ttl in s.debuffs.items())
 
     def panel(self, s, actor, key):
         return s.raw_stat(actor, key)

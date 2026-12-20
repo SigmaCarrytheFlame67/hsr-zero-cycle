@@ -4,6 +4,7 @@ from __future__ import annotations
 from math import ceil, floor
 import unittest
 
+from kits.engine import KitEngine
 from moc import MocSim, WAIT
 from moc_builds import H, W, R, T, team
 from moc_data import CYCLE_AV, HOOLAY, WOLF_2
@@ -12,6 +13,20 @@ from moc_replay import (ENEMY_PINS, INSTANT_PINS, MEM, OPEN, ROUTE, WOLF_PINS,
                         hit_chance, play, replay)
 from moc_report import visible
 from moc_web import render
+
+
+class FullDispatch(MocSim):
+    """Calculate every packet, panel and event from scratch as a control."""
+    live_stat = KitEngine.live_stat
+    _notify_kits = KitEngine.emit
+
+    def refresh_stats(self):
+        self._speed_state = None
+        super().refresh_stats()
+
+    def _deal_hit(self, *args, **kw):
+        self._packet_mods.clear()
+        return super()._deal_hit(*args, **kw)
 
 
 class HoolayTests(unittest.TestCase):
@@ -130,6 +145,17 @@ class HoolayTests(unittest.TestCase):
         self.assertFalse(replay(1, units=self.units).clear)
         self.assertTrue(replay(52, units=self.units, record=False).clear)
 
+    def test_shortcuts_preserve_each_packet_and_rng(self):
+        for seed, opts in [(52, {}), (1, {}), (1, dict(pins=ENEMY_PINS, wolves=WOLF_PINS,
+                              instant_pins=INSTANT_PINS, carry_break=True, limbo_stance=True))]:
+            with self.subTest(seed=seed, pinned=bool(opts)):
+                a = play(MocSim(self.units, seed=seed, **opts))
+                b = play(FullDispatch(self.units, seed=seed, **opts))
+                self.assertEqual((a.completed, a.reason), (b.completed, b.reason))
+                self.assertEqual(a.sim.trace, b.sim.trace)
+                self.assertEqual(a.sim.rng.getstate(), b.sim.rng.getstate())
+                self.assertEqual(a.sim.display_rng.getstate(), b.sim.display_rng.getstate())
+
     def test_cloning_and_invalid_inputs(self):
         s = MocSim(self.units)
         q = s.clone()
@@ -143,6 +169,29 @@ class HoolayTests(unittest.TestCase):
         q.step(WAIT)
         q.step(WAIT)
         self.assertNotIn(WAIT, q.legal_actions())
+
+    def test_search_branches_are_independent(self):
+        parent = MocSim(self.units, seed=52, record=False)
+        before = play(parent, OPEN.split(), finish=False)
+        self.assertFalse(before.reason)
+        left, right = parent.clone(), parent.clone()
+        left.kits[W].attacked[R].add(-100)
+        next(iter(left.summons.values())).gauge = 7.
+        left.enemies[0].gauge = 8.
+        left.energy[W] = 9.
+        left.rng.random()
+        self.assertNotIn(-100, parent.kits[W].attacked[R])
+        self.assertNotEqual(next(iter(parent.summons.values())).gauge, 7.)
+        self.assertNotEqual(parent.enemies[0].gauge, 8.)
+        self.assertNotEqual(parent.energy[W], 9.)
+        rest = ROUTE[len(OPEN.split()):]
+        self.assertTrue(play(right, rest).clear)
+        self.assertTrue(play(parent, rest).clear)
+        self.assertEqual(right.hit_seq, parent.hit_seq)
+        self.assertEqual(right.instants, parent.instants)
+        self.assertEqual(right.dealt, parent.dealt)
+        self.assertEqual(right.ally_hp, parent.ally_hp)
+        self.assertEqual(right.rng.getstate(), parent.rng.getstate())
 
     def test_local_view(self):
         page = render("")

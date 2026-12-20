@@ -6,7 +6,7 @@ opens the next prompt. It never guesses a Basic or spends an Ultimate.
 """
 from __future__ import annotations
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from random import Random
 
 from action_priority import InsertQueue
@@ -68,7 +68,31 @@ class MocSim(NovaEngine, Stage):
         self.inserts.enqueue(("kit_auto:nova_entry", H, -1))
 
     def clone(self):
-        return deepcopy(self)
+        # Recorded traces contain nested packet history. Keep that history
+        # independent for interactive editing. Search clones at input
+        # boundaries can share read-only build and Light Cone data.
+        if self.record or self.event_depth or self.kills:
+            return deepcopy(self)
+        cp = object.__new__(type(self))
+        cp.__dict__ = self.__dict__.copy()
+        for attr in ("rng", "display_rng"):
+            r = Random(0)
+            r.setstate(getattr(self, attr).getstate())
+            setattr(cp, attr, r)
+        for attr, value in vars(self).items():
+            if isinstance(value, (list, dict)):
+                setattr(cp, attr, value.copy())
+        cp._packet_mods = {}
+        cp.enemies = [copy(t) for t in self.enemies]
+        cp.inserts = self.inserts.clone()
+        cp.summons = {key: copy(m) for key, m in self.summons.items()}
+        cp.kits = cp.listeners = tuple(copy(k) for k in self.kits)
+        for k in cp.kits:
+            for attr, value in vars(k).items():
+                if isinstance(value, (list, dict, set)):
+                    setattr(k, attr, value.copy())
+        cp.kits[W].attacked = [codes.copy() for codes in self.kits[W].attacked]
+        return cp
 
     def _log(self, msg):
         if self.record:
@@ -202,6 +226,7 @@ class MocSim(NovaEngine, Stage):
     def step(self, action):
         if action not in self.legal_actions():
             raise ValueError(f"Illegal action {action} on wave {self.wave} at {self.av:.3f} AV")
+        self._packet_mods.clear()
         kind, actor, arg = action
         if action == WAIT:
             self._advance()
