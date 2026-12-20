@@ -188,10 +188,10 @@ def _refine(root, attempt, width, depth, wide, finish_assists, avoid_rage):
 
 
 def search(units, seed, *, width=10, depth=75, wide=False, report=None, refine=True,
-           finish_assists=False, avoid_rage=False):
+           finish_assists=False, avoid_rage=False, elite_energy=15):
     if width < 1 or depth < 1:
         raise ValueError("Positive search limits required")
-    root = Node(MocSim(units, seed=seed, record=False))
+    root = Node(MocSim(units, seed=seed, record=False, elite_energy=elite_energy))
     beam, best = [root], root
     expanded = starts = 0
     exits = Counter()
@@ -232,9 +232,9 @@ def search(units, seed, *, width=10, depth=75, wide=False, report=None, refine=T
     return result
 
 
-def execute(units, seed, path, *, record=True):
+def execute(units, seed, path, *, record=True, elite_energy=15):
     """Replay from a fresh state, validating every wait as well as every input."""
-    s = MocSim(units, seed=seed, record=record)
+    s = MocSim(units, seed=seed, record=record, elite_energy=elite_energy)
     for action in path:
         s.step(action)
     return s
@@ -244,7 +244,7 @@ def checked_search(units, seed, **limits):
     """Always rebuild the chosen line with full logging before reporting it."""
     attempt = search(units, seed, **limits)
     before = attempt.node.state
-    after = execute(units, seed, attempt.node.path)
+    after = execute(units, seed, attempt.node.path, elite_energy=before.elite_energy)
     if limits.get("avoid_rage") and after.moon_entries:
         raise RuntimeError("Unexpected Moon Rage in replay")
     if limits.get("finish_assists") and any(
@@ -260,13 +260,13 @@ def checked_search(units, seed, **limits):
     return attempt
 
 
-def try_path(units, seed, path, *, record=False):
+def try_path(units, seed, path, *, record=False, elite_energy=15):
     """Follow exactly the saved player inputs and passes, with fresh rolls.
 
     A different schedule can reject a pass or a target. Stop at the first
     mismatch, even when the next input would have become available later.
     """
-    return follow(MocSim(units, seed=seed, record=record), path)
+    return follow(MocSim(units, seed=seed, record=record, elite_energy=elite_energy), path)
 
 
 def follow(s, path):
@@ -287,10 +287,10 @@ def follow(s, path):
     return s, commands, None
 
 
-def _sample(units, path, first, count):
+def _sample(units, path, first, count, elite_energy):
     wins, stops = [], Counter()
     for seed in range(first, first + count):
-        s, n, rejected = try_path(units, seed, path)
+        s, n, rejected = try_path(units, seed, path, elite_energy=elite_energy)
         if s.victory:
             wins.append(seed)
         else:
@@ -298,18 +298,19 @@ def _sample(units, path, first, count):
     return wins, stops
 
 
-def verify(units, path, first, count, *, workers=1):
+def verify(units, path, first, count, *, workers=1, elite_energy=15):
     if first < 0 or count < 0 or workers < 1:
         raise ValueError("Use nonnegative seeds and sample sizes and at least one worker")
     workers = min(workers, count)
     if workers < 2:
-        wins, stops = _sample(units, path, first, count)
+        wins, stops = _sample(units, path, first, count, elite_energy)
     else:
         from concurrent.futures import ProcessPoolExecutor
         wins, stops = [], Counter()
         with ProcessPoolExecutor(max_workers=workers) as pool:
             step = (count + workers - 1) // workers
-            parts = [pool.submit(_sample, units, path, first + start, min(step, count - start))
+            parts = [pool.submit(_sample, units, path, first + start,
+                                 min(step, count - start), elite_energy)
                      for start in range(0, count, step)]
             for part in parts:
                 ok, bad = part.result()

@@ -122,13 +122,13 @@ def play(s, route=ROUTE, *, finish=True):
 
 
 def replay(seed=1, *, alternate=False, condition="none", record=True, units=None, route=ROUTE,
-           carry_break=False, limbo_stance=False):
+           carry_break=False, limbo_stance=False, elite_energy=15):
     if condition not in ("none", "enemies", "example"):
         raise ValueError(condition)
     if units is None:
         units = team(alternate=alternate)
     pinned = condition in ("enemies", "example")
-    s = MocSim(units, seed=seed, record=record,
+    s = MocSim(units, seed=seed, record=record, elite_energy=elite_energy,
                carry_break=carry_break, limbo_stance=limbo_stance,
                pins=ENEMY_PINS if pinned else (), wolves=WOLF_PINS if pinned else (),
                instant_pins=INSTANT_PINS if condition == "example" else ())

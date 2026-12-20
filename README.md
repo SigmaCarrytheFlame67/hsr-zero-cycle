@@ -34,7 +34,8 @@ GitHub Pages publishes the tested build of `main`. [Sources and licenses](https:
 
 | Folder | Contents |
 | --- | --- |
-| [solver/](solver/) | Combat engine, [character kits](solver/kits/API.md), encounters, relic search and tests |
+| [solver/](solver/) | Python combat engine, [character kits](solver/kits/API.md), encounters, relic search and tests |
+| [solver/pompom_rs/](solver/pompom_rs/) | Standalone Rust search for Silver Wolf, Yao Guang, Sparxie and Pearl against King Pom-Pom. The browser runs the Python engine through Pyodide. |
 | [browser/](browser/) | [Website build and deployment](browser/README.md), Web Worker and browser checks |
 | [docs/](docs/) | [Implementation guide](docs/CONTRIBUTING.md), [action priority](docs/ACTION_PRIORITY.md), [replays](docs/replay/) and [Hoolay experiments](docs/moc/SEARCH.md) |
 | [tools/](tools/) | Data checks, command-line replays and video analysis |
@@ -52,4 +53,4 @@ python tools/replay_showcase.py --out ../video-check
 
 Compare the [search output](docs/replay/blind.json), [18 button presses](docs/replay/blind-inputs.txt) and [damage checks](docs/replay/checks.csv). The showcase replay uses one assignment of hidden rolls compatible with the recording. The independent search receives no recorded inputs.
 
-For Hoolay, run `python tools/moc_solve.py --seed 186 --finish-assists --avoid-rage`. Compare the [showcase](docs/moc/README.md) with `python tools/moc_run.py --inputs` and check the equipment with `python tools/moc_gear.py`. See [the five routes](docs/moc/SEARCH.md), [stage data](docs/MOC_DATA.md) and [differences from the recording](docs/moc/REPLAY.md).
+For Hoolay, run `python tools/moc_solve.py --seed 186 --finish-assists --avoid-rage --compare`. You can [try the same route with two elite Energy rewards](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186&seed=1326&elite=10). Compare the [showcase](docs/moc/README.md) with `python tools/moc_run.py --inputs` and check the equipment with `python tools/moc_gear.py`. See [the five routes](docs/moc/SEARCH.md), [stage data](docs/MOC_DATA.md) and [differences from the recording](docs/moc/REPLAY.md).

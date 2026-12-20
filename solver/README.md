@@ -46,6 +46,7 @@ Click **Search printed gear** to find a different rotation for the end card. **F
 | **Rotation** | Selects the recorded inputs, a fresh search or a saved plan. Search and saved plans always roll targets and use the normal phase reset. |
 | **Search** | Tries new moves from the selected gear and seed, then replays the best line. A failed search can miss a valid rotation. |
 | **Tingyun’s gloves** | Compares the end card against a legal piece inferred from combat. The exact combat equipment is unknown. |
+| **Energy per elite kill** | Choose 15 base Energy (inferred) or 10 (alternate). The replay compares the same inputs under both settings. [Route 186 on seed 1326](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186&seed=1326&elite=10) clears in both simulations. |
 | **Targeting** | Rolls all targets, fixes enemy targets and wolf types, or also fixes both sets of Aha bounces. CRITs and other outcomes still roll. |
 | **Phase change** | Resets Toughness normally or tests whether late hits can break Hoolay and keep the broken damage multiplier on his second bar. |
 | **Replay** | Recomputes the inputs up to victory, timeout or the first unavailable action. Copy the page URL to share the settings with another local installation. |

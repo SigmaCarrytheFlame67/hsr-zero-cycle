@@ -18,6 +18,8 @@ def main():
     p.add_argument("--seed", type=int, default=52)
     p.add_argument("--trials", type=int, default=1)
     p.add_argument("--gear", choices=("card", "hands"), default="hands")
+    p.add_argument("--elite-energy", type=int, choices=(10, 15), default=15,
+                   help="Base reward per wave-one kill")
     p.add_argument("--condition", choices=("none", "enemies", "example"), default="none")
     p.add_argument("--carry", action="store_true", help="Test late stance hits and phase carry")
     p.add_argument("--inputs", action="store_true", help="Only show player commands")
@@ -25,10 +27,10 @@ def main():
     args = p.parse_args()
     if args.trials < 1:
         p.error("trials must be positive")
-    settings = dict(condition=args.condition, carry_break=args.carry, limbo_stance=args.carry,
+    settings = dict(elite_energy=args.elite_energy, condition=args.condition, carry_break=args.carry, limbo_stance=args.carry,
                     units=team(alternate=args.gear == "hands"))
     print(f"4.7 Hoolay | gear {args.gear} | target overrides {args.condition} | "
-          f"late break and carry {args.carry} | seed {args.seed}")
+          f"late break and carry {args.carry} | seed {args.seed} | {args.elite_energy} Energy/elite")
     start = perf_counter()
     failures = Counter()
     wins = []
@@ -54,7 +56,7 @@ def main():
         print(format_line(row))
     print(reason(result), f"after {result.completed} commands at {sim.av:.3f} AV on wave {sim.wave}")
     if args.out:
-        report = dict(seed=selected, condition=args.condition, gear=args.gear, carry=args.carry,
+        report = dict(seed=selected, elite_energy=args.elite_energy, condition=args.condition, gear=args.gear, carry=args.carry,
                       first_seed=args.seed, trials=args.trials, winning_seeds=wins,
                       completed=result.completed, clear=result.clear, reason=reason(result),
                       enemy_hits=sim.hit_seq, wolves=sim.wolves, instants=sim.instants,

@@ -21,7 +21,7 @@ h2{font-size:19px;margin:0}
 p{color:var(--mid);margin:3px 0}
 form{margin:20px 0 12px;padding:16px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;align-items:flex-end}
 label{font-size:12px;color:#c2cce0}
-form label{flex:1}
+form label{flex:1;min-width:0}
 form label:first-child{flex:0 0 104px}
 form label[hidden]{display:none}
 input,button,select{font:inherit}
@@ -36,6 +36,7 @@ button:hover{background:#cfdaff}
 .win{color:#62e4c7}.stop{color:#ffc57f}
 .metrics{gap:26px;font-size:12px;color:var(--mid)}
 .metrics strong{font:600 22px/1.2 ui-monospace,Consolas,monospace;color:var(--text);display:block}
+.sensitivity{font-weight:600;color:var(--text)}.sensitivity:empty{display:none}
 .rolls{margin:16px 0;padding:10px 14px;border:1px solid var(--edge);border-radius:8px;font-size:13px}
 summary{cursor:pointer;color:var(--key)}
 .rolls summary{color:var(--mid)}
@@ -70,19 +71,21 @@ footer{margin-top:16px;color:var(--mid);font-size:13px}
 <label>Seed<input name="seed" type="number" required min="0" max="2147483647" value="$seed"></label>
 <label>Rotation<select name="mode">$mode</select></label>
 <label>Tingyun’s gloves<select name="gear">$gear</select></label>
+<label>Energy per elite kill<select name="elite">$elite</select></label>
 <label>Targeting<select name="condition">$rolls</select></label>
 <label>Phase change<select name="reset">$reset</select></label>
 <button type="submit">Replay</button>
 </form>
 <div class="choices"><a href="/moc?mode=search&amp;seed=1&amp;gear=card">Search printed gear</a>
 <a href="/moc?mode=settle&amp;seed=186&amp;gear=card">Finish Assists and avoid Moon Rage</a>
-<a href="/moc?mode=plan186">Route 186</a>
+<a href="/moc?mode=plan186&amp;seed=1326">Route 186 · both rewards</a>
 <a href="/moc?mode=plan1">Route 1</a><a href="/moc?mode=plan28">Route 28</a>
 <a href="/moc?seed=52">Unforced clear</a><a href="/moc?seed=1">Missed Ult</a>
 <a href="/moc?seed=1&amp;condition=example&amp;reset=carry">Showcase hypothesis</a>
 <a href="/moc?$comparison">$compare_text →</a></div>
 <div class="result"><div><h2 class="$status">$title</h2><p>$note</p></div>
 <div class="metrics"><span>Wave 1 AV<strong>$first</strong></span><span>Wave 2 AV<strong>$second</strong></span><span>Limit per wave<strong>150</strong></span></div></div>
+<p class="sensitivity">$sensitivity</p>
 <p>$scope Experimental model. Damage and some trigger timings still differ from the recording.</p>
 <details class="rolls"><summary>Target rolls and summons · Tingyun $tingyun SPD</summary>
 <p>Enemy target rolls in order · $hits</p><p>Wolves · $wolves</p><p>$bounces</p>

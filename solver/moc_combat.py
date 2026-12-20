@@ -306,6 +306,7 @@ class Combat(KitEngine):
             if t.mid == HOOLAY and t.phase < t.data.phases:
                 self.change_bar = True
             elif t.killer >= 0:
-                self.gain_energy(t.killer, t.data.kill_energy)
+                reward = self.elite_energy if t.data.rank == "Elite" else t.data.kill_energy
+                self.gain_energy(t.killer, reward)
                 self.emit("kill", actor=t.killer, target=t)
         self.kills.clear()

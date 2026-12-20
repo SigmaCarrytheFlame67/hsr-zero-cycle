@@ -20,6 +20,18 @@ All five win on the original seed. The finishing margins there are roughly 40,69
 
 The trials fix all player choices and waits. They reroll enemy targets, wolf types, bounces, debuffs and CRITs. If a changed schedule requires a new decision, the route stops. The planner can see the simulated future for one seed. A player can react to changed prompts, which this strict test never does. These counts measure replayability inside the model. They are too small to establish which plan is best in game.
 
+## Compare the elite Energy reward
+
+The table uses **15 base Energy per elite kill**, inferred from enemy rank. Select **Energy per elite kill** to try 10 instead. Both values are model assumptions. The replay holds commands, waits, gear and seed fixed and reports the first unavailable action under the other setting.
+
+- [Seed 186](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186&seed=186&elite=10) stops after command 22 at the lower reward. Himeko has 148 of the 150 Energy she needs.
+- [Seed 1326](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186&seed=1326&elite=10) clears on the same 50 commands under both assumptions.
+
+```sh
+python tools/moc_solve.py --load docs/moc/card-186.json --seed 186 --compare
+python tools/moc_solve.py --load docs/moc/card-186.json --seed 1326 --elite-energy 10 --compare
+```
+
 ## Playing route 186
 
 1. **Inputs 7–10.** Press Himeko's self Assist. Let the attack land, then use Welt Ult → Himeko Ult. Shadow needs to hit Trailblazer or Mem for the next Ult. Himeko, Welt or Tingyun taking that hit left Trailblazer at 151.664/160. With this formation Trailblazer and Mem together have 200/475 aggro, approximately 42.1%.

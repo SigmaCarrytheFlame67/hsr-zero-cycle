@@ -54,6 +54,11 @@ async function check() {
   const hoolay = await invoke('moc', {query:'mode=plan186'});
   assert.match(hoolay.page, /Simulated clear/);
   assert.match(hoolay.page, /Route 186 · 50 of 50 commands/);
+  assert(hoolay.page.includes('Himeko Ult unavailable (148.000/150) after 22 inputs'));
+  const alternative = await invoke('moc', {query:'mode=plan186&seed=1326&elite=10'});
+  assert.match(alternative.page, /Route 186 · 50 of 50 commands · roll seed 1326/);
+  assert.match(alternative.page, /Simulated clear/);
+  assert.match(alternative.page, /Same inputs with 15 Energy per elite · clears/);
   console.log('Browser engine OK. 0 AV, 13/500 unforced, 33/500 with Yao Guang hit, Hoolay 50/50 inputs.');
 }
 check().catch(error => {

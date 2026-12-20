@@ -22,11 +22,14 @@ WAIT = ("wait", -1, -1)
 class MocSim(NovaEngine, Stage):
     def __init__(self, units=None, *, seed=1, pins=(), wolves=(), record=True,
                  card_traces=True, entry_instant=False, all_targets=False, instant_pins=(),
-                 carry_break=False, limbo_stance=False):
+                 carry_break=False, limbo_stance=False, elite_energy=15):
         self.units = list(units) if units is not None else team()
         if tuple(u.char_id for u in self.units) != IDS or any(
                 u.cone_id != LOADOUTS[i][0] for i, u in enumerate(self.units)):
             raise ValueError("This encounter study covers the four showcase characters and cones")
+        if elite_energy not in (10, 15):
+            raise ValueError("Choose 10 or 15 base Energy per elite kill")
+        self.elite_energy = elite_energy
         self.record, self.all_targets = record, all_targets
         self.carry_break, self.limbo_stance = carry_break, limbo_stance
         self.rng = Random(seed)

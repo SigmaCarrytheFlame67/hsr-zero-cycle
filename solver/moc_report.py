@@ -108,6 +108,20 @@ def visible(trace, *, inputs=False):
             yield row
 
 
+def replay_status(s, blocked):
+    """First reason why the saved timeline cannot continue on these rolls."""
+    if blocked is None:
+        return "Simulated clear" if s.victory else (s.stop or "Inputs exhausted")
+    kind, actor, _ = blocked
+    if kind == "wait":
+        return "A different decision was required"
+    name = "Mem" if kind == "support" else SHORT[ALLY_NAMES[actor]]
+    label = f"{name} {kind.title()} unavailable"
+    if kind == "ult" and s.energy[actor] < s.units[actor].max_energy:
+        label += f" ({s.energy[actor]:.3f}/{s.units[actor].max_energy:g})"
+    return label
+
+
 def reason(result):
     if result.clear:
         return "Simulated clear"

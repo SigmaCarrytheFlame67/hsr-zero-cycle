@@ -119,6 +119,36 @@ class PlanningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 render(invalid)
 
+    def test_elite_reward_changes_availability_on_the_same_rolls(self):
+        _, path = load(DOCS / "card-186.json")
+        lower, count, blocked = try_path(self.units, 186, path, elite_energy=10)
+        self.assertEqual(count, 22)
+        self.assertEqual(blocked[:2], ("ult", H))
+        self.assertEqual(lower.energy[H], 148.)
+        self.assertFalse(lower.victory)
+        self.assertEqual(verify(self.units, path, 186, 1, elite_energy=10)["wins"], [])
+        self.assertEqual(verify(self.units, path, 186, 1)["wins"], [186])
+        for reward in (10, 15):
+            s, count, blocked = try_path(self.units, 1326, path, elite_energy=reward)
+            self.assertTrue(s.victory)
+            self.assertEqual(count, 50)
+            self.assertIsNone(blocked)
+
+    def test_reward_comparison_keeps_saved_stats_with_the_matching_setting(self):
+        self.assertIn("Himeko Ult unavailable (148.000/150) after 22 inputs",
+                      render("mode=plan186"))
+        page = render("mode=plan186&elite=10")
+        self.assertIn("Route 186 · 22 of 50 commands", page)
+        self.assertIn("Same inputs with 15 Energy per elite · clears", page)
+        self.assertNotIn("Previously cleared 16/10,000", page)
+        self.assertIn("elite=10", page)
+        self.assertIn("Showcase with 15 Energy per elite", render("mode=video&elite=10"))
+        for invalid in ("elite=20", "elite=15&elite=10", "elite="):
+            with self.assertRaises(ValueError):
+                render(invalid)
+        with self.assertRaises(ValueError):
+            MocSim(self.units, elite_energy=11)
+
     def test_search_allows_entry_but_waits_for_assist_damage(self):
         result = checked_search(self.units, 186, finish_assists=True, avoid_rage=True)
         self.assertTrue(result.clear)
