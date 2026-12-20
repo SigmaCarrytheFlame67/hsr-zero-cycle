@@ -128,6 +128,38 @@ def search(units, *, seed, as_buff, width=48, tech_starter=0, use_tech=None,
     return finish(reason="depth limit")
 
 
+def _plan_one(job, **kwargs):
+    units, seed, width, opts = job
+    return search(units, seed=seed, width=width, **opts, **kwargs)
+
+
+def first_plan(units, seeds, width, options, *, stop=lambda: False, report=None, progress=None):
+    """Return the first replayable plan in seed / buff / dimension order.
+
+    Each worker plans against its own RNG stream. Consume in submission
+    order so a faster later win cannot change the selected example.
+    """
+    jobs = [(units, seed, width, opts) for seed in seeds for opts in options]
+    trials = []
+
+    def accept(i, result):
+        trials.append(result)
+        if report:
+            report(i + 1, result, jobs[i][3])
+
+    def single(job):
+        on_layer = (lambda d: progress(d, job[3])) if progress else None
+        return _plan_one(job, should_stop=stop, progress=on_layer)
+
+    completed = U._pmap(_plan_one, jobs, stop, accept=accept, serial_fn=single,
+                        until=lambda r: r["path"] is not None)
+    if trials and trials[-1]["path"] is not None:
+        return "FOUND", trials, jobs[len(trials) - 1][3]
+    if completed is None or not trials or any(r["status"] != "NONE" for r in trials):
+        return "INCOMPLETE", trials, None
+    return "NONE", trials, None
+
+
 def web_search(units, *, payload, buffs, dim_worlds, width, verify_seeds, tech_starter,
                use_tech, forced_hits, emit, should_stop, elapsed, store):
     """Website mode. Stop on a first replayable win. Hold out all verification seeds."""
@@ -136,64 +168,65 @@ def web_search(units, *, payload, buffs, dim_worlds, width, verify_seeds, tech_s
     end = start + max(1, min(10000, int(payload.get("plan_seeds", 32))))
     emit({"type": "status", "msg": f"Looking for a first 0 AV clear on seeds {start}–{end - 1}. "
           f"Fixed SPD, width {width}. Testing new seeds {end}–{end + verify_seeds - 1} separately."})
-    incomplete = False
+    options = [dict(as_buff=buff, tech_starter=tech_starter, use_tech=use_tech,
+                    active_dim_slot=dim, forced_hits=forced_hits)
+               for buff in buffs for dim in dim_worlds]
     last_tick = -1.0
-    attempts = 0
-    for seed in range(start, end):
-        for buff in buffs:
-            for dim in dim_worlds:
-                opts = dict(as_buff=buff, tech_starter=tech_starter, use_tech=use_tech,
-                            active_dim_slot=dim, forced_hits=forced_hits)
 
-                def on_layer(d):
-                    nonlocal last_tick
-                    if elapsed() - last_tick >= .35:
-                        last_tick = elapsed()
-                        emit(dict(type="tick", elapsed=round(elapsed(), 1),
-                                  msg=f"Seed {d['seed']} · {buff} · input {d['depth']} · "
-                                      f"{d['steps']} actions and {d['waits']} passes"))
+    def on_layer(d, opt):
+        nonlocal last_tick
+        if elapsed() - last_tick >= .35:
+            last_tick = elapsed()
+            emit(dict(type="tick", elapsed=round(elapsed(), 1),
+                      msg=f"Seed {d['seed']} · {opt['as_buff']} · input {d['depth']} · "
+                          f"{d['steps']} actions and {d['waits']} passes"))
 
-                result = search(units, seed=seed, width=width, should_stop=should_stop,
-                                progress=on_layer, **opts)
-                attempts += 1
-                path = result["path"]
-                if path is None:
-                    incomplete |= result["status"] == "INCOMPLETE"
-                    if should_stop():
-                        return dict(cleared=False, status="INCOMPLETE", elapsed=round(elapsed(), 1),
-                                    message="Search stopped. No 0 AV clear found so far.")
-                    continue
-                emit(dict(type="status", msg=f"0 AV on seed {seed} after {attempts} searches. "
-                          f"Replayed all {len(path)} decisions. Checking {verify_seeds} fresh seeds."))
-                store.update(pool=[(units, path, buff, dim)], tech_starter=tech_starter,
-                             use_tech=use_tech, max_av=HORIZON, width=width, base_n=1,
-                             verify_seeds=verify_seeds, holdout_start=end, plan_seed=seed)
-                rot = U.rotation_info(store, 0, seed, forced_hits)
-                opening = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
-                opening.settle(HORIZON)
-                rot["first_odds"] = dict(opening.first_odds)
-                if synchronized:
-                    sim = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
-                    store["moves"] = compile_moves(sim, path)
-                    # A flexible policy must reproduce the strict plan on its own seed.
-                    check = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
-                    if list(play(check, store["moves"])) != list(path):
-                        raise RuntimeError("Window mapping changed the planning replay")
-                    emit(dict(type="status", msg="Testing the same moves with flexible passes. "
-                              "The example above is the literal planning run."))
-                records = check_sample(store, forced_hits, should_stop, emit=emit)
-                store["verify_seeds"] = len(records)
-                mc = U._mc_from_records(records, forced_hits, first_seed=end)
-                names = rot["unit_names"]
-                rot.update(rank=1, mc=mc, plan_seed=seed, decisions=path, synchronized=synchronized,
-                           hit_targets=U._extract_hit_targets(rot["steps"], names))
-                res = dict(cleared=True, status="FOUND", encounter="as_pompom_iv", as_buff=buff,
-                           speeds=rot["speeds"], unit_names=names, full_kit_flags=[u.full_kit for u in units],
-                           mc=mc, steps=rot["steps"], rotations=[rot], top_k=1, display_k=1, proofs=[],
-                           verify_seeds=len(records), elapsed=round(elapsed(), 1), plan_seed=seed,
-                           av_used=0, attempts=attempts)
-                emit({"type": "done", "result": res})
-                return res
+    def report(n, result, opt):
+        emit(dict(type="tick", elapsed=round(elapsed(), 1),
+                  msg=f"Checked {n}/{(end - start) * len(options)} · seed {result['seed']} "
+                      f"· {opt['as_buff']} · {result['steps']} actions"))
+
+    status, trials, opts = first_plan(units, range(start, end), width, options,
+                                      stop=should_stop, report=report, progress=on_layer)
+    attempts = len(trials)
+    incomplete = status == "INCOMPLETE"
+    if opts is not None:
+        seed, path = trials[-1]["seed"], trials[-1]["path"]
+        buff, dim = opts["as_buff"], opts["active_dim_slot"]
+        emit(dict(type="status", msg=f"0 AV on seed {seed} after {attempts} searches. "
+                  f"Replayed all {len(path)} decisions. Checking {verify_seeds} fresh seeds."))
+        store.update(pool=[(units, path, buff, dim)], tech_starter=tech_starter,
+                     use_tech=use_tech, max_av=HORIZON, width=width, base_n=1,
+                     verify_seeds=verify_seeds, holdout_start=end, plan_seed=seed)
+        rot = U.rotation_info(store, 0, seed, forced_hits)
+        opening = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
+        opening.settle(HORIZON)
+        rot["first_odds"] = dict(opening.first_odds)
+        if synchronized:
+            sim = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
+            store["moves"] = compile_moves(sim, path)
+            # A flexible policy must reproduce the strict plan on its own seed.
+            check = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
+            if list(play(check, store["moves"])) != list(path):
+                raise RuntimeError("Window mapping changed the planning replay")
+            emit(dict(type="status", msg="Testing the same moves with flexible passes. "
+                      "The example above is the literal planning run."))
+        records = check_sample(store, forced_hits, should_stop, emit=emit)
+        store["verify_seeds"] = len(records)
+        mc = U._mc_from_records(records, forced_hits, first_seed=end)
+        names = rot["unit_names"]
+        rot.update(rank=1, mc=mc, plan_seed=seed, decisions=path, synchronized=synchronized,
+                   hit_targets=U._extract_hit_targets(rot["steps"], names))
+        res = dict(cleared=True, status="FOUND", encounter="as_pompom_iv", as_buff=buff,
+                   speeds=rot["speeds"], unit_names=names, full_kit_flags=[u.full_kit for u in units],
+                   mc=mc, steps=rot["steps"], rotations=[rot], top_k=1, display_k=1, proofs=[],
+                   verify_seeds=len(records), elapsed=round(elapsed(), 1), plan_seed=seed,
+                   av_used=0, attempts=attempts)
+        emit({"type": "done", "result": res})
+        return res
+    if should_stop():
+        return dict(cleared=False, status="INCOMPLETE", elapsed=round(elapsed(), 1),
+                    message="Search stopped. No 0 AV clear found so far.")
     msg = (f"No 0 AV clear found in {attempts} trials. Some branches were pruned. "
            "Try a wider beam or different seeds." if incomplete else
            f"No 0 AV route among the modeled inputs for these {attempts} trials.")
@@ -240,7 +273,7 @@ def check_sample(store, forced, stop, *, emit=None, filtering=False):
         nonlocal updated
         records.extend(rows)
         now = time.perf_counter()
-        if emit and now - updated >= .5:
+        if emit and now - updated >= .5 and len(records) < count:
             updated = now
             emit(dict(type="status", msg=f"Verified {len(records):,}/{count:,} fresh seeds"))
 
@@ -251,6 +284,8 @@ def check_sample(store, forced, stop, *, emit=None, filtering=False):
             accept(i, _sample_chunk(job))
     elif U._pmap(_sample_chunk, jobs, stop, accept=accept) is None and filtering:
         return None
+    if emit:
+        emit(dict(type="status", msg=f"Verified {len(records):,}/{count:,} fresh seeds"))
     return records
 
 
@@ -304,18 +339,21 @@ def main():
     report["account"] = {k: raw[k] for k in U.GLOBAL_KEYS if k in raw}
     start = time.perf_counter()
     end = args.seed_start + args.seeds
-    for seed in range(args.seed_start, end):
-        result = search(units, seed=seed, width=args.width, **opts)
+    def log_trial(n, result, options):
+        print(result["seed"], result["status"], result["reason"], result["steps"],
+              result["elapsed"], flush=True)
+
+    status, trials, _ = first_plan(units, range(args.seed_start, end), args.width,
+                                   [opts], report=log_trial)
+    report["status"] = status
+    for result in trials:
         path = result.pop("path")
         runs.append(result)
-        print(seed, result["status"], result["reason"], result["steps"], result["elapsed"], flush=True)
         if path is not None:
-            report.update(status="FOUND", seed=seed, av_used=0, decisions=path,
+            seed = result["seed"]
+            report.update(seed=seed, av_used=0, decisions=path,
                           timeline=U.replay_timeline(units, path, seed=seed, max_av=HORIZON, **opts))
             print(report["timeline"][-1])
-            break
-    else:
-        report["status"] = "NONE" if all(r["status"] == "NONE" for r in runs) else "INCOMPLETE"
     report["search_seconds"] = round(time.perf_counter() - start, 4)
     if args.verify and report["status"] == "FOUND":
         winners = []

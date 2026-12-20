@@ -17,7 +17,7 @@ from random import Random
 from typing import Callable
 
 from action_priority import ABILITY_KEYS, ABILITY_PRIORITY, SUMMON_ORDER, InsertQueue, cast_order, shares_cb
-from input_windows import describe, count_prompt
+from input_windows import describe, count_prompt, describe_window
 from rangers import Add, spawn as spawn_rangers
 from pommy import (BOSS_HP, BOSS_TOUGH, ANTIBAC_STACKS, ANTIBAC_DR, enhanced_basic,
                    skill_toughness, toughness_multiplier, reduce_toughness)
@@ -2535,6 +2535,7 @@ def replay_steps(sim: UniversalSim, path: list[tuple], max_av: float) -> int:
     sim.settle(max_av)
     idx = 0
     skipped = {}
+    previous, start = None, 0
     while not sim.cleared and not sim.wiped and sim.av < max_av:
         legal = sim.legal_actions()
         if idx >= len(path):
@@ -2546,8 +2547,10 @@ def replay_steps(sim: UniversalSim, path: list[tuple], max_av: float) -> int:
             break
         if sim.record:
             count = count_prompt(skipped, sim, act, legal)
-            occurrence = f" · prompt {count + 1}" if count else ""
-            sim._log(f"[INPUT {idx + 1:02d}] P{sim.phase} · {describe(sim, act)} ({sim.ult_window}{occurrence})")
+            cue = describe_window(sim, count, previous, start)
+            sim._log(f"[INPUT {idx + 1:02d}] P{sim.phase} · {describe(sim, act)} ({cue})")
+            if act[0] != "wait":
+                previous, start = (sim.phase, sim.ult_window), len(sim.timeline)
         sim.step(act)
         sim.settle(max_av)
         idx += 1
@@ -2794,11 +2797,13 @@ def _forced_beam_one(args):
                              forced_hits=forced)
 
 
-def _pmap(fn, items: list, stop: Callable[[], bool], *, accept=None) -> list | None:
+def _pmap(fn, items: list, stop: Callable[[], bool], *, accept=None, until=None,
+          serial_fn=None) -> list | None:
     """Ordered results with a bounded queue and resumable cache updates.
 
     Spawn requires an importable __main__. REPLs and stdin use the same
-    algorithm on the calling thread.
+    algorithm on the calling thread. An optional first match stops the
+    ordered stream and limits speculative work to one job per worker.
     """
     import __main__
     import concurrent.futures
@@ -2812,9 +2817,9 @@ def _pmap(fn, items: list, stop: Callable[[], bool], *, accept=None) -> list | N
             if stop():
                 return None
             if serial:
-                result = fn(item)
+                result = (serial_fn or fn)(item)
             else:
-                while nxt < min(len(items), i + 2 * WORKERS):
+                while nxt < min(len(items), i + (1 if until else 2) * WORKERS):
                     pending[nxt] = _proc_pool().submit(fn, items[nxt])
                     nxt += 1
                 while not concurrent.futures.wait([pending[i]], timeout=0.15).done:
@@ -2825,6 +2830,8 @@ def _pmap(fn, items: list, stop: Callable[[], bool], *, accept=None) -> list | N
                 accept(i, result)
             else:
                 results.append(result)
+            if until and until(result):
+                break
     finally:
         for fut in pending.values():
             fut.cancel()

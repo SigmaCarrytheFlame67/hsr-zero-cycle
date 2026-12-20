@@ -44,6 +44,22 @@ def describe(sim, action):
     return f"{name} {kind.title()}{sim._target_label(arg, actor)}"
 
 
+def describe_window(sim, count, previous, start):
+    """Explain the observed cue on *this* replay, even if strict passes moved it.
+
+    A request is not an attack. Count only resolved Pommy attacks between
+    consecutive player inputs. Never read the future or change the policy.
+    """
+    label = sim.ult_window
+    if label == "after pommy":
+        shots = sum("[POMMY] Alloy Pommy EB" in line for line in sim.timeline[start:])
+        if shots > 1:
+            label = f"after {shots} Pommy attacks"
+        elif not shots and previous == (sim.phase, label):
+            label = "immediately again"
+    return label + (f" · prompt {count + 1}" if count else "")
+
+
 @dataclass(frozen=True)
 class Move:
     action: tuple

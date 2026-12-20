@@ -123,6 +123,14 @@ class BatchReplayTest(unittest.TestCase):
         steps = U.replay_timeline(self.team, self.path, seed=self.winner, **self.options)
         self.assertTrue(any("pommy request · prompt 2" in x for x in steps))
 
+    def test_strict_passes_can_move_the_cue_across_both_attacks(self):
+        steps = U.replay_timeline(self.team, self.path, seed=48, **self.options)
+        presses = [r for r in steps if "[INPUT " in r and "Hold Ultimates" not in r]
+        self.assertEqual(len(presses), 18)
+        self.assertIn("after 2 Pommy attacks", presses[15])
+        self.assertIn("immediately again", presses[16])
+        self.assertIn("[VICTORY]", steps[-1])
+
     def test_holdout_is_ordered_and_stops_without_changing_denominator(self):
         import zero_search as Z
         config = dict(pool=[(self.team, self.path, "banana", -1)], tech_starter=0,

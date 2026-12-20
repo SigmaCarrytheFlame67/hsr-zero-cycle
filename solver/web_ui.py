@@ -741,8 +741,8 @@ function visibleReplay(steps, inputs, debug) {
       const isUlt = /\bUlt\b/.test(m[2]);
       let move = m[2].replace(/\bUlt\b/, '').replace(/  +/g, ' ')
         .replace(/\b(Basic|Skill|Eba)\b/, x => x.toUpperCase())
-        .replace(/ \(start of [^()]*'s turn \(before action\)\)$/, isUlt ? ' (before action)' : '')
-        .replace(/ \(start of [^()]*'s pearl extra turn\)$/, ' (pearl extra turn)')
+        .replace(/ \(start of ([^()]*)'s turn \(before action\)\)$/, isUlt ? ' (before $1 acts)' : ' (regular turn)')
+        .replace(/ \(start of [^()]*'s pearl extra turn\)$/, ' (Pearl extra turn)')
         .replace(/ \(after [^()]*'s action \(between turns\)\)$/, ' (between turns)')
         .replace('input before e1 request', 'queue before Evanescia E1')
         .replace('input before instant request', 'queue before Aha Instant')

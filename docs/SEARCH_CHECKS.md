@@ -4,6 +4,8 @@
 
 This route diverges from the video. Its second phase uses Pearl's Ultimate on Aha, who selects Evanescia on both the extra and regular turns. After Evanescia's regular Skill, hold through the first Pommy request and the intervening E1 request. Queue her Ultimate at the **second** Pommy prompt. Firing on the first prompt loses the example.
 
+**Watch the cue on the selected seed.** When a strict replay keeps exactly the same number of passes, the same input can land in a different window. On fresh seed 48, Master Fox fires before the first Pommy prompt. Let both Pommy attacks resolve, press Evanescia's Ultimate, then use it again immediately. On 21 and 66, press between attacks as above. The website's Inputs only view distinguishes these cases. Match windows follows the selected timing policy instead of counting all passes.
+
 ## Test one roll at a time
 
 The original planning range was 1–32. We found the route on 21 without supplying a rotation. Repeating literally on seeds 33–532 yielded 13/500. We used seeds 533–3,532 to diagnose repeated prompts, then evaluated both policies on a separate 10,000 seeds, 3,533–13,532. The policies share those seeds. None of the measured percentages are a guarantee about the game.
@@ -36,6 +38,12 @@ python tools/stage_check.py
 A strict replay ends at the first unavailable action, target or pass. The window policy keeps the same actions and targets and can vary the number of declined Ultimate prompts. It distinguishes repeated chances to press the same Ultimate in the same context. An early KO counts even when later inputs become unnecessary.
 
 ## Where the time goes
+
+First 0 AV tries independent seeds in parallel. Results are read in seed, buff and dimension order, so the fastest worker cannot displace an earlier clear. For the default team at width 48, one six-worker CLI run spent 12.78 seconds planning compared with 26.42 in the [saved serial run](replay/blind.json). All 21 trial action counts and all 34 decisions matched. These are individual measurements on one machine, excluding the cost of testing fresh seeds. A slower machine or rarer winning seed can take substantially longer.
+
+```bash
+python solver/zero_search.py --seeds 32 --width 48 --out trial.json
+```
 
 For one fixed team, buff, setup and seed, [batch verification](../solver/verify_batch.py) runs identical opening moves once. At the first choice that differs, the simulation clones all mutable state including the random generator. Distinct seeds and builds always start separately. The raw records include the AV result, wipe, first four target rolls and total number of single-target hits.
 
