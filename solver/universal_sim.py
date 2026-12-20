@@ -112,6 +112,8 @@ class UnitSpec:
         cavs, plns = roster.all_relic_sets()
         cav = next((x for x in cavs if x["id"] == str(raw["cavern_id"])), cavs[0])
         pln = next((x for x in plns if x["id"] == str(raw["planar_id"])), plns[0])
+        if str(raw["planar_id"]) == "mixed":
+            pln = {"name": "Mixed planars", "id": "mixed"}
 
         sup = max(1, min(5, int(raw.get("superimposition", 1))))
         eid = max(0, min(6, int(raw.get("eidolon", 0))))

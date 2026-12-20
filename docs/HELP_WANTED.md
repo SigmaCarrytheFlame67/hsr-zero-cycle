@@ -12,6 +12,7 @@
 | When does Certified Banger expire? | Use two regular Evanescia turns with a Pearl extra turn between them. Compare queuing the Ultimate during the second Skill with waiting for the next actor's prompt. | Held stacks before the Skill, during the queued Ultimate and at the next prompt. Include the Eidolon. |
 | Which enemy kill pays Energy? | Kill a single Daybreak with a bounce or follow-up. Repeat with an enemy that refills its HP bar first. | Attacker and victim, Energy before and after, remaining enemies and Pommy charge. |
 | Can Hoolay's sequence branch? | Record both waves of 4.7 MoC 12, including a failed run. Keep a second attempt if a different character is targeted. | Turbulence, AV, enemy skill names, summons, Moon Rage and phase transitions. |
+| Is the equipment from the same attempt? | Capture the raw stats and pieces immediately before or after a recorded run. [Tingyun in this Hoolay clear](moc/README.md#the-end-card-puts-tingyun-ahead-of-trailblazer) is a useful example. | HP, SPD, DEF, hands, set effects and any speed buffs. The end card and combat HUD can disagree enough to swap turns. |
 
 Please include the patch, mode, difficulty, buff, team order, Eidolons, Light Cones, relevant sets and any off-team passives. Use displayed stats when the decimals are unknown. Do not infer a precise input time from the start of an animation.
 

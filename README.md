@@ -24,6 +24,8 @@ The example uses Evanescia, Yao Guang, Aeon ★ Aha and Pearl against **4.7 Apoc
 
 ## Check a result
 
+For Memory of Chaos, see [the blind Hoolay reconstruction](docs/moc/README.md). Run `python tools/moc_gear.py` to compare the 24 equipment pieces in the recording against the combat HUD. The [stage data](docs/MOC_DATA.md) and the gear hypothesis can be tested independently.
+
 The [opening hit experiment](docs/SEARCH_CHECKS.md) tests the same candidate on 10,000 more seeds under two input policies. It explains Yao Guang's Energy threshold, Aha's two Skills and the second Pommy prompt.
 
 ```bash

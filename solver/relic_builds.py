@@ -169,6 +169,8 @@ def _static_props(unit):
     props[CR] += c["base_stats"]["crit_rate"]
     props[CD] += c["base_stats"]["crit_dmg"]
     for sid in (unit.cavern_id, unit.planar_id):
+        if sid == "mixed":
+            continue
         for tier in roster._table("relic_sets")[sid]["properties"]:
             for row in tier:
                 props[row["type"]] += row["value"]
