@@ -18,6 +18,7 @@ import queue
 import threading
 import uuid
 import webbrowser
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import roster
@@ -106,15 +107,47 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .slot-flags { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
   .slot-flags label { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }
   .filter-inp { width: 100%; font-size: 11px; padding: 4px 6px; margin-bottom: 2px; }
+  .shortcuts { display:flex; align-items:center; flex-wrap:wrap; gap:14px; }
+  .shortcuts a, .shortcuts button { color:#b1c5ff; font-size:13px; }
+  .shortcuts button { background:#212c4c; border:1px solid #425785; padding:8px 12px; font-weight:600; border-radius:6px; cursor:pointer; }
+  .shortcuts button:hover { background:#2d3c66; }
+  .hint { font-size:13px; line-height:1.55; color:#bac8e2; }
+  .hint strong { color:#8ce4cc; }
+  .panel, .card, main, .field { min-width:0; }
+  .controls select, .controls label { max-width:100%; }
+  .steps { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .kpis .v { overflow-wrap:anywhere; }
+  @media(max-width:680px){ .team-grid, .output-wrap {grid-template-columns:minmax(0,1fr)} .kpis {grid-template-columns:repeat(2,1fr)} main, .controls, header {padding:12px} }
+  .gear-controls { display:flex; gap:10px 16px; align-items:end; flex-wrap:wrap; }
+  .gear-controls .ctl { flex:0 1 auto; }
+  .gear-info { font-size:12px; line-height:1.5; color:var(--muted); }
+  .gear-block { margin:10px 0; padding:12px; border-radius:10px; border:1px solid var(--border); }
+  .gear-block[hidden], .gear-controls[hidden] { display:none; }
+  .gear-panel { margin-top:8px; }
+  .gear-panel summary { padding:6px 0; cursor:pointer; font-weight:600; font-size:12px; }
+  .gear-panel .grid { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); }
+  .gear-piece { background:rgba(100,116,139,.09); border-radius:7px; padding:8px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .gear-row { display:flex; justify-content:space-between; gap:8px; margin:4px 0; }
+  .gear-row small { display:block; color:var(--muted); line-height:1.45; }
+  .gear-row.spd { color:#93c5fd; font-weight:600; }
+  .gear-row.filler { color:var(--muted); }
+  .gear-prefs { margin-top:8px; font-size:12px; }
+  .gear-prefs summary { cursor:pointer; }
+  .gear-prefs .stats-grid { grid-template-columns:1fr 1fr; }
+  .gear-prefs select { width:100%; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>HSR 4.7 Cold-Start Bilevel Optimizer</h1>
+    <h1>HSR 4.7 · King Pom-Pom IV</h1>
     <div class="sub" id="db-counts">Loading 4.7 database...</div>
   </div>
-  <div class="sub">Press <span class="kbd">Enter</span> anywhere to run the optimizer</div>
+  <div class="shortcuts">
+    <a href="/original" target="_blank" rel="noopener">Original rotation ↗</a>
+    <a href="/reference" target="_blank" rel="noopener">Video combat log ↗</a>
+    <button type="button" id="eva-demo" disabled>Reset Evanescia 0 AV preset</button>
+  </div>
 </header>
 
 <div class="controls">
@@ -133,18 +166,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <label class="ctl">
     Speed Mode
     <select id="speed_mode">
-      <option value="auto_all" selected>Auto (Algorithm Decides All Speeds)</option>
+      <option value="auto_all">Auto (Algorithm Decides All Speeds)</option>
       <option value="custom">Custom / Per-Slot Auto</option>
-      <option value="fixed">Fixed Panel SPD</option>
+      <option value="fixed" selected>Fixed Panel SPD</option>
     </select>
   </label>
   <label class="ctl">
     Beam Width
-    <input id="beam_width" type="number" value="32" min="8" max="64" style="width:74px" />
+    <input id="beam_width" type="number" value="48" min="8" max="64" style="width:74px" />
   </label>
   <label class="ctl">
     Verify Seeds
-    <input id="verify_seeds" type="number" value="100" min="20" max="300" style="width:82px" />
+    <input id="verify_seeds" type="number" value="500" min="20" max="2500" style="width:82px" />
   </label>
   <label class="ctl">
     Top Clears
@@ -160,21 +193,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </span>
   </label>
   <label class="ctl">
-    Substat Budget
+    Useful rolls per unit
     <select id="max_subs" style="width:136px">
-      <option value="30">30 subs (Modest)</option>
-      <option value="35">35 subs (Realistic)</option>
-      <option value="40" selected>40 subs (High)</option>
-      <option value="45">45 subs (God-tier)</option>
-      <option value="50">50 subs (Theoretical)</option>
+      <option value="30">Up to 30</option>
+      <option value="35">Up to 35</option>
+      <option value="40" selected>Up to 40</option>
+      <option value="45">Up to 45</option>
+      <option value="50">Up to 50</option>
+      <option value="54">Up to 54</option>
     </select>
   </label>
   <label class="ctl" title="Beam is fast but keeps only the best Beam Width states at each step, so nothing it finds is proven best. Exhaustive then tries every action sequence on the best build for each proof seed and reports PROVEN, NONE, or INCOMPLETE if it runs out of time.">
     Search Mode
     <select id="search_mode" style="width:150px">
-      <option value="beam" selected>Beam (fast, unproven)</option>
+      <option value="zero" selected>First 0 AV clear</option>
+      <option value="beam">Beam (fast, unproven)</option>
       <option value="exhaustive">Beam + Exhaustive proof</option>
     </select>
+  </label>
+  <label class="ctl zero-ctl" style="display:none" title="Exact uses every recorded pass. Match windows keeps all moves and targets, and waits for the same type of Ultimate prompt.">Verification timing
+    <select id="timing"><option value="fixed">Exact inputs</option><option value="window">Match windows</option></select>
+  </label>
+  <label class="ctl zero-ctl" style="display:none">First seed
+    <input id="seed_start" type="number" min="0" value="1" style="width:76px">
+  </label>
+  <label class="ctl zero-ctl" style="display:none">Seeds to search
+    <input id="plan_seeds" type="number" min="1" max="500" value="32" style="width:76px">
   </label>
   <label class="ctl proof-ctl" style="display:none" title="Seeds 1..N. A proof is for one seed's RNG stream: the best exact route on that seed.">
     Proof Seeds
@@ -184,13 +228,47 @@ HTML_PAGE = r"""<!DOCTYPE html>
     Proof Time/Seed (s)
     <input id="proof_time" type="number" value="60" min="5" max="3600" style="width:72px" />
   </label>
-  <button class="run-btn" id="run-btn">Run Bilevel Search <span class="kbd">Enter</span></button>
+  <button class="run-btn" id="run-btn">Run search <span class="kbd">Enter</span></button>
   <button class="pause-btn" id="pause-btn" title="Pause the search; Resume picks up where it left off">Pause</button>
   <button class="stop-btn" id="stop-btn" title="Stop now and keep the best clears found so far">Stop</button>
 </div>
 
 <main>
+  <div class="hint" id="global-passives">
+    <strong>Off-team passives</strong>
+    <label><input type="checkbox" id="global_castorice"> Castorice · Mooncocoon</label>
+    <label><input type="checkbox" id="global_sw"> Silver Wolf LV.999 · Firewall</label>
+    <label><input type="checkbox" id="global_aha"> Aeon ★ Aha · Instant SPD</label>
+    <label id="global-aha-details" hidden>Aha's base SPD
+      <select id="global_aha_base_spd">
+        <option value="94">94 · No signature</option>
+        <option value="106">106 · S1</option>
+        <option value="108">108 · S2</option>
+        <option value="110">110 · S3</option>
+        <option value="112">112 · S4</option>
+        <option value="114">114 · S5</option>
+      </select>
+    </label>
+    <span class="sub">Characters on the team always supply their own passive.</span>
+  </div>
+  <div class="hint" id="zero-note" hidden><strong>Fixed build · 0 AV</strong> &nbsp; Search stops at the first win. The timeline shows that seed. The clear rate uses fresh seeds. Match windows lets the number of passes change while keeping the same moves and targets. A missed search can still have a solution.</div>
   <div class="team-grid" id="team-grid"></div>
+  <section class="gear-block" id="gear-settings" hidden>
+    <div class="gear-controls">
+      <label class="ctl">Initial lines
+        <select id="initial_substats"><option value="4">4 per piece</option><option value="3">3 per piece</option></select>
+      </label>
+      <label class="ctl">SPD rolls
+        <select id="speed_tier"><option value="-1">Any legal mix</option><option value="0">2.0</option><option value="1">2.3</option><option value="2">2.6</option></select>
+      </label>
+      <label class="ctl">Other useful rolls
+        <select id="substat_tier"><option value="0">Low</option><option value="1" selected>Mid</option><option value="2">High</option></select>
+      </label>
+      <button type="button" class="btn" id="preview-gear">Preview six pieces</button>
+    </div>
+    <p class="gear-info">Auto slots use your stats as targets. Every trial equips six +15 five-star pieces and recalculates the panel. SPD boots cannot roll SPD. A four-line start allows up to six rolls of one stat, a three-line start up to five. Fixed slots keep their entered panels.</p>
+    <div id="preview-pieces" aria-live="polite"></div>
+  </section>
   <div class="spd-disclaimer" id="spd-disclaimer">
     <strong>Decimal SPD Note:</strong> In-game stat screens round SPD <em>down</em> to a whole number (e.g., two units both displaying <strong>167</strong> may actually be <strong>167.2</strong> vs <strong>167.3</strong>, changing turn order and exact AV breakpoints). For accurate Fixed SPD runs, check your characters' exact decimal SPD on a tool like <a href="https://fribbels.github.io/hsr-optimizer" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;">Fribbels HSR Optimizer</a> and enter the decimal values directly.
   </div>
@@ -207,14 +285,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="log" id="log">Ready. Select your team, light cones, relic & planar sets, then press Enter.</div>
     </div>
     <div class="panel">
-      <h2>Discovered Optimal Result</h2>
+      <h2>Rotation &amp; replay <label class="sub"><input type="checkbox" id="only-inputs"> Inputs only</label>
+        <label class="sub"><input type="checkbox" id="debug-log"> Debug</label></h2>
       <div class="kpis" id="kpis">
-        <div class="kpi"><div class="v" id="k-av10">—</div><div class="k">≥10% Remaining AV</div></div>
-        <div class="kpi"><div class="v" id="k-rate">—</div><div class="k">Rate at Target</div></div>
-        <div class="kpi"><div class="v" id="k-med">—</div><div class="k">Median AV</div></div>
-        <div class="kpi"><div class="v" id="k-buff">—</div><div class="k">Best Buff</div></div>
+        <div class="kpi"><div class="v" id="k-av10">—</div><div class="k">Best remaining AV</div></div>
+        <div class="kpi"><div class="v" id="k-rate">—</div><div class="k">Clear rate</div></div>
+        <div class="kpi"><div class="v" id="k-med">—</div><div class="k">Median remaining AV</div></div>
+        <div class="kpi"><div class="v" id="k-buff">—</div><div class="k">Stage buff</div></div>
       </div>
-      <div class="sub" id="k-speeds" style="margin-bottom:8px;">Optimal Panel SPD: —</div>
+      <div class="sub" id="k-speeds" style="margin-bottom:8px;">Panel SPD: —</div>
+      <div id="result-pieces"></div>
       <div class="rng-bar" id="rng-bar"></div>
       <div class="sub" id="rng-note" style="margin:-4px 0 8px;font-size:12px;"></div>
       <div class="rot-tabs" id="rot-tabs"></div>
@@ -254,7 +334,7 @@ function buildCards() {
   const readyCount = DB.characters.filter(c => c.full_kit).length;
   const charLabel = c => c.full_kit
     ? `${c.name} (${c.element} · ${c.path}) ★`
-    : `${c.name} (${c.element} · ${c.path}) [Unavailable — No Full Kit]`;
+    : `${c.name} (${c.element} · ${c.path}) [Unavailable]`;
   const charDisabled = c => !c.full_kit;
   const coneLabel = lc => `${lc.name} (${lc.rarity}★ ${lc.path})${lc.full_kit ? ' ★' : ''}`;
   const setLabel = s => `${s.name}${s.full_kit ? ' ★' : ''}`;
@@ -284,7 +364,7 @@ function buildCards() {
       </div>
       <div class="row">
         <div class="field">
-          Light Cone (172)
+          Light Cone (172) <span class="sub" title="A star after the Path marks dedicated passive logic. Conditional effects still need testing.">★ passive logic</span>
           <input class="filter-inp" placeholder="Filter light cone..." data-filter="cone-${i}" />
           <select id="cone-${i}">${optHtml(DB.light_cones, coneLabel)}</select>
         </div>
@@ -304,7 +384,7 @@ function buildCards() {
       <div class="stats-grid">
         <div class="field" id="spd-wrap-${i}">
           <span style="display:flex;justify-content:space-between;align-items:center;">SPD <label style="display:flex;gap:2px;align-items:center;cursor:pointer;color:var(--accent);font-size:10px;"><input id="auto-spd-${i}" type="checkbox" checked />Auto</label></span>
-          <input id="spd-${i}" type="number" step="0.01" placeholder="Auto" disabled />
+          <input id="spd-${i}" type="number" step="0.001" placeholder="Auto" disabled />
         </div>
         <div class="field">CR%<input id="cr-${i}" type="number" step="0.1" /></div>
         <div class="field">CD%<input id="cd-${i}" type="number" step="0.1" /></div>
@@ -314,6 +394,19 @@ function buildCards() {
         <div class="field">DMG%<input id="dmg-${i}" type="number" step="0.1" /></div>
         <div class="field">ERR%<input id="err-${i}" type="number" step="0.1" /></div>
       </div>
+      <details class="gear-prefs" id="gear-locks-${i}" hidden>
+        <summary>Auto SPD and main stats</summary>
+        <div class="stats-grid">
+          <label class="field">SPD target<input id="goal-${i}" type="number" min="1" step="0.001" placeholder="Preset" /></label>
+          ${['feet','body','sphere','rope'].map(piece => {
+            const available = {feet:['SPD'], body:['CR','CD','EHR','Heal'], sphere:['Element'], rope:['ERR','BE']};
+            return '<label class="field">' + piece[0].toUpperCase() + piece.slice(1) +
+              '<select id="main-' + piece + '-' + i + '"><option value="auto">Auto</option>' +
+              [...available[piece], 'ATK%', 'HP%', 'DEF%'].map(x =>
+                  '<option value="' + x.toLowerCase() + '">' + x + '</option>').join('') + '</select></label>';
+          }).join('')}
+        </div>
+      </details>
     `;
     grid.appendChild(card);
 
@@ -339,12 +432,17 @@ function buildCards() {
 function syncSlotSpeedUI(i) {
   const chk = document.getElementById(`auto-spd-${i}`);
   const inp = document.getElementById(`spd-${i}`);
-  chk.disabled = false;
+  chk.disabled = document.getElementById('search_mode').value === 'zero';
   inp.disabled = chk.checked;
+  document.getElementById(`gear-locks-${i}`).hidden = !chk.checked;
+  const hasAuto = [0,1,2,3].some(j => document.getElementById(`auto-spd-${j}`)?.checked);
+  document.getElementById('gear-settings').hidden = !hasAuto;
+  document.getElementById('max_subs').closest('label').style.display = hasAuto ? '' : 'none';
   if (chk.checked) {
     if (inp.value) inp.dataset.saved = inp.value;
     inp.value = '';
     inp.placeholder = 'Auto';
+    document.getElementById(`goal-${i}`).placeholder = inp.dataset.saved || 'Preset';
   } else {
     if (!inp.value && inp.dataset.saved) inp.value = inp.dataset.saved;
     inp.placeholder = 'SPD';
@@ -375,7 +473,7 @@ function onCharChange(i) {
   const c = DB.characters.find(x => x.id === cid);
   if (!c) return;
   const b = document.getElementById(`badge-${i}`);
-  b.textContent = c.full_kit ? 'Full Kit' : 'Data-Driven';
+  b.textContent = c.full_kit ? 'Modeled' : 'Unavailable';
   b.className = 'badge ' + (c.full_kit ? 'full' : 'gen');
   const spdInp = document.getElementById(`spd-${i}`);
   spdInp.dataset.saved = c.default_panel.spd;
@@ -396,6 +494,11 @@ function applyPreset(idx) {
   if (!p) return;
   document.getElementById('encounter').value = p.encounter;
   document.getElementById('as_buff').value = p.as_buff;
+  for (const key of ['global_castorice', 'global_sw', 'global_aha']) {
+    document.getElementById(key).checked = Boolean(p[key]);
+  }
+  document.getElementById('global_aha_base_spd').value = p.global_aha_base_spd ?? 94;
+  updatePassives();
   p.units.forEach((u, i) => {
     document.getElementById(`char-${i}`).value = u.char_id;
     onCharChange(i);
@@ -418,6 +521,65 @@ function applyPreset(idx) {
   });
 }
 
+function updatePassives() {
+  document.getElementById('global-aha-details').hidden = !document.getElementById('global_aha').checked;
+}
+document.getElementById('global_aha').addEventListener('change', updatePassives);
+
+function gearText(text) {
+  const el = document.createElement('span');
+  el.textContent = text;
+  return el.innerHTML;
+}
+
+function renderGear(id, builds, preview=false) {
+  const pane = document.getElementById(id);
+  pane.replaceChildren();
+  if (!builds?.some(Boolean)) return;
+  const fmt = (n, digits=3) => String(Number(n.toFixed(digits)));
+  builds.forEach((build, slot) => {
+    if (!build) return;
+    const details = document.createElement('details');
+    details.className = 'gear-panel';
+    details.open = preview && !pane.childElementCount;
+    const panel = build.panel;
+    const stats = ['ATK ' + fmt(panel.atk, 1), 'HP ' + fmt(panel.hp, 1), 'DEF ' + fmt(panel.defense, 1),
+      ...Object.entries({cr:'CR',cd:'CD',dmg_bonus:'DMG',err:'ERR',ehr:'EHR',res:'RES',be:'BE',healing:'Healing'})
+        .map(([key, name]) => name + ' ' + fmt(100 * panel[key], 4) + '%')];
+    details.innerHTML = '<summary>' + (slot + 1) + '. ' + gearText(build.name) + ' · ' + fmt(build.spd) +
+      ' SPD · ' + build.speed_rolls + ' SPD rolls · ' + build.useful + '/' + build.budget + ' useful · ' +
+      build.total + ' total</summary><div class="gear-info">' + gearText(build.cavern) + ' + ' + gearText(build.planar) +
+      '<br>' + stats.join(' · ') + '<br>Budgeted stats include ' + build.counted.map(gearText).join(', ') +
+      '. Dim lines are other rolls. All lines affect the panel.</div><div class="grid">' +
+      build.pieces.map(p => '<article class="gear-piece"><strong>' + gearText(p.slot) + ' · ' +
+        gearText(p.main) + ' ' + gearText(p.main_text) + '</strong><div class="gear-info">' + p.initial +
+        ' initial lines · ' + p.rolls + ' rolls</div>' + p.lines.map(line => {
+          const cls = line.key === 'SpeedDelta' ? 'spd' : line.counted ? '' : 'filler';
+          return '<div class="gear-row ' + cls + '"><span>' + gearText(line.name) + ' ×' + line.count +
+            '<small>' + line.values.map(gearText).join(' + ') + '</small></span><span>' +
+            gearText(line.text) + '</span></div>';
+        }).join('') + '</article>').join('') + '</div>';
+    pane.appendChild(details);
+  });
+}
+
+async function previewGear() {
+  const button = document.getElementById('preview-gear');
+  const pane = document.getElementById('preview-pieces');
+  const payload = JSON.stringify(collectPayload());
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/relics', {method:'POST', headers:{'Content-Type':'application/json'}, body:payload});
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    if (JSON.stringify(collectPayload()) === payload) renderGear('preview-pieces', data.relic_builds, true);
+  } catch (err) {
+    pane.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function collectPayload() {
   const mode = document.getElementById('speed_mode').value;
   const units = [];
@@ -432,6 +594,10 @@ function collectPayload() {
       cavern_id: document.getElementById(`cav-${i}`).value,
       planar_id: document.getElementById(`pln-${i}`).value,
       auto_spd: isAuto,
+      spd_target: isAuto ? Number(document.getElementById(`goal-${i}`).value ||
+        document.getElementById(`spd-${i}`).dataset.saved) || null : null,
+      relic_mains: Object.fromEntries(['feet', 'body', 'sphere', 'rope'].map(piece =>
+        [piece, document.getElementById(`main-${piece}-${i}`).value])),
       spd: isAuto ? null : parseFloat(rawSpd),
       cr: parseFloat(document.getElementById(`cr-${i}`).value),
       cd: parseFloat(document.getElementById(`cd-${i}`).value),
@@ -452,6 +618,10 @@ function collectPayload() {
   return {
     encounter: document.getElementById('encounter').value,
     as_buff: document.getElementById('as_buff').value,
+    global_aha: document.getElementById('global_aha').checked,
+    global_aha_base_spd: Number(document.getElementById('global_aha_base_spd').value),
+    global_sw: document.getElementById('global_sw').checked,
+    global_castorice: document.getElementById('global_castorice').checked,
     tech_starter: techStarter,
     speed_mode: mode,
     optimize_speeds: mode !== 'fixed',
@@ -459,7 +629,13 @@ function collectPayload() {
     verify_seeds: parseInt(document.getElementById('verify_seeds').value, 10),
     top_k: topK,
     max_subs: parseFloat(document.getElementById('max_subs').value),
+    initial_substats: Number(document.getElementById('initial_substats').value),
+    substat_tier: Number(document.getElementById('substat_tier').value),
+    speed_tier: Number(document.getElementById('speed_tier').value),
     search_mode: document.getElementById('search_mode').value,
+    timing: document.getElementById('timing').value,
+    seed_start: parseInt(document.getElementById('seed_start').value, 10) || 0,
+    plan_seeds: parseInt(document.getElementById('plan_seeds').value, 10) || 32,
     proof_seeds: parseInt(document.getElementById('proof_seeds').value, 10) || 4,
     proof_time: parseFloat(document.getElementById('proof_time').value) || 60,
     units,
@@ -535,7 +711,46 @@ function stopStopwatch(finalLabel) {
   document.getElementById('sw-dot').classList.remove('live');
   document.getElementById('sw-time').textContent = `${finalLabel} (${f})`;
   document.getElementById('tick-line').textContent = '';
-  document.getElementById('run-btn').innerHTML = 'Run Bilevel Search <span class="kbd">Enter</span>';
+  document.getElementById('run-btn').innerHTML = 'Run search <span class="kbd">Enter</span>';
+}
+
+// The ordinary log describes resolved actions, as in the original website.
+// The input view describes the timing of button presses, even if a queued
+// Ultimate plays later. The unabridged event stream remains available.
+function visibleReplay(steps, inputs, debug) {
+  if (debug) return steps;
+  const shown = [];
+  for (const row of steps) {
+    if (/^Loading|\[DIVERGENCE\]|\[VICTORY\]|=== PHASE/.test(row)) {
+      shown.push(row);
+      continue;
+    }
+    if (inputs) {
+      const m = row.match(/^(\[AV [^\]]+\] )\[INPUT \d+\] P\d+ · (.*)$/);
+      if (!m || m[2].startsWith('Hold Ultimates')) continue;
+      const isUlt = /\bUlt\b/.test(m[2]);
+      let move = m[2].replace(/\bUlt\b/, '').replace(/  +/g, ' ')
+        .replace(/\b(Basic|Skill|Eba)\b/, x => x.toUpperCase())
+        .replace(/ \(start of [^()]*'s turn \(before action\)\)$/, isUlt ? ' (before action)' : '')
+        .replace(/ \(start of [^()]*'s pearl extra turn\)$/, ' (pearl extra turn)')
+        .replace(/ \(after [^()]*'s action \(between turns\)\)$/, ' (between turns)')
+        .replace('input before e1 request', 'queue before Evanescia E1')
+        .replace('input before instant request', 'queue before Aha Instant')
+        .replace('input before pearl request', 'queue before Pearl extra turn')
+        .replace('input before pommy request', 'queue before Pommy')
+        .replace('after e1)', 'after Evanescia E1)')
+        .replace('after pommy)', 'after Pommy)')
+        .replace('after instant)', 'after Aha Instant)');
+      shown.push(m[1] + (isUlt ? '[ULT] ' : '[TURN] ') + move.trim());
+      continue;
+    }
+    if (/\[(RNG|QUEUE|START|END|INPUT(?: \d+)?)\]/.test(row)) continue;
+    if (row.includes('[AHA]') && !row.includes('Aha Instant')) continue;
+    if (/\[PROC\] (Ult snapshot|Overflow refund)/.test(row)) continue;
+    if (/\[ADD\] .*(field removed|Voracity|defeated by)/.test(row)) continue;
+    shown.push(row);
+  }
+  return shown;
 }
 
 function renderRotation(idx) {
@@ -544,16 +759,27 @@ function renderRotation(idx) {
   if (!entry) return;
   const rot = entry.rot, st = entry.st;
   const filtered = st.n !== null && st.n !== undefined;
-  document.getElementById('k-av10').textContent = filtered ? st.av10 : rot.mc.av10;
-  document.getElementById('k-rate').textContent = filtered ? `${st.clears}/${st.n} clear` : rot.mc.rate10 + '%';
-  document.getElementById('k-med').textContent = filtered ? st.median : rot.mc.median;
+  const planning = rot.plan_seed != null && !filtered;
+  const best = filtered ? (st.example ? 2000 : st.best) : (planning ? 2000 : rot.mc.best);
+  const atZero = planning || (filtered ? st.zero > 0 || st.example : rot.mc.zero_clears > 0);
+  const sampleCount = filtered ? st.n : rot.mc.seed_rems.length;
+  const zeroCount = filtered ? st.zero : (rot.mc.zero_clears ?? 0);
+  document.getElementById('k-av10').textContent = best > 0 ? best.toFixed(1) : '—';
+  document.getElementById('k-rate').textContent = filtered ? `${st.clears}/${st.n}` : `${rot.mc.clears}/${rot.mc.seed_rems.length}`;
+  const median = filtered ? st.median : rot.mc.median;
+  document.getElementById('k-med').textContent = median > 0 ? median : 'No clear';
   document.getElementById('k-buff').textContent = rot.as_buff.toUpperCase();
   document.getElementById('k-speeds').textContent =
-    'Optimal Panel SPD: ' + rot.unit_names.map((n, i) => {
-      const subTxt = (rot.unit_subs && rot.unit_subs[i] != null) ? ` (~${rot.unit_subs[i]} subs)` : '';
+    'Panel SPD: ' + rot.unit_names.map((n, i) => {
+      const build = rot.relic_builds?.[i];
+      const subTxt = build ? ` (${build.speed_rolls} SPD rolls · ${build.useful} useful)` : '';
       return `${n} ${rot.speeds[i]}${subTxt}`;
     }).join(' | ') + (rot.mc.wipe_rate > 0 ? `  [Wipe rate: ${rot.mc.wipe_rate}%]` : '');
-  const want = filtered ? st.seed : rot.mc.sample_seed;
+  renderGear('result-pieces', rot.relic_builds);
+  const want = filtered ? st.seed : (rot.plan_seed ?? rot.mc.sample_seed);
+  const header = planning ? `[0 AV · seed ${want} · ${rot.decisions.length} decisions including passes]  ${rot.mc.clear_rate}% on fresh seeds ${rot.mc.first_seed}–${rot.mc.first_seed + rot.mc.seed_rems.length - 1} (${rot.synchronized ? "matching windows" : "exact inputs"}).`
+    : `[Replay seed ${want}${filtered ? ' · hits pinned' : ''}${atZero ? ' · 0 AV used' : ''}]` +
+      (atZero ? ` ${zeroCount}/${sampleCount} at 0 AV${rot.plan_seed != null ? ' on fresh seeds' : ' including planning seeds'}.` : '');
   const forced = filtered ? forcedFromFilters() : null;
   const key = `${resultJobId}:${rot.pool_idx}:${want}:${forced}`;
   let steps = rot.steps;
@@ -572,17 +798,23 @@ function renderRotation(idx) {
       ? `no action sequence on this seed beats ${rot.proof.best_rem} remaining AV for this build and buff`
       : `best found ${rot.proof.best_rem}` + (rot.proof.upper_limit != null ? `; nothing unexplored can beat ${rot.proof.upper_limit}` : '')}. `
       + `Win rate over all verify seeds is separate (above).]`] : [];
-  document.getElementById('steps').innerHTML = proofHdr.concat(filtered ? [`[seed ${want} with the pinned hits: its best seed]`] : [])
-    .concat(steps)
+  const debug = document.getElementById('debug-log').checked;
+  const inputs = document.getElementById('only-inputs').checked;
+  const freshMiss = planning && !filtered && !rot.mc.zero_clears;
+  const label = `[Simulation · seed ${want}${filtered ? ' · hits pinned' : ''}${atZero ? ' · 0 AV' : ''}]` +
+    (freshMiss ? ` 0 AV on the planning seed · 0/${sampleCount} fresh.` : '');
+  document.getElementById('steps').innerHTML = proofHdr.concat([debug ? header : label])
+    .concat(visibleReplay(steps, inputs, debug))
     .map(s => {
       let col = 'var(--text)';
-      if (s.includes('[ULT]')) col = '#93c5fd';
+      if (s.includes('[INPUT ')) col = s.includes('Hold Ultimates') ? 'var(--muted)' : '#80ded2';
+      else if (s.includes('[ULT]')) col = '#93c5fd';
       else if (s.includes('[FuA]') || s.includes('[PROC]')) col = '#c4b5fd';
       else if (s.includes('[DOWN]')) col = '#ef4444';
       else if (s.includes('[BOSS]') || s.includes('[ADD]')) col = '#fca5a5';
       else if (s.includes('[BREAK]') || s.includes('[VICTORY]') || s.includes('===')) col = '#34d399';
       else if (s.includes('[POMMY]') || s.includes('[AHA]') || s.includes('[ROBIN]') || s.includes('[DAHLIA]')) col = '#fcd34d';
-      return `<div class="step-item" style="color:${col}">${s}</div>`;
+      return `<div class="step-item" style="color:${col}">${gearText(s)}</div>`;
     })
     .join('');
   document.querySelectorAll('#rot-tabs .rot-tab').forEach((el, i) => {
@@ -603,10 +835,11 @@ function forcedFromFilters() {
 }
 
 function statsFromMc(mc, seeds) {
-  const rems = mc.seed_rems.map((r, i) => [r, i + 1]).sort((a, b) => b[0] - a[0]);
+  const rems = mc.seed_rems.map((r, i) => [r, i + (mc.first_seed ?? 1)]).sort((a, b) => b[0] - a[0]);
   const n = rems.length, k10 = Math.max(1, Math.ceil(0.1 * n)), av10 = rems[k10 - 1][0];
-  return { n, av10, median: rems[Math.floor(n / 2)][0], clears: rems.filter(r => r[0] > 0).length,
-           seed: rems[0][1], reached: mc.hits_reached };
+  return { n, av10, best: rems[0][0], median: rems[Math.floor(n / 2)][0], clears: rems.filter(r => r[0] > 0).length,
+           seed: mc.sample_seed ?? rems[0][1], reached: mc.hits_reached, zero: mc.zero_clears ?? 0,
+           example: mc.example_zero === true };
 }
 
 function startFilterJob(key, forced) {
@@ -666,34 +899,40 @@ function applyRngFilters() {
     if (!fc) { startFilterJob(key, forcedFromFilters()); return; }
     if (fc.pending) return;
     list = allRotations.concat(fc.extras).map(rot => ({ rot, st: statsFromMc(fc.stats[rot.pool_idx]) }));
-    list.sort((a, b) => (!!b.st.clears - !!a.st.clears) || (b.st.av10 - a.st.av10) || (b.st.clears - a.st.clears) || (b.st.median - a.st.median));
-    list = list.filter(x => x.st.clears > 0);
+    list.sort((a, b) => (b.st.zero - a.st.zero) || (Number(b.st.example) - Number(a.st.example))
+      || (b.st.av10 - a.st.av10) || (b.st.clears - a.st.clears) || (b.st.median - a.st.median));
+    list = list.filter(x => x.st.clears > 0 || x.st.example);
     const need = displayK || allRotations.length;
     const pinned = forcedFromFilters().map((h, k) => h === null ? null : k).filter(k => k !== null);
     const lastPin = Math.max(...pinned) + 1;
     note.textContent = `Every one of the ${fc.stats.length ? statsFromMc(fc.stats[0]).n : 0} verify seeds was re-run with ` +
       `${pinned.map(k => `hit #${k + 1} on ${rngFilters[k]}`).join(', ')}; ranked on those seeds.` +
-      (fc.extras.length ? ` ${fc.extras.length} clear(s) (tabs F1, F2...) were found by searching again with these hits pinned.` : '') +
-      (list.length < need ? (fc.stopped ? ` Stopped with ${list.length}/${need}.` : fc.exhausted ? ` Only ${list.length}/${need}: ${5} search rounds in a row found no new clear, so this hit order looks unclearable for the rest.` : '') : '');
+      (fc.extras.length ? ` The pinned search found ${fc.extras.length} additional routes.` : '') +
+      (list.length < need ? (fc.stopped ? ` Stopped with ${list.length}/${need}.` : fc.exhausted ? ` Only ${list.length}/${need}: ${5} search rounds in a row found no new clear, so the remaining routes are unresolved.` : '') : '');
   }
   if (displayK > 0) list = list.slice(0, displayK);
   currentRotations = list;
   if (!list.length) {
-    tabsEl.innerHTML = '<span class="sub">No clears.</span>';
+    tabsEl.innerHTML = '<span class="sub">No clear in this sample.</span>';
+    for (const id of ['k-av10','k-rate','k-med','k-buff','k-speeds']) document.getElementById(id).textContent = '—';
+    renderGear('result-pieces');
     document.getElementById('steps').innerHTML = '';
     return;
   }
   const keepIdx = Math.min(activeRotIdx, list.length - 1);
   tabsEl.innerHTML = list
     .map(({ rot, st }, i) => {
-      const subTag = rot.max_unit_subs ? ` · ≤${rot.max_unit_subs}s` : '';
+      const subTag = rot.max_unit_subs ? ` · up to ${rot.max_unit_subs} useful rolls` : '';
       const dimTag = rot.dim_name ? ` · Dim:${rot.dim_name.split(' ')[0]}` : '';
       let core;
-      if (st.n === null) core = `${rot.mc.av10} AV (${rot.mc.rate10}%`;
-      else core = `${st.av10 > 0 ? st.av10 + ' AV' : 'no 10% clear'} (clears ${st.clears}/${st.n}` +
+      const zero = st.n === null ? rot.mc.zero_clears : st.zero;
+      if (zero || (st.n === null ? rot.plan_seed != null : st.example)) {
+        core = `0 AV used · 2000 remaining (${zero || 0}/${st.n ?? rot.mc.seed_rems.length} at 0 AV${rot.plan_seed != null ? ' on fresh seeds' : ''}`;
+      } else if (st.n === null) core = `${rot.mc.best} remaining (${rot.mc.clears}/${rot.mc.seed_rems.length} clear`;
+      else core = `${st.best} remaining (clears ${st.clears}/${st.n}` +
         (st.reached < st.n ? ` · pinned hit reached in ${st.reached}/${st.n}` : '');
       const pf = rot.proof ? ` · ${rot.proof.status === 'PROVEN' ? 'PROVEN best' : rot.proof.status} on seed ${rot.proof.seed}` : '';
-      return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${rot.rank}: ${core}${subTag}${dimTag} · ${rot.as_buff.toUpperCase()}${pf})</button>`;
+      return `<button class="rot-tab${i === keepIdx ? ' active' : ''}" data-ridx="${i}">#${i+1}: ${core}${subTag}${dimTag} · ${rot.as_buff.toUpperCase()}${pf})</button>`;
     })
     .join('');
   tabsEl.querySelectorAll('.rot-tab').forEach(b => {
@@ -708,7 +947,7 @@ function renderLeaderboard(rots, isLive) {
   const maxHits = Math.min(4, Math.max(0, ...rots.map(r => Math.max((r.hit_targets || []).length,
     ...((r.mc && r.mc.seed_hits) || [[]]).map(h => h.length)))));
   const uNames = (rots[0] && rots[0].unit_names) ? rots[0].unit_names : [];
-  if (maxHits > 0 && rots.length > 1) {
+  if (maxHits > 0 && (rots.length > 1 || !isLive)) {
     bar.style.display = 'flex';
     while (rngFilters.length < maxHits) rngFilters.push('');
     bar.innerHTML = '<span style="color:var(--text);font-weight:600;">RNG Hit Filter:</span>' +
@@ -793,8 +1032,11 @@ async function runSearch() {
   pbtn.classList.remove('resume');
   searchPaused = false;
   startStopwatch();
-  document.getElementById('log').textContent = 'Starting cold-start bilevel search...';
-  document.getElementById('tick-line').textContent = 'Initializing simulator & beam search...';
+  document.getElementById('log').textContent = 'Starting search...';
+  document.getElementById('tick-line').textContent = 'Initializing simulator...';
+  for (const id of ['k-av10','k-rate','k-med','k-buff','k-speeds']) document.getElementById(id).textContent = '—';
+  renderGear('result-pieces');
+  document.getElementById('rng-note').textContent = '';
   document.getElementById('steps').innerHTML = '';
   document.getElementById('rot-tabs').innerHTML = '';
   document.getElementById('rng-bar').style.display = 'none';
@@ -849,12 +1091,14 @@ async function runSearch() {
           const r = ev.result;
           if (!r.cleared) {
             appendLog(`Finished in ${r.elapsed}s: ${r.message || 'No clear found.'}`);
-            document.getElementById('k-av10').textContent = 'No Clear';
+            document.getElementById('k-av10').textContent = r.status === 'INCOMPLETE' ? 'Unresolved' : 'No clear';
           } else {
             const rots = (r.rotations && r.rotations.length) ? r.rotations : [{
               rank: 1, as_buff: r.as_buff, speeds: r.speeds, unit_names: r.unit_names, mc: r.mc, steps: r.steps
             }];
-            appendLog(`DONE in ${r.elapsed}s! Found ${rots.length} distinct clear(s). Best >=10% AV = ${r.mc.av10} (${r.mc.rate10}% rate)`);
+            appendLog(r.plan_seed != null
+              ? `Found 0 AV in ${r.elapsed}s on seed ${r.plan_seed}. Fresh seeds cleared ${r.mc.clears}/${r.verify_seeds} (${r.mc.clear_rate}%).`
+              : `Done in ${r.elapsed}s. Found ${rots.length} distinct routes. The top route cleared ${r.mc.clears}/${r.verify_seeds} seeds, including ${r.mc.zero_clears} at 0 AV. Planning seeds count in Beam.`);
             (r.proofs || []).forEach(p => appendLog(`Proof seed ${p.seed}: ${p.status}` +
               (p.best_rem != null ? ` ${p.best_rem}` : '') + (p.status === 'INCOMPLETE' && p.upper_limit != null ? ` (nothing unexplored can beat ${p.upper_limit})` : '') +
               ` [beam had ${p.beam_best}]`));
@@ -899,24 +1143,66 @@ async function init() {
   preSel.addEventListener('change', () => applyPreset(parseInt(preSel.value, 10)));
 
   buildCards();
-  applyPreset(0);
+  preSel.value = '1';
+  applyPreset(1);
   syncAllSpeedUI();
   document.getElementById('speed_mode').addEventListener('change', syncAllSpeedUI);
   document.getElementById('top_k_mode').addEventListener('change', () => {
     const isCustom = document.getElementById('top_k_mode').value === 'custom';
     document.getElementById('top_k_custom').style.display = isCustom ? 'inline-block' : 'none';
   });
+  for (const id of ['only-inputs','debug-log']) {
+    document.getElementById(id).addEventListener('change', () => {
+      if (document.getElementById(id).checked) {
+        document.getElementById(id === 'debug-log' ? 'only-inputs' : 'debug-log').checked = false;
+      }
+      if (currentRotations[activeRotIdx]) renderRotation(activeRotIdx);
+      document.getElementById('steps').scrollTop = 0;
+    });
+  }
   document.getElementById('run-btn').addEventListener('click', runSearch);
+  document.getElementById('preview-gear').addEventListener('click', previewGear);
+  document.addEventListener('input', () => document.getElementById('preview-pieces').replaceChildren());
   document.getElementById('stop-btn').addEventListener('click', stopSearch);
   document.getElementById('pause-btn').addEventListener('click', togglePause);
   const syncMode = () => {
-    const ex = document.getElementById('search_mode').value === 'exhaustive';
+    const mode = document.getElementById('search_mode').value;
+    const ex = mode === 'exhaustive';
+    const zero = mode === 'zero';
+    const speed = document.getElementById('speed_mode');
+    if (zero) speed.value = 'fixed';
+    speed.disabled = zero;
+    const verify = document.getElementById('verify_seeds');
+    verify.max = zero ? 2500 : 300;
+    if (Number(verify.value) > Number(verify.max)) verify.value = verify.max;
+    document.getElementById('top_k_mode').closest('label').style.display = zero ? 'none' : '';
+    document.querySelectorAll('.zero-ctl').forEach(el => { el.style.display = zero ? '' : 'none'; });
+    document.getElementById('zero-note').hidden = !zero;
+    syncAllSpeedUI();
     document.querySelectorAll('.proof-ctl').forEach(el => { el.style.display = ex ? '' : 'none'; });
   };
   document.getElementById('search_mode').addEventListener('change', syncMode);
+  const demo = document.getElementById('eva-demo');
+  demo.disabled = false;
+  demo.addEventListener('click', () => {
+    if (running) return;
+    document.getElementById('search_mode').value = 'zero';
+    syncMode();
+    preSel.value = '1';
+    applyPreset(1);
+    document.getElementById('beam_width').value = 48;
+    document.getElementById('seed_start').value = 1;
+    document.getElementById('plan_seeds').value = 32;
+    document.getElementById('verify_seeds').value = 500;
+    document.getElementById('timing').value = 'fixed';
+    document.querySelector('input[name="tech_starter"][value="0"]').checked = true;
+    for (let i=0; i<4; i++) document.getElementById(`tech-${i}`).checked = true;
+    document.getElementById('run-btn').focus();
+  });
   syncMode();
+  // The root page and the earlier #zero bookmark start with the same fixed build.
   document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+    if (e.key === 'Enter' && !['A','BUTTON'].includes(e.target.tagName) && !e.shiftKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       runSearch();
     }
@@ -951,6 +1237,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif self.path == "/original":
+            body = (Path(__file__).resolve().parents[1] / "docs" / "ORIGINAL_ROTATION.txt").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/reference":
+            body = (Path(__file__).resolve().parents[1] / "docs" / "BV1ThsT6aE5P.html").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/api/catalog":
             body = json.dumps(roster.catalog_payload()).encode("utf-8")
             self.send_response(200)
@@ -962,6 +1262,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        if self.path == "/api/relics":
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size < 262144:
+                    raise ValueError("Invalid build request size")
+                request = json.loads(self.rfile.read(size))
+                result = universal_sim.build_summary(universal_sim.units_from_payload(request))
+                status = 200
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                result = {"error": str(exc)}
+                status = 400
+            data = json.dumps(result).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path in ("/api/stop", "/api/pause", "/api/resume"):
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}

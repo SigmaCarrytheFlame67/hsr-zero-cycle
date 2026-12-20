@@ -1,25 +1,40 @@
-# HSR 4.7 Cold-Start Bilevel Optimizer
+# HSR 0-cycle solver
 
-Non-GenAI bilevel rotation + speed optimizer for **Honkai: Star Rail 4.7 Apocalyptic Shadow** (currently **King Pom-Pom, Difficulty IV**), with a live interactive Web UI backed by `starrailres` (all 99 characters, 172 Light Cones, 34 Cavern sets, and 30 Planar sets).
+Can a team clear an encounter before the clock moves? This branch searches for legal combat inputs, replays the winning sequence and tests it on other random rolls. It also generates six-piece relic builds for speed tuning.
 
-## Quick Start
+**Start here** · [Website controls](solver/README.md) · [Open questions and clips we need](docs/HELP_WANTED.md) · [Contribute a kit or boss](CONTRIBUTING.md)
+
+## Try the fixed-speed example
+
+Use Python 3.12. The local website and simulator use the standard library.
 
 ```bash
-python solver/web_ui.py
+git clone --branch pompom-0av https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle.git
+cd hsr-zero-cycle
+python solver/web_ui.py --port 8790
 ```
 
-Opens `http://127.0.0.1:8765`. Select your encounter, AS buff, team, Light Cones, Cavern/Planar sets, pre-battle stats (`SPD`, `CR%`, `CD%`, `ATK`, `HP`, `DEF`, `DMG%`, `ERR%`), substat budget, and Top-K clears, then press **Enter** to run.
+On Windows, use `py -3.12` in place of `python`. Open [the local site](http://127.0.0.1:8790/) and press **Run search**. Leave the terminal running while using the site.
 
-## Repository Layout
+The example uses Evanescia, Yao Guang, Aeon ★ Aha and Pearl against **4.7 Apocalyptic Shadow, King Pom-Pom IV** with Go Banana. In this mode, 0 AV means all 2,000 AV remain. A Memory of Chaos zero-cycle uses a different time budget.
 
-- `solver/` — Active simulator & optimizer codebase:
-  - `web_ui.py` — Interactive browser UI with live SSE progress streaming & rotation tabs
-  - `universal_sim.py` — Combat simulator, Ult-window branching, ally survivability, and bilevel beam + Auto-SPD search
-  - `roster.py` — Database loader (`starrailres` 4.7 characters, Light Cones, Cavern/Planar sets, presets)
-  - `light_cones.py` — Complete S1–S5 passive effect engine for all 172 Light Cones
-  - `pompom_rs/` — Zero-dependency Rust bilevel search crate
-  - `data/` — `starrailres` 4.7 game data tables
-- `CHARACTER_TODO.txt` — Full-kit (E0–E6) character modeling roadmap
-- `docs/` — Damage verification notes, mechanics transcripts, and design logs
-- `archive/` — Legacy prototypes, one-off experiment scripts, and unit tests
-- `account/` — Account reference data
+- **Inputs only** shows button presses. The default log includes automatic actions. **Debug** includes the queue and rolls.
+- **Original rotation** shows [the recorded inputs](docs/ORIGINAL_ROTATION.txt) for [小风-QAQ's video](https://www.bilibili.com/video/BV1ThsT6aE5P/). The search can discover a different solution.
+- A rare win counts. The example seed and the fresh verification sample answer different questions. Pinned targets change the experiment. An unsuccessful beam search leaves open the possibility of other clears.
+
+## Check a result
+
+```bash
+python -m unittest discover -s solver
+python solver/zero_search.py --preset 1 --width 48 --seeds 32 --verify 500 --out ../search.json
+python tools/check_candidate.py docs/replay/blind.json --verify 500
+python tools/replay_showcase.py --out ../video-check
+```
+
+The search reads a team and a stage. Its [example result](docs/replay/blind.json) records the settings, decisions, seed and verification sample. See the [18 button presses](docs/replay/blind-inputs.txt) from that example. The [reference replay](tools/replay_showcase.py) uses known video inputs and one compatible assignment of hidden rolls. See [the displayed damage checks](docs/replay/checks.csv), [action priority](docs/ACTION_PRIORITY.md) and [Pommy's damage](docs/POMMY_PACKETS.md). The hidden rolls are not uniquely identified.
+
+## Scope
+
+The web solver currently targets King Pom-Pom IV. The [4.7 catalog](solver/data/starrailres/MANIFEST.json) contains more entries than have dedicated combat logic. Read [character coverage](CHARACTER_TODO.txt) before interpreting a run. Some Light Cone triggers, enemy decisions and simultaneous effects still need in-game checks. A simulator win is a candidate to test in the client.
+
+The Python code in [solver](solver/) is the active implementation. [Tools](tools/) contain release-data checks and video analysis. [The optional video workflow](skills/hsr-combat-log/SKILL.md) has separate dependencies. [The Rust prototype](solver/pompom_rs/), [older experiments](archive/) and [account examples](account/) have separate assumptions. The repository's [main branch](https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/tree/main) contains a different solver. Target `pompom-0av` for pull requests about this site.

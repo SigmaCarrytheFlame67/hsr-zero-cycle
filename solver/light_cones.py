@@ -1,8 +1,7 @@
-"""Complete 172-Light-Cone passive effect engine backed by starrailres.
+"""Light Cone effects backed by starrailres.
 
-Parses every Light Cone's exact S1–S5 rank parameters and description from
-`solver/data/starrailres/light_cone_ranks.json` into a structured
-`LightConeEffect` used directly by `UniversalSim`.
+Rank data is available for the catalog. Conditional passive coverage varies.
+Some effects are implemented in their owner's kit.
 """
 
 from __future__ import annotations
@@ -113,8 +112,10 @@ def get_lc_effect(cone_id: str, superimposition: int = 1) -> LightConeEffect:
     # is ever double-counted!
     if name in (
         "Welcome to the Cosmic City",
+        "Dazzled by a Flowery World",
         "When She Decided to See",
         "Mushy Shroomy's Adventures",
+        "Colors for Tomorrow",  # Equip46, 23055 OnBeforeSkillUse in PearlEngine
         "Until the Flowers Bloom Again",
         "Summer Rides the Surf",
         "Rise and Sing",

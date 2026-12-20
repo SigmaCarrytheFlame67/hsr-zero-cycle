@@ -12,6 +12,9 @@ import re
 from functools import cache
 from pathlib import Path
 
+import skill_data
+from kits import SOURCES, ENABLED
+
 DATA = Path(__file__).with_name("data") / "starrailres"
 
 PATH_DISPLAY = {
@@ -85,7 +88,7 @@ FULL_KIT_SETS = {
 
 @cache
 def _table(name: str) -> dict:
-    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+    return skill_data.table(name)
 
 
 def _lv80_stats(promo: dict) -> dict:
@@ -99,7 +102,12 @@ def _clean_name(name: str, cid: str, elem: str, path: str) -> str:
     return name
 
 
-def _extract_skill_profile(c: dict) -> dict:
+@cache
+def skill_profile(cid: str, eidolon: int) -> dict:
+    return _extract_skill_profile(_table("characters")[cid], eidolon)
+
+
+def _extract_skill_profile(c: dict, eidolon: int = 0) -> dict:
     """Extract basic/skill/ult/elation-skill coefficients and attack scopes from game data."""
     skills_tbl = _table("character_skills")
     prof = {
@@ -113,6 +121,8 @@ def _extract_skill_profile(c: dict) -> dict:
         "elation_scope": "AoEAttack",
     }
     for sid in c.get("skills", []):
+        if not sid.startswith(skill_data.version(c["id"])):
+            continue
         s = skills_tbl.get(sid)
         if not s:
             continue
@@ -120,7 +130,7 @@ def _extract_skill_profile(c: dict) -> dict:
         params_list = s.get("params") or []
         if not params_list:
             continue
-        lvl = min(len(params_list), 6 if stype == "Normal" else 10)
+        lvl = skill_data.skill_level(c["id"], eidolon, sid)
         params = params_list[lvl - 1]
         p0 = float(params[0]) if params else 1.0
         eff = s.get("effect", "SingleAttack")
@@ -143,15 +153,11 @@ def _extract_skill_profile(c: dict) -> dict:
 def all_characters() -> list[dict]:
     chars = _table("characters")
     promos = _table("character_promotions")
-    trees = _table("character_skill_trees")
     out = []
     for cid, c in chars.items():
         base = _lv80_stats(promos[cid])
         trace_stats: dict[str, float] = {}
-        for tid in c.get("skill_trees", []):
-            t = trees.get(tid)
-            if not t:
-                continue
+        for t in skill_data.trees(cid):
             levels = t.get("levels") or []
             if not levels:
                 continue
@@ -181,7 +187,7 @@ def all_characters() -> list[dict]:
             trace_stats.get("HPAddedRatio", 0.0) > 0.0
             and trace_stats.get("AttackAddedRatio", 0.0) == 0.0
             and path not in ("Preservation",)
-        ) or name.lower() in ("blade", "mydei", "castorice", "tribbie", "hyacine", "jingliu")
+        ) or name.lower() in ("blade", "mydei", "castorice", "tribbie", "hyacine", "jingliu", "evernight", "mortenax blade", "cyrene")
 
         out.append(
             {
@@ -190,12 +196,15 @@ def all_characters() -> list[dict]:
                 "rarity": c.get("rarity", 5),
                 "path": path,
                 "element": elem,
-                "max_energy": c.get("max_sp", 120) or 120,
+                "max_energy": c.get("max_sp") or 0,
                 "base_stats": base,
                 "trace_stats": trace_stats,
                 "skill_profile": skill_prof,
                 "hp_scaling": hp_scaling,
-                "full_kit": cid in FULL_KIT_CHARS,
+                "full_kit": cid in FULL_KIT_CHARS or cid in ENABLED,
+                "kit_source": SOURCES.get(cid, "legacy" if cid in FULL_KIT_CHARS else "unavailable"),
+                "version_id": skill_data.version(cid),
+                "base_aggro": skill_data.aggro(cid),
                 "default_panel": {
                     "spd": def_spd,
                     "cr": def_cr,
@@ -244,7 +253,7 @@ def all_light_cones() -> list[dict]:
                 "flat_s1": flat_s1,
                 "flat_s5": flat_s5,
                 "params_by_s": params_by_s,
-                "full_kit": True,  # All 172 Light Cones modeled via solver/light_cones.py
+                "full_kit": lc["name"] in FULL_KIT_CONES,
             }
         )
     out.sort(key=lambda x: (not x["full_kit"], -x["rarity"], x["name"].lower()))
@@ -349,6 +358,9 @@ def presets() -> list[dict]:
             ],
         },
         {
+            # This single preset uses 5-star CR/CD steps compatible with
+            # the truncated video panel, ATK boots/orb and the exact ERR rope.
+            # See docs/ACTION_PRIORITY.md. Do not round other users' builds.
             "name": "Evanescia / Yao Guang / Aeon Aha / Pearl (0-AV Record Team)",
             "encounter": "as_pompom_iv",
             "as_buff": "banana",
@@ -360,8 +372,8 @@ def presets() -> list[dict]:
                     "superimposition": 1,
                     "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
                     "planar_id": find_id_by_name(pln, "Punklorde Stage Zero"),
-                    "spd": 111.0, "cr": 70.3, "cd": 277.1, "atk": 3206.0, "defense": 1000.0,
-                    "hp": 3400.0, "dmg_bonus": 38.9, "err": 140.2,
+                    "spd": 111.0, "cr": 70.356, "cd": 277.184, "atk": 3206.0, "defense": 1020.0,
+                    "hp": 2821.0, "dmg_bonus": 0.0, "err": 140.23940078,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Yao Guang"),
@@ -370,8 +382,8 @@ def presets() -> list[dict]:
                     "superimposition": 5,
                     "cavern_id": find_id_by_name(cav, "Diviner of Distant Reach"),
                     "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
-                    "spd": 177.0, "cr": 84.2, "cd": 92.7, "atk": 1800.0, "defense": 1400.0,
-                    "hp": 4200.0, "dmg_bonus": 0.0, "err": 124.4,
+                    "spd": 177.0, "cr": 84.288, "cd": 92.768, "atk": 1868.0, "defense": 1111.0,
+                    "hp": 3217.0, "dmg_bonus": 0.0, "err": 124.4394015,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Aeon ★ Aha"),
@@ -380,8 +392,8 @@ def presets() -> list[dict]:
                     "superimposition": 5,
                     "cavern_id": find_id_by_name(cav, "Eagle of Twilight Line"),
                     "planar_id": find_id_by_name(pln, "Sprightly Vonwacq"),
-                    "spd": 138.0, "cr": 78.8, "cd": 181.2, "atk": 1800.0, "defense": 1200.0,
-                    "hp": 3500.0, "dmg_bonus": 38.9, "err": 105.0,
+                    "spd": 138.0, "cr": 78.884, "cd": 181.26, "atk": 1708.0, "defense": 946.0,
+                    "hp": 2897.0, "dmg_bonus": 0.0, "err": 105.0,
                 },
                 {
                     "char_id": find_id_by_name(chars, "Pearl"),
@@ -390,8 +402,8 @@ def presets() -> list[dict]:
                     "superimposition": 5,
                     "cavern_id": find_id_by_name(cav, "Dreamlit Actor"),
                     "planar_id": find_id_by_name(pln, "Broken Keel"),
-                    "spd": 166.0, "cr": 5.0, "cd": 77.2, "atk": 1500.0, "defense": 3071.0,
-                    "hp": 3600.0, "dmg_bonus": 0.0, "err": 119.4,
+                    "spd": 166.0, "cr": 5.0, "cd": 77.216, "atk": 1452.0, "defense": 3071.0,
+                    "hp": 2923.0, "dmg_bonus": 0.0, "err": 119.4394015,
                 },
             ],
         },

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HSR Combat Log"
+  short_description: "Turn Star Rail gameplay into a timestamped combat log"
+  default_prompt: "Use $hsr-combat-log to transcribe this fight into the website combat log and flag any uncertain events."

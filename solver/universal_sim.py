@@ -1,8 +1,7 @@
 """Universal King Pom-Pom Difficulty IV simulator + cold-start Bilevel Search.
 
-Supports ANY 4 characters (all 99 in starrailres), ANY light cone (all 172),
-and ANY cavern (34) + planar (30) relic set, with:
-- Exact full-kit mechanics for 4.7 Elation units (SW999, Yao Guang, Sparxie, Pearl, Evanescia, Aeon Aha)
+See CHARACTER_TODO.txt for supported characters and verification gaps.
+- Experimental mechanics for 4.7 Elation units (SW999, Yao Guang, Sparxie, Pearl, Evanescia, Aeon Aha)
 - Data-driven Lv 80 multipliers, scopes, elements, paths, and flat gear stats for all other units/cones/sets
 - Encounter registry (currently `as_pompom_iv`, extensible to future bosses)
 - Real-time progress callback for streaming UI updates.
@@ -17,28 +16,31 @@ from dataclasses import dataclass, field
 from random import Random
 from typing import Callable
 
+from action_priority import ABILITY_KEYS, ABILITY_PRIORITY, SUMMON_ORDER, InsertQueue, cast_order, shares_cb
+from input_windows import describe
+from rangers import Add, spawn as spawn_rangers
+from pommy import (BOSS_HP, BOSS_TOUGH, ANTIBAC_STACKS, ANTIBAC_DR, enhanced_basic,
+                   skill_toughness, toughness_multiplier, reduce_toughness)
 import light_cones
 import roster
+import skill_data
+import relic_builds
+from kits.engine import KitEngine
+from kits.globals import Account, GlobalEngine, KEYS as GLOBAL_KEYS
+from kits.revels import RevelsEngine
+from kits.nova import NovaEngine
+from kits.pearl import PearlEngine
+from kits.summer import SummerEngine
+from kits.aeon import AeonEngine, first_echo
 
+# Monster 501402404. SPHitBase, ParamList[0], Punchline from SkillParam.
+# Skill04 is cast before Skill02 in the second opening. See tools/stage_check.py.
+OPENING = {"Skill01": (10, 3.0, 0), "Skill04": (10, 1.5, 2), "Skill02": (10, 3.0, 3)}
 E80 = 7535.107
 BIG_ATK, BIG_DEF, BIG_HP, BIG_SPD, BIG_CD = 300.0, 240.0, 600.0, 12.0, 0.30
 
-BOSS_HP = {1: 19_357_998.0, 2: 23_229_598.0}
-BOSS_TOUGH = {1: 440.0, 2: 770.0}
-ANTIBAC_STACKS = {1: 2, 2: 4}
-ANTIBAC_DR = {1: 0.44, 2: 0.22}
-POMMY_TRUE = {1: 292_835.0, 2: 174_221.0}
 BOSS_SPD = 175.4
-
-ADD_SPECS = {
-    1: [("Physical", 2_350_000.0), ("Fire", 2_350_000.0)],
-    2: [
-        ("Physical", 2_350_000.0),
-        ("Fire", 2_350_000.0),
-        ("Quantum", 2_050_000.0),
-        ("Imaginary", 2_050_000.0),
-    ],
-}
+BOSS_ATK = 18.0 * 36.821384  # Lv 90, HardLevelGroup 1
 
 
 def def_mult(ignore: float, enemy_lv: int = 90, atk_lv: int = 80) -> float:
@@ -82,48 +84,26 @@ class UnitSpec:
     auto_spd: bool = False
     spd_min: float = 100.0
     spd_max: float = 190.0
-    no_boots_spd: float = 100.0
     base_atk: float = 1000.0
     base_hp: float = 2000.0
     base_def: float = 900.0
-    orig_atk: float = 1800.0
-    orig_hp: float = 3500.0
-    orig_def: float = 1200.0
-    assumed_spd_boots: bool = False
-    spent_non_spd_rolls: float = 20.0
+    relic_plan: relic_builds.Plan | None = field(default=None, repr=False)
+    gear: relic_builds.Gear | None = field(default=None, repr=False)
+    base_spd: float = 100.
+    ehr: float = 0.
+    be: float = 0.
+    res: float = 0.
+    healing: float = 0.
+    # One immutable account travels with slot 0 through speed variants,
+    # cache keys, worker processes, verification and exact replay.
+    account: Account = Account()
 
-    def est_total_subs(self) -> int:
-        spd_above_base = max(0.0, self.panel_spd - self.no_boots_spd)
-        if spd_above_base > 16.0:
-            spd_subs = max(0.0, spd_above_base - 25.0)
-        else:
-            spd_subs = spd_above_base
-        return int(round(self.spent_non_spd_rolls + spd_subs / 2.3))
+    def est_total_subs(self) -> int | None:
+        """Actual useful rolls for generated pieces. Panel-only inputs have no count."""
+        return self.gear.useful if self.gear else None
 
     def with_spd(self, new_spd: float) -> UnitSpec:
-        """Return a copy with new_spd and realistic SPD-boots vs ATK%/HP%/DEF% boots trade-off."""
-        cp = copy.deepcopy(self)
-        cp.panel_spd = round(new_spd, 1)
-        # If new_spd requires SPD boots (+25) when original stats were on main-stat boots,
-        # subtract one main-stat boot (43.2% base ATK/HP or 54% base DEF).
-        needs_spd_boots = new_spd > (self.no_boots_spd + 16.0)
-        if needs_spd_boots and not self.assumed_spd_boots:
-            if self.hp_scaling:
-                cp.hp = max(1500.0, self.orig_hp - 0.432 * self.base_hp)
-            elif self.char_id == "1503" or self.path == "Preservation":
-                cp.defense = max(700.0, self.orig_def - 0.54 * self.base_def)
-            else:
-                cp.atk = max(900.0, self.orig_atk - 0.432 * self.base_atk)
-        elif (not needs_spd_boots) and self.assumed_spd_boots:
-            if self.hp_scaling:
-                cp.hp = self.orig_hp + 0.432 * self.base_hp
-            elif self.char_id == "1503" or self.path == "Preservation":
-                cp.defense = self.orig_def + 0.54 * self.base_def
-            else:
-                cp.atk = self.orig_atk + 0.432 * self.base_atk
-        else:
-            cp.atk, cp.hp, cp.defense = self.orig_atk, self.orig_hp, self.orig_def
-        return cp
+        return relic_builds.at_speed(self, new_spd)
 
     @classmethod
     def from_ui(cls, slot: int, raw: dict, max_subs: float = 40.0) -> UnitSpec:
@@ -154,64 +134,16 @@ class UnitSpec:
         base_def = float(c["base_stats"]["def"]) + float(lc["base_stats"]["def"])
         hp_scaling = bool(c.get("hp_scaling", False))
 
-        # Compute realistic legal panel SPD bounds coupled to the relic substat budget
-        # already consumed by the user's entered CR / CD / ATK / HP / DEF!
         base_spd = float(c["base_stats"]["spd"])
-        trace_spd = float(c["trace_stats"].get("SpeedDelta", 0.0))
-        cone_spd_pct = float(lc["flat_s1"].get("SpeedAddedRatio", 0.0))
-        if cone_spd_pct and lc["flat_s5"].get("SpeedAddedRatio"):
-            s1, s5 = cone_spd_pct, float(lc["flat_s5"]["SpeedAddedRatio"])
-            cone_spd_pct = s1 + (s5 - s1) * (sup - 1) / 4.0
-        relic_spd_pct = float(cav["flat_stats"].get("SpeedAddedRatio", 0.0)) + float(pln["flat_stats"].get("SpeedAddedRatio", 0.0))
-        no_boots_spd = base_spd * (1.0 + cone_spd_pct + relic_spd_pct) + trace_spd
-
-        # Estimate non-SPD substat rolls already spent on the entered build
-        base_cr = float(c["base_stats"]["crit_rate"]) + float(c["trace_stats"].get("CriticalChanceBase", 0.0))
-        base_cd = float(c["base_stats"]["crit_dmg"]) + float(c["trace_stats"].get("CriticalDamageBase", 0.0))
-        # Account for 1 Crit body main stat (32.4% CR or 64.8% CD)
-        cr_excess = max(0.0, cr - base_cr)
-        cd_excess = max(0.0, cd - base_cd)
-        if cd_excess >= 0.60:
-            cd_excess = max(0.0, cd_excess - 0.648)
-        elif cr_excess >= 0.30:
-            cr_excess = max(0.0, cr_excess - 0.324)
-        crit_rolls = cr_excess / 0.0291 + cd_excess / 0.0583
-
-        # Detect whether entered ATK/HP/DEF implies main-stat boots (non-SPD boots)
-        atk_ratio_est = max(0.0, (atk - 352.0) / max(1.0, base_atk) - 1.0 - float(c["trace_stats"].get("AttackAddedRatio", 0.0)))
-        hp_ratio_est = max(0.0, (hp - 705.0) / max(1.0, base_hp) - 1.0 - float(c["trace_stats"].get("HPAddedRatio", 0.0)))
-        def_ratio_est = max(0.0, defense / max(1.0, base_def) - 1.0 - float(c["trace_stats"].get("DefenceAddedRatio", 0.0)))
-        is_support = c["id"] in ("1502", "1503") or c["path"] in ("Harmony", "Preservation", "Abundance")
-        # High ATK% (>0.75) on DPS strongly indicates ATK% boots + ATK% orb/rope
-        assumed_spd_boots = is_support or (atk_ratio_est < 0.72 and not hp_scaling)
-        stat_rolls = (
-            max(0.0, atk_ratio_est - (0.432 if not assumed_spd_boots else 0.0)) / 0.0389
-            if not is_support else 0.0
-        )
-        spent_rolls = min(42.0, crit_rolls + stat_rolls)
-        # Across 6 relics (user-chosen budget: 30 / 35 / 40 / 45 / 50 subs), remaining rolls for SPD
-        max_spd_rolls = 22.0 if is_support else 16.0
-        rem_spd_rolls = max(2.0, min(max_spd_rolls, max_subs - spent_rolls))
-        max_spd_subs = rem_spd_rolls * 2.3
-
-        spd_min = round(no_boots_spd, 1)
-        # Without SPD boots: [no_boots_spd, no_boots_spd + max_spd_subs]
-        # With SPD boots (+25, trading off main-stat boots via with_spd): up to no_boots_spd + 25 + max_spd_subs
-        spd_max = round(no_boots_spd + 25.0 + max_spd_subs, 1)
-
+        if lc["id"] == "23065" and c["path"] == "Elation":
+            # Improv Tour affects the base used by SPD% and battle event
+            # 70002. A manually supplied SPD already includes this property.
+            base_spd += first_echo(sup)[0]
         raw_spd = raw.get("spd")
         auto_spd = bool(raw.get("auto_spd", False)) or raw_spd in (None, "", "auto")
-        if auto_spd:
-            if not assumed_spd_boots:
-                # Start from realistic non-SPD-boots build (e.g. ~115 on high-crit ATK-boots Evanescia)
-                panel_spd = round(min(spd_max, no_boots_spd + min(6.0, max_spd_subs * 0.5)), 1)
-            else:
-                panel_spd = round(min(spd_max, no_boots_spd + 25.0 + min(14.0, max_spd_subs * 0.6)), 1)
-        else:
-            panel_spd = float(raw_spd)
-            assumed_spd_boots = panel_spd > (no_boots_spd + 16.0)
-            spd_min = min(spd_min, panel_spd)
-            spd_max = max(spd_max, panel_spd)
+        panel_spd = float(c["default_panel"]["spd"] if raw_spd in (None, "", "auto") else raw_spd)
+        if not math.isfinite(panel_spd) or panel_spd <= 0.:
+            raise ValueError("Panel SPD must be positive and finite")
 
         # Pre-battle ERR% (use user value if supplied, otherwise compute from planar/cone/path)
         raw_err = raw.get("err")
@@ -237,14 +169,17 @@ class UnitSpec:
             s5 = lc["flat_s5"].get("ElationDamageAddedRatioBase", s1)
             cone_el = s1 + (s5 - s1) * (sup - 1) / 4.0
 
-        return cls(
+        if c["path"] != lc["path"]:
+            cone_el = 0.
+        unit = cls(
             slot=slot,
+            account=Account.from_raw(raw) if slot == 0 else Account(),
             char_id=c["id"],
             name=c["name"],
             element=c["element"],
             path=c["path"],
             eidolon=eid,
-            max_energy=float(c["max_energy"] or 120),
+            max_energy=float(c["max_energy"] or 0.),
             cone_id=lc["id"],
             cone_name=lc["name"],
             superimposition=sup,
@@ -260,37 +195,64 @@ class UnitSpec:
             hp=hp,
             dmg_bonus=dmg_bonus,
             full_kit=c["full_kit"],
-            skill_profile=c["skill_profile"],
+            skill_profile=roster.skill_profile(c["id"], eid),
+            base_spd=base_spd,
+            ehr=float(raw["ehr"]) / 100 if "ehr" in raw else c["trace_stats"].get("StatusProbabilityBase", 0.),
+            be=(float(raw["be"]) / 100 if "be" in raw else
+                c["trace_stats"].get("BreakDamageAddedRatioBase", 0.)
+                + (.60 + .15 * (sup - 1) if c["id"] == "1321" and lc["id"] == "23050" else 0.)),
+            res=float(raw["res"]) / 100 if "res" in raw else c["trace_stats"].get("StatusResistanceBase", 0.),
+            healing=float(raw["healing"]) / 100 if "healing" in raw else c["trace_stats"].get("HealRatioBase", 0.),
             hp_scaling=hp_scaling,
             trace_elation=float(c["trace_stats"].get("ElationDamageAddedRatioBase", 0.0)),
             cone_elation=cone_el,
             err=err,
             auto_spd=auto_spd,
-            spd_min=spd_min,
-            spd_max=spd_max,
-            no_boots_spd=round(no_boots_spd, 1),
+            spd_min=panel_spd,
+            spd_max=panel_spd,
             base_atk=base_atk,
             base_hp=base_hp,
             base_def=base_def,
-            orig_atk=atk,
-            orig_hp=hp,
-            orig_def=defense,
-            assumed_spd_boots=assumed_spd_boots,
-            spent_non_spd_rolls=round(spent_rolls, 1),
         )
+        return relic_builds.configure(unit, raw, max_subs) if auto_spd else unit
 
 
-@dataclass
-class Add:
-    elem: str
-    max_hp: float
-    hp: float
-    ff: bool = True
-    tally: int = 0
-    disheartened: bool = False
-    dead: bool = False
-    gauge: float = 10000.0
-    spd: float = 158.0
+def units_from_payload(payload):
+    """Resolve speed mode before constructing a panel, including mixed teams."""
+    budget = float(payload.get("max_subs", 40.))
+    if not math.isfinite(budget) or not 0 <= budget <= 54:
+        raise ValueError("Useful roll budget must be in 0..54")
+    mode = payload.get("speed_mode")
+    if mode not in (None, "auto_all", "fixed", "custom"):
+        raise ValueError("Unknown speed mode")
+    units = []
+    for i, original in enumerate(payload["units"]):
+        raw = dict(original)
+        if i == 0:
+            raw.update({key: payload[key] for key in GLOBAL_KEYS if key in payload})
+        for key in ("initial_substats", "substat_tier", "speed_tier"):
+            if key in payload:
+                raw.setdefault(key, payload[key])
+        if mode == "fixed":
+            if raw.get("spd") in (None, "", "auto"):
+                raise ValueError("Enter a panel SPD for every fixed slot.")
+            raw["auto_spd"] = False
+        elif mode == "auto_all" or (mode is None and payload.get("optimize_speeds") is True):
+            raw["auto_spd"] = True
+        unit = UnitSpec.from_ui(i, raw, max_subs=budget)
+        units.append(unit)
+    if len(units) != 4 or len({u.char_id for u in units}) != 4:
+        raise ValueError("Choose four distinct characters.")
+    if sum(u.char_id.startswith("80") for u in units) > 1:
+        raise ValueError("A team can contain only one Trailblazer form.")
+    return units
+
+
+def build_summary(units):
+    rolls = [u.est_total_subs() for u in units]
+    return dict(unit_subs=rolls, max_unit_subs=max((n for n in rolls if n is not None), default=None),
+                relic_builds=[relic_builds.report(u) for u in units],
+                speeds=[u.panel_spd for u in units], unit_names=[u.name for u in units])
 
 
 SPECIAL_DIMENSION_CHARS = {
@@ -301,8 +263,10 @@ SPECIAL_DIMENSION_CHARS = {
 }
 
 
-class UniversalSim:
+class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEngine, PearlEngine, KitEngine):
     """Action-steppable King Pom-Pom Difficulty IV simulator for any 4 UnitSpecs."""
+
+    stage_atk, stage_def = BIG_ATK, BIG_DEF
 
     def __init__(
         self,
@@ -327,6 +291,7 @@ class UniversalSim:
         self.spd = [u.panel_spd + BIG_SPD for u in units]
         self.elation_slots = [i for i, u in enumerate(units) if u.path == "Elation"]
         self.n_elation = len(self.elation_slots)
+        self.elation_order = tuple(sorted(self.elation_slots, key=lambda i: cast_order(units[i].char_id)))
 
         # Find special full-kit unit slots (-1 if not on team)
         self.sw_slot = self._find("1506")
@@ -339,11 +304,9 @@ class UniversalSim:
         self.robin_slot = self._find("1512")
         self.himeko_slot = self._find("1510")
         self.march_slot = self._find("1224")
-        self.tribbie_slot = self._find("1403")
         self.tingyun_slot = self._find("1202")
         self.dahlia_slot = self._find("1321")
-        self.aha_cone_def_ign = any(u.cone_name == 'Upon the First Echo of "Aha"' for u in units)
-        # Complete 172-Light-Cone passive effects for all 4 slots
+        # Resolve modeled Light Cone effects for each slot.
         self.lc_effs = [light_cones.get_lc_effect(u.cone_id, u.superimposition) for u in units]
         self.lc_team_dmg = sum(e.team_dmg for e in self.lc_effs)
         self.lc_team_cd = sum(e.team_cd for e in self.lc_effs)
@@ -352,12 +315,9 @@ class UniversalSim:
         self.lc_team_ign = sum(e.team_def_ignore for e in self.lc_effs)
         self.lc_team_vuln = sum(e.team_vuln for e in self.lc_effs)
 
-        # Aha Instant SPD
-        s_sorted = sorted(self.spd, reverse=True)
-        base_ispd = 106.0 if self.aha_slot >= 0 else 80.0
-        self.aha_spd = base_ispd + (
-            0.20 * s_sorted[0] + 0.10 * s_sorted[1] + 0.05 * s_sorted[2] + 0.025 * s_sorted[3]
-        )
+        self._init_globals()
+        self._setup_revels()
+        self._refresh_instant_speed()
 
         # Gauges (Vonwacq / God's Moment of Joy -> -4000, Robin Tech -2000, Rise and Sing -3000, March Trace -2500)
         self.gauge = []
@@ -382,7 +342,7 @@ class UniversalSim:
         self.av = 0.0
 
         # Shared & per-unit resources
-        self.sp = 5
+        self.sp = 3
         self.thrill = 0
         self.points = 0
         self.punchline_total = 0
@@ -404,86 +364,35 @@ class UniversalSim:
         # Evanescia / Aha resources
         self.eva_fox_acc = 0.0
         self.eva_party = 0.0
+        self.ult_snapshot: tuple | None = None
+        self.eva_boost = False
+        self.elation_debt = 0.0
         self.eva_overflow = 0.0
-        self.aha_wish = 5 if (self.aha_slot >= 0 and units[self.aha_slot].eidolon >= 1) else 0
-        self.aha_heal_used = False
-        self.ascend = 0
-        self.aha_threshold = False
-        self.aha_cd_buff = 0
+        self._init_aeon()
 
-        # Waveflair / Robin Summeretto / Himeko Nova / March Hunt / Tribbie / Tingyun state
-        self.waven_fervor = 0
-        self.waven_fervor_cap = 50 if (self.waven_slot >= 0 and units[self.waven_slot].eidolon >= 2) else 30
-        self.waven_next_thresh = 10
-        self.waven_spd_buff = 0
-        self.waven_updraft = False
-        self.waven_uptrend = False
-        self.waven_cd_buff = 0
-        self.robin_vibes = 0
-        self.robin_songbirds = 0  # 0=none, 1=Bessie, 2=+Drummie, 3=+Paddie (Fever!)
-        self.robin_fever = False
-        self.robin_memo_gauge = float("inf")
-        self.robin_cd_gauge = float("inf")
-        self.robin_groove = 0
-        self.robin_deliverer = False
-        self.robin_e1_tally = 0.0
-        self.robin_guest = 0 if self.robin_slot != 0 else 1
-        self.robin_dmg_buff = 2 if (self.robin_slot >= 0 and self.use_tech[self.robin_slot]) else 0
-        self.himeko_sem = 0
-        self.himeko_ult_cnt = 0
-        self.himeko_assist_uses = [1 if self.himeko_slot >= 0 else 0] * 4
-        self.himeko_extra_assist_cnt = 0
-        self.himeko_source = 0
-        self.himeko_protocol = "verdict" if self.himeko_slot >= 0 else ""
-        self.himeko_decim_charge = 0
-        self.dahlia_partner = (self.tech_starter if self.tech_starter != self.dahlia_slot else (0 if self.dahlia_slot != 0 else 1)) if self.dahlia_slot >= 0 else -1
-        dahlia_dim_on = (
-            self.dahlia_slot >= 0
-            and self.use_tech[self.dahlia_slot]
-            and self.active_dim_slot in (-1, self.dahlia_slot)
-        )
-        self.dahlia_zone = 3 if dahlia_dim_on else 0
-        self.dahlia_wilt = 3 if (self.dahlia_slot >= 0 and units[self.dahlia_slot].eidolon >= 2) else 0
-        self.dahlia_e1_boss_used = False
-        self.dahlia_e4_vuln = 0
-        self.dahlia_fua_ready = True
-        self.dahlia_sig_sp_ready = True
-        self.march_shifu = self.tech_starter if (self.march_slot >= 0 and self.tech_starter != self.march_slot) else (0 if self.march_slot != 0 else 1)
-        self.march_charge = (min(3, sum(1 for k, on in enumerate(self.use_tech) if on and k != self.march_slot)) if self.march_slot >= 0 else 0)
-        self.march_ult_buff = False
-        self.march_shifu_cd = 0
-        self.march_swordplay = 0
-        self.tribbie_num = 3 if (self.tribbie_slot >= 0 and self.use_tech[self.tribbie_slot]) else 0
-        self.tribbie_zone = 0
-        self.tribbie_fua_used = [False, False, False, False]
-        self.tribbie_dmg_stacks = 0
-        self.tingyun_bene_target = 0 if self.tingyun_slot != 0 else 1
-        self.tingyun_bene_turns = 0
-        self.tingyun_ult_dmg = 0
         self._in_reactive_proc = False
         self.p2_first: tuple[tuple[str, int], ...] = ()
         self.zero_tick: int = 0
         self.zero_at: list[int] = [0, 0, 0, 0]
         self.work_bliss: list[bool] = [False, False, False, False]
-        self.p2_opening_pending: bool = False
-        self.pending_e1_elation: int = 0
+        self.p2_opening_pending = 0
+        self.p1_opening_pending = False
 
         # CB tracking
-        self.cb_layers: list[list[list[int]]] = [[], [], [], []]
-        self.pearl_cb = 0
-        self.pearl_turn_cb = 0
+        self.cb_layers: list[list[list[float]]] = [[], [], [], []]
+        self._pearl_setup()
         self.temp_cb_unit = -1
         self.temp_cb_amt = 0
         self.temp_pl_amt = 0
 
         # Buffs / debuffs
-        self.zone = 3 if (self.yg_slot >= 0 and self.use_tech[self.yg_slot]) else 0
-        self.fortune = 3 if any(u.cone_name == "When She Decided to See" for u in units) else 0
+        self.zone = 0  # Yao Guang Technique creates the Zone on execution
         self.diviner = False
         self.converging = False
-        self.dream_cd = 0
-        self.dream_target = -1
-        self.keel_count = sum(1 for u in units if u.planar_name == "Broken Keel")
+        self.dream_cd_turns = [0] * 8  # four characters, then their memosprites
+        self.dream_turns = [0, 0, 0, 0]
+        self.keel_count = sum(1 for u in units if u.planar_name == "Broken Keel"
+                              and (not u.auto_spd or u.res >= .30 - 1e-8))
         self.lushaka_count = sum(1 for u in units if u.planar_name == "Lushaka, the Sunken Seas")
         self.respen = [0, 0, 0, 0]
         self.woe = 0
@@ -493,14 +402,9 @@ class UniversalSim:
         self.mushy_timer = 0
         self.generic_team_dmg = 0.0
         self.generic_team_cd = 0.0
-        self.pearl_proc = [False, False, False, False]
-        self.learn = 2 if self.pe_slot >= 0 else 0
-        self.archetype = tech_starter if (self.pe_slot >= 0 and tech_starter != self.pe_slot) else (0 if self.pe_slot != 0 else 1)
-        self.firewall = self.archetype if self.pe_slot >= 0 else -1
 
-        self.extras: list[tuple[int, str]] = []
-        self.pending_instants: list[int] = []
-        self.pending_pommy = 0
+        self.inserts = InsertQueue()
+        self.pending_pommy = False
 
         self.active_unit = -1
         self.active_extra = False
@@ -509,6 +413,11 @@ class UniversalSim:
         self.declined_mask = 0
         self.initialized = False
         self.record = False
+        self._instant_damage: float | None = None
+        self._refills_pending = False
+        self._kill_credits: tuple[tuple[int, str], ...] = ()
+        self.damage_total = 0.0
+        self.hit_log: list[tuple] = []
         self.timeline: list[str] = []
         self.hit_seq: list[int] = []        # ally slot of each single-target boss/add hit, in order (RNG)
         # forced_hits[k] = ally slot the k-th single-target boss/add hit must land on (None = random).
@@ -530,34 +439,53 @@ class UniversalSim:
         self.ally_max_hp = [u.hp + BIG_HP for u in units]
         self.ally_hp = list(self.ally_max_hp)
         self.ally_shield = [0.0, 0.0, 0.0, 0.0]
+        self.all_targets = False
         self._spawn_phase(1)
+        self._init_kits()
 
     def _grant_party_shield(self, amt: float, cap_mult: float = 1.2):
         for k in range(4):
             cap = self.ally_max_hp[k] * cap_mult
             self.ally_shield[k] = min(cap, max(self.ally_shield[k], amt) if self.ally_shield[k] <= amt else self.ally_shield[k] + amt * 0.5)
-        if self.robin_slot >= 0:
-            self.robin_groove = min(4, self.robin_groove + 1)
+            if self.listeners and amt > 0:
+                self.emit("shield", actor=k, source=self._currently_acting, amount=amt)
+            if k == self.aha_slot and amt > 0 and self._currently_acting not in (-1, k):
+                self._aha_sustain()
 
-    def _heal_party(self, amt: float = 0.0, pct: float = 0.0):
+    def _heal_party(self, amt: float = 0.0, pct: float = 0.0, source: int = -1):
+        if source < 0 and amt > 0:
+            source = self._currently_acting
         for k in range(4):
             if self.ally_hp[k] > 0:
-                self.ally_hp[k] = min(self.ally_max_hp[k], self.ally_hp[k] + amt + pct * self.ally_max_hp[k])
-        if self.robin_slot >= 0:
-            self.robin_groove = min(4, self.robin_groove + 1)
+                self.heal_unit(k, amt + pct * self.ally_max_hp[k], source)
 
-    def _enemy_hit(self, idx: int, raw_dmg: float):
+    def _enemy_hit(self, idx: int, raw_dmg: float, *, target="boss"):
         if self.wiped or self.cleared:
             return
-        ally_def = self.units[idx].defense + BIG_DEF
+        ally_def = self.live_stat(idx, "def")
         dmg = raw_dmg * (1100.0 / (1100.0 + ally_def))
-        if self.pe_slot >= 0 and idx == self.firewall:
-            dmg *= 0.80  # Pearl Firewall damage mitigation
+        if self.listeners:
+            packet = {"damage": dmg * max(0., 1. - self.live_stat(idx, "dr"))}
+            self.emit("before_damage", actor=idx, source=-1, target=target, packet=packet)
+            dmg = max(0., packet["damage"])
+        if self.pe_slot >= 0:
+            dmg = self._pearl_protect(dmg, self.ally_hp[idx] / self.ally_max_hp[idx])
         if self.ally_shield[idx] > 0:
             absorbed = min(self.ally_shield[idx], dmg)
             self.ally_shield[idx] -= absorbed
             dmg -= absorbed
-        self.ally_hp[idx] = max(0.0, self.ally_hp[idx] - dmg)
+        actual = min(self.ally_hp[idx], dmg)
+        self.ally_hp[idx] -= actual
+        if self.listeners:
+            if actual:
+                self.emit("hp", actor=idx, delta=-actual, source=-1)
+            self.emit("attacked", actor=idx, damage=actual, target=target, source=-1)
+        if self.ally_hp[idx] <= 0. and self.pearl_saves:
+            self._pearl_revive(idx)
+        if self.listeners and self.ally_hp[idx] <= 0.:
+            self.emit("fatal", actor=idx, source=-1)
+        if self.offteam_moon and self.ally_hp[idx] <= 0.:
+            self.offteam_moon.rescue(self, idx)
         if self.lc_effs[idx].hit_energy > 0 and self.ally_hp[idx] > 0:
             self.gain_energy(idx, self.lc_effs[idx].hit_energy)
         if self.ally_hp[idx] <= 0.0:
@@ -576,13 +504,16 @@ class UniversalSim:
             return self.forced_hits[k]
         return rolled
 
+    def _observe(self, event: str, slot: int = -1):
+        """Optional trace hook just before a new action changes state."""
+
     def _log(self, msg: str):
         if self.record:
             self.timeline.append(f"[AV {2000.0 - self.av:6.1f}] {msg}")
 
     def clone(self) -> UniversalSim:
         """Fast manual clone sharing immutable specs (~5-8x faster than copy.deepcopy)."""
-        cp = object.__new__(UniversalSim)
+        cp = object.__new__(type(self))
         cp.__dict__.update(self.__dict__)
         # Re-create mutable RNG with exact internal state
         r = Random()
@@ -594,24 +525,27 @@ class UniversalSim:
         cp.item_weights = self.item_weights.copy()
         cp.cb_layers = [[[a, d] for a, d in layers] for layers in self.cb_layers]
         cp.respen = self.respen.copy()
+        cp.dream_turns = self.dream_turns.copy()
+        cp.dream_cd_turns = self.dream_cd_turns.copy()
         cp.pearl_proc = self.pearl_proc.copy()
-        cp.extras = self.extras.copy()
-        cp.pending_instants = self.pending_instants.copy()
-        cp.himeko_assist_uses = self.himeko_assist_uses.copy()
-        cp.tribbie_fua_used = self.tribbie_fua_used.copy()
+        cp.inserts = self.inserts.clone()
+        cp.aha_cd_turns = self.aha_cd_turns.copy()
         cp.ally_hp = self.ally_hp.copy()
         cp.ally_shield = self.ally_shield.copy()
-        cp.adds = [
-            Add(a.elem, a.max_hp, a.hp, a.ff, a.tally, a.disheartened, a.dead, a.gauge, a.spd)
-            for a in self.adds
-        ]
+        cp.adds = [a.clone() for a in self.adds]
+        cp.hit_log = self.hit_log.copy() if self.record else []
         cp.timeline = self.timeline.copy() if self.record else []
         cp.hit_seq = self.hit_seq.copy()
         cp.zero_at = self.zero_at.copy()
         cp.work_bliss = self.work_bliss.copy()
+        if self.offteam_moon:
+            cp.offteam_moon = self.offteam_moon.clone()
+        self._clone_kits(cp)
         return cp
 
     def _adv_gauge(self, i: int, amt: float):
+        if self.robin_slot >= 0 and amt > 0 and self._guest_blocks(i):
+            return
         was_pos = self.gauge[i] > 1e-9
         self.gauge[i] = max(0.0, self.gauge[i] - amt)
         if was_pos and self.gauge[i] <= 1e-9:
@@ -622,63 +556,64 @@ class UniversalSim:
         if self.initialized:
             return
         self.initialized = True
+        self._observe("entry")
+        for k in self.listeners:
+            k.entry(self)
+        self.refresh_stats()
+        # Entry requests are made in lineup order. The initial Fox is an
+        # ability, so it gets the next boundary before either extra action.
+        self.p1_opening_pending = True
+        if self.aha_slot >= 0:
+            self._adv_gauge(self.aha_slot, 3000.0)  # PointB3, once on battle entry
+        for i in range(4):
+            if not self.use_tech[i]:
+                continue
+            if i == self.yg_slot:
+                self.inserts.enqueue(("yg_tech", i, -1))
+            elif i == self.himeko_slot and self.tech_starter == i:
+                self.inserts.enqueue(("kit_auto:nova_entry", i, -1))
+            elif i == self.aha_slot and self.active_dim_slot in (-1, i):
+                self.inserts.enqueue(("instant", i, 20))
+        ev = self.eva_slot
+        if ev >= 0:
+            self.eva_fox_acc = self.energy[ev]
+            self.gain_cb(ev, self.energy[ev], couple=False)
+        if self.fortune_owner >= 0:
+            self.gain_energy(self.fortune_owner, fixed=self.great_fortune[5])
+        # Stage -90 precedes Eva's marks (-85). Only Eva's own +20 converts
+        # to Energy. The initiating hit 150507 has no separate SPBase.
         for i in self.elation_slots:
-            self.gain_cb(i, 20)
-        # 50% AS starting Energy (240 E) triggers opening Master Fox before Pearl/Eva/YG Tech & Aha Instant!
-        if self.eva_slot >= 0 and self.use_tech[self.eva_slot] and self.energy[self.eva_slot] >= 240.0:
-            self.eva_fox_acc = 240.0
-            self._resolve_triggers()
+            self.gain_cb(i, 20, couple=i == ev)
+        if self.n_elation:
+            # The helper attaches after the initial deposit. It listens for
+            # positive changes, without reading the existing stock of PL.
+            self.gain_punchline(self.n_elation, charge=False)
         if self.pe_slot >= 0 and self.use_tech[self.pe_slot]:
-            self.gain_cb(self.pe_slot, 20)  # Pearl Technique (+20 CB -> feeds Eva Watch All Revels!)
-            pe_def = self.units[self.pe_slot].defense + BIG_DEF
-            self._grant_party_shield(0.18 * pe_def + 350.0)
-        if self.n_elation > 0:
-            self.gain_punchline(self.n_elation)
-        # Evanescia Technique: +20 CB (+Energy via Talent) at battle start
-        if self.eva_slot >= 0 and self.use_tech[self.eva_slot]:
-            self.gain_cb(self.eva_slot, 20)
-        # SW999 Funky Munch Bean ONLY triggers when entering combat on SW999 with Technique on
-        if self.sw_slot >= 0 and self.use_tech[self.sw_slot] and self.tech_starter == self.sw_slot:
-            self._top_loot_box(embedded=False, fixed_cb=99)
-        if self.yg_slot >= 0 and self.use_tech[self.yg_slot]:
-            self.gain_punchline(3)
-            self.gain_energy(self.yg_slot, 30.0)
-            self._log("[TECH] Yao Guang SKILL (+3 PL, +30 E)")
-        # Aeon ★ Aha Technique (Special Dimension): opening 20-Punchline Aha Instant at 0.0 AV!
-        if self.aha_slot >= 0 and self.use_tech[self.aha_slot] and self.active_dim_slot in (-1, self.aha_slot):
-            self.do_instant(fixed=20)
-        if self.pending_e1_elation > 0:
-            self._fire_e1_elation()
-        # Waveflair Technique: +2 Fervor, +20 CB, 100% ATK AoE Quantum
-        if self.waven_slot >= 0 and self.use_tech[self.waven_slot]:
-            self.gain_cb(self.waven_slot, 20)
-            self.waven_fervor = min(self.waven_fervor_cap, self.waven_fervor + 2)
-            for t in self.live_targets():
-                self._deal_hit(self.waven_slot, t, 1.00, kind="ordinary", tough_dmg=10.0)
-        # Robin Summeretto Technique: +6 Vibes, +30% team DMG for 2 turns
-        if self.robin_slot >= 0 and self.use_tech[self.robin_slot]:
-            self.robin_vibes = 6
-            self.robin_dmg_buff = 2
-        # Himeko Nova Technique: auto-Skill at 0.0 AV (+30 E, Navigator's Semaphore + Verdict)
-        if self.himeko_slot >= 0 and self.use_tech[self.himeko_slot]:
-            self.himeko_sem = 3
-            self.gain_energy(self.himeko_slot, 30.0)
-        # March 7th Hunt Technique: +30 E
-        if self.march_slot >= 0 and self.use_tech[self.march_slot]:
-            self.gain_energy(self.march_slot, 30.0)
-        # Tribbie Trace: +30 E at battle start
-        if self.tribbie_slot >= 0:
-            self.gain_energy(self.tribbie_slot, 30.0)
-        # Tingyun Technique: can be cast twice before battle (+100 E -> full 130/130 Ult at 0.0 AV!)
-        if self.tingyun_slot >= 0 and self.use_tech[self.tingyun_slot]:
-            self.gain_energy(self.tingyun_slot, 100.0)
-        # The Dahlia Talent + Technique: +35 E, Zone active (WBE +50%), E2 Wilt active (-23% DEF)
+            self._pearl_enter()
+        if ev >= 0 and self.tech_starter == ev and self.use_tech[ev]:
+            self.gain_cb(ev, 20)
+            # Entry StanceBreak (-70) runs before AvatarDamage (-60).
+            # The Ranger force fields do not exist until the summon.
+            if self.dahlia_slot >= 0:
+                self.kits[self.dahlia_slot].opening_stance(self, ev, skill_toughness(150507))
+            else:
+                self.boss_tough = reduce_toughness(self.boss_tough, skill_toughness(150507))
+            # The technique itself has no SPBase, but it is an attack and
+            # can trigger Yao's Great Boon on the sole enemy before the summon.
+            before = self.damage_total
+            self._deal_hit(ev, "boss", 1.00, kind="ordinary")
+            self._post_attack_procs(ev, ["boss"], elation_atk=False)
+            self._log(f"[TECH] Evanescia entry attack ({int(self.damage_total - before):,} DMG, "
+                      f"Tough={self.boss_tough:.0f})")
+        if self.sp_slot >= 0 and self.use_tech[self.sp_slot]:
+            self.kits[self.sp_slot].opening(self)
+        if self.waven_slot >= 0:
+            self.kits[self.waven_slot].opening(self)
         if self.dahlia_slot >= 0:
-            self.gain_energy(self.dahlia_slot, 35.0)
-            if self.units[self.dahlia_slot].cone_name == "Never Forget Her Flame" and self.dahlia_wilt > 0 and self.dahlia_sig_sp_ready:
-                self.dahlia_sig_sp_ready = False
-                self.sp = min(5, self.sp + 1)
-        # Apply Light Cone combat-start Energy / SP triggers across all 172 cones
+            self.kits[self.dahlia_slot].opening_end(self)
+        self.adds = spawn_rangers(1)
+        self._aeon_debt_adds()
+        # Apply combat-start Energy / SP triggers.
         for k, eff in enumerate(self.lc_effs):
             if eff.start_energy > 0:
                 self.gain_energy(k, eff.start_energy)
@@ -686,146 +621,187 @@ class UniversalSim:
                 for m in range(4):
                     self.gain_energy(m, eff.team_start_energy)
             if eff.start_sp > 0:
-                self.sp = min(5, self.sp + eff.start_sp)
+                self.spend_sp(k, eff.start_sp)
+        for kit in self.listeners:
+            kit.after_entry(self)
+        self.refresh_stats()
+        self._resolve_triggers()
+
+    def _open_phase_one(self):
+        self.p1_opening_pending = False
+        self._observe("shears")
         # King Pom-Pom Phase 1 opening Extra Action at 0.0 AV: Soulmend Shears hits a random ally (+10 base Energy)
-        hit_slot = self._hit_target(self.rng.randrange(4))
-        self.gain_energy(hit_slot, 10.0)
-        self._enemy_hit(hit_slot, 1650.0)
+        hit_slot = self.roll_target()
+        energy, scale, _ = OPENING["Skill01"]
+        name = self.receive_single(hit_slot, scale * BOSS_ATK, energy)
         self.hit_seq.append(hit_slot)
-        self._log(f"[BOSS] OPENING: Soulmend Shears hits {self.units[hit_slot].name} (+10 E, HP {self.ally_hp[hit_slot]:.0f}/{self.ally_max_hp[hit_slot]:.0f})")
+        hp = f", HP {self.ally_hp[hit_slot]:.0f}/{self.ally_max_hp[hit_slot]:.0f}" if hit_slot < 4 else ""
+        self._log(f"[BOSS] OPENING: Soulmend Shears hits {name} (+10 E{hp})")
+        self._observe("steam")
+        self.stacks = ANTIBAC_STACKS[1]
+        self.steam_wash = True
+        self._log("[BOSS] High-Temperature Sterilization (Steam Wash, Antibac 2/2)")
         self._resolve_triggers()
 
     def _spawn_phase(self, phase: int):
+        self.inherited_break = phase > 1 and self.broken
         self.phase = phase
-        self.boss_hp = BOSS_HP[phase]
+        self._aeon_debt_phase()
+        self.boss_hp = BOSS_HP[phase] * (1.0 - self.elation_debt)
         self.boss_tough = BOSS_TOUGH[phase]
-        self.stacks = ANTIBAC_STACKS[phase]
-        self.steam_wash = True
+        self.stacks = ANTIBAC_STACKS[phase] if phase == 2 else 0
+        self.steam_wash = phase == 2
         self.broken = False
         self.duty_prep_used = False
         self.duty_prep_active = False
         self.boss_gauge = 10000.0
-        self.adds = [Add(e, hp, hp) for e, hp in ADD_SPECS[phase]]
-        self.dahlia_e1_boss_used = False
-        if self.dahlia_slot >= 0 and self.units[self.dahlia_slot].eidolon >= 2:
-            self.dahlia_wilt = 3  # E2: immediately inflicts Wilt on enemies entering field!
+        self.adds = spawn_rangers(phase) if phase == 2 else []
+        self._aeon_debt_adds()
         self._log(f"=== PHASE {phase} START (Boss HP {self.boss_hp:,.0f}, Tough {self.boss_tough:.0f}) ===")
         if phase == 2:
+            # New enemies have none of the previous phase's applied debuffs.
+            self.woe = self.fox_vuln = self.eva_cone_vuln = 0
+            self._update_mushy(())
             # Defer Phase 2 double opening until any carried-over Phase 1 E1 Elation Skill resolves!
-            self.p2_opening_pending = True
+            self.p2_opening_pending = 1
+            self.debuffs.clear()
+            self.pearl_ink = ()
+            self.enemy_buffs.clear()
+            self.emit("phase", phase=phase)
+            self.refresh_stats()
 
-    def _flush_p2_opening(self):
-        if not self.p2_opening_pending or self.cleared or self.wiped:
-            return
-        self.p2_opening_pending = False
-        # King Pom-Pom Phase 2 opening double AoE:
-        # 1) Potent Foam Soap AoE (+10 E, +2 PL, applies Work Is Bliss! 1T to all allies)
-        # 2) Any triggered Alloy Pommy EB resolves in between
-        # 3) Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)
+    def _open_phase_two(self):
+        # Resolve one attack per boundary. In particular, an inserted Pommy
+        # (or Fox) can be selected between the two hits.
+        first = self.p2_opening_pending == 1
+        self._observe("soap" if first else "cleanse")
+        self.p2_opening_pending = 2 if first else 0
+        energy, scale, punchline = OPENING["Skill04" if first else "Skill02"]
         for k in range(4):
-            self.gain_energy(k, 10.0)
-            self._enemy_hit(k, 1200.0)
-            self.work_bliss[k] = True
-        self.gain_punchline(2)
-        self._log("[BOSS] OPENING 1: Potent Foam Soap AoE (+10 E, +2 PL, Work Is Bliss! to party)")
-        self._resolve_triggers()
-        if not self.cleared and not self.wiped:
-            for k in range(4):
-                self.gain_energy(k, 10.0)
-                self._enemy_hit(k, 1200.0)
-            self.gain_punchline(3)
+            self.gain_energy(k, energy)
+            self._enemy_hit(k, scale * 1.3 * BOSS_ATK)
+            if first:
+                self.work_bliss[k] = True
+        self.hit_memos(scale * 1.3 * BOSS_ATK, energy=energy)
+        self.gain_punchline(punchline)
+        if first:
+            self._log("[BOSS] OPENING 1: Potent Foam Soap AoE (+10 E, +2 PL, Work Is Bliss! to party)")
+        else:
             self._log("[BOSS] OPENING 2: Zero-Blind-Spot Cleanse AoE (+10 E, +3 PL)")
-            self._resolve_triggers()
 
-    def cb(self, i: int) -> int:
-        if i == self.pe_slot:
-            return self.pearl_cb
-        base = sum(a for a, _ in self.cb_layers[i])
-        if self.temp_cb_unit == i:
-            base += self.temp_cb_amt
-        return base
+    def cb(self, i: int) -> float:
+        base = self.pearl_cb if i == self.pe_slot else sum(a for a, _ in self.cb_layers[i])
+        return base + (self.temp_cb_amt if self.temp_cb_unit == i else 0.0)
 
-    def gain_cb(self, i: int, amt: int, temp: bool = False, couple: bool = True):
+    def _recycle_cb(self, i: int, loss: float):
+        ev = self.eva_slot
+        if ev >= 0 and i != ev and loss > 0:
+            self.gain_cb(ev, loss * 0.50)
+            if self.units[ev].eidolon >= 2:
+                self.gain_cb(ev, loss * 0.50)
+
+    def gain_cb(self, i: int, amt: float, temp: bool = False, couple: bool = True):
         if amt <= 0 or i < 0:
             return
-        if i == self.pe_slot:
-            cap = 75 if self.ascend > 0 else 50
-            self.pearl_cb = min(cap, self.pearl_cb + amt)
-            if self.eva_slot >= 0 and i != self.eva_slot and couple:
-                self.gain_cb(self.eva_slot, int(0.5 * amt), couple=True)
-            return
+        ev = self.eva_slot
+        if ev >= 0 and couple and i != ev and shares_cb(self.units[i].char_id):
+            # A2 intercepts a *share*. The marked unit receives the remainder.
+            # E2 adds half of the transferred amount on Eva's side.
+            share = 0.5 * amt
+            amt -= share
+            self.gain_cb(ev, share)
+            if self.units[ev].eidolon >= 2:
+                self.gain_cb(ev, share * 0.5)
         if temp:
             self.temp_cb_unit = i
             self.temp_cb_amt += amt
-            if i == self.eva_slot:
-                if self.ascend > 0:
-                    self.eva_party += amt
-                if couple:
-                    self.gain_energy(i, min(100, amt), couple=False)
-            elif self.eva_slot >= 0 and couple:
-                # Evanescia A2 Watch All Revels: 50% (+50% of that at E2 => 75%) of teammates' CB gain
-                mult = 0.75 if self.units[self.eva_slot].eidolon >= 2 else 0.50
-                self.gain_cb(self.eva_slot, int(mult * amt), couple=True)
+        elif i == self.pe_slot:
+            self._pearl_cb_gain(amt)
         else:
-            dur = 3 if i == self.yg_slot else 2
-            self.cb_layers[i].append([amt, dur])
-            if i == self.eva_slot:
-                if self.ascend > 0:
-                    self.eva_party += amt
-                if couple:
-                    self.gain_energy(i, min(100, amt), couple=False)
-            elif self.eva_slot >= 0 and couple:
-                # Evanescia A2 Watch All Revels: 50% (+50% of that at E2 => 75%) of teammates' CB gain
-                mult = 0.75 if self.units[self.eva_slot].eidolon >= 2 else 0.50
-                self.gain_cb(self.eva_slot, int(mult * amt), couple=True)
+            duration = self.eva_duration if i == ev else 3 if i in (self.yg_slot, self.waven_slot) else 2
+            self.cb_layers[i].append([amt, duration + int(self.normal_owner == i)])
+        if i == self.sw_slot:
+            self.kits[i].on_cb_gain(self, amt)
+        if i == ev:
+            if self.ascend > 0:
+                self.eva_party += amt
+                if self.eva_party >= 480.0:
+                    self.eva_party %= 480.0
+                    self.eva_boost = True
+            if couple:
+                self.gain_energy(i, min(100.0, amt), couple=False)
 
     def gain_mmr(self, amt: int):
-        if amt <= 0 or self.sw_slot < 0:
-            return
-        cap = 420 if self.ascend > 0 else 300
-        before = self.mmr
-        self.mmr = min(cap, self.mmr + amt)
-        delta = self.mmr - before
-        if self.god > 0 and delta > 0 and self.units[self.sw_slot].eidolon >= 2:
-            self.e2_bank += delta
-            while self.e2_bank >= 120 * (self.e2_given + 1):
-                self.e2_given += 1
-                self.god += 1
-                self.extras.append((self.sw_slot, "e2"))
+        if self.sw_slot >= 0 and amt > 0:
+            self.kits[self.sw_slot].gain_mmr(self, amt)
 
-    def gain_punchline(self, n: int, temp: bool = False):
+    def gain_punchline(self, n: int, temp: bool = False, *, charge: bool = True):
         if n <= 0:
             return
         self.points += n
         self.punchline_total += n
-        self.pommy += n
+        if self.listeners:
+            self.emit("punchline", amount=n, temp=temp)
+        if charge:
+            self._charge_pommy(n)
+        # Positive delta listener. The action is reserved now even if Pearl
+        # removes her temporary Punchline before the buff can execute.
+        if self.aha_slot >= 0 and self.points >= self._aeon_talent[1] and not self.aha_threshold:
+            self._aeon_schedule("aha_crit")
         if temp:
             self.temp_pl_amt += n
-        else:
-            self.gain_mmr(n)
+        # SW's OnElationPointChange counts all positive deltas. Removal
+        # at the end of Pearl's extra turn never subtracts banked MMR.
+        self.gain_mmr(n)
 
     def gain_energy(self, i: int, base: float = 0.0, fixed: float = 0.0, couple: bool = True, count_fox: bool = True):
-        if i < 0 or i in (self.sw_slot, self.aha_slot):
-            return
+        if self.repeating or i < 0 or i in (self.sw_slot, self.aha_slot):
+            return 0.
+        if self.kits[i] and not self.kits[i].accepts_energy(self):
+            return 0.
         u = self.units[i]
-        err = u.err + (0.12 if (u.cone_name == "When She Decided to See" and self.fortune > 0) else 0.0)
+        err = u.err + (self.great_fortune[4] if i == self.fortune_owner and self.fortune > 0 else 0.)
+        if self.listeners:
+            err += self.modifiers(i, None, "panel").get("energy_regen", 0.)
         gain = base * err + fixed
         if i == self.eva_slot and gain > 0:
-            banked = 0.0
-            if self.ascend > 0 and count_fox:
-                spill = max(0.0, self.energy[i] + gain - u.max_energy)
-                cap_ov = 240.0 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 60.0
-                prev_ov = self.eva_overflow
-                self.eva_overflow = min(cap_ov, prev_ov + spill)
-                banked = self.eva_overflow - prev_ov
-            self.energy[i] = min(u.max_energy, self.energy[i] + gain)
-            fox_gain = gain - banked
-            if count_fox and fox_gain > 0:
-                self.eva_fox_acc = min(240.0, self.eva_fox_acc + min(240.0, fox_gain))
+            # ClampedAdd goes into the bank. Only a *real* increase in Energy
+            # builds Fox. 240 caps each individual credit, not the whole meter.
+            actual = min(max(0.0, u.max_energy - self.energy[i]), gain)
+            self.energy[i] += actual
+            if self.ascend > 0:
+                cap = 240.0 if self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2 else 60.0
+                self.eva_overflow = min(cap, self.eva_overflow + gain - actual)
+            if count_fox:
+                self.eva_fox_acc += min(240.0, actual)
+                # Schedule on the threshold crossing. If this is a Pearl
+                # extra-turn grant, control is already committed.
+                if self.eva_fox_acc >= 240.0:
+                    self._resolve_triggers()
             if couple:
-                self.gain_cb(i, int(min(100.0, gain)), couple=False)
-            return
-        self.energy[i] = min(u.max_energy, self.energy[i] + gain)
+                self.gain_cb(i, actual, couple=False)
+        else:
+            prev = self.energy[i]
+            self.energy[i] = min(self._summer_energy_cap(i), max(0., prev + gain))
+            actual = self.energy[i] - prev
+        if self.listeners and gain > 0.:
+            self.emit("energy", actor=i, amount=actual, attempted=gain, overflow=max(0., gain - actual))
+        return actual
+
+    def _critical(self, rate: float, actor: int, target: str | Add, kind: str, coef: float) -> bool:
+        return rate >= 1.0 or self.rng.random() < rate
+
+    def _random_target(self, reason: str, targets: list[str | Add]) -> str | Add:
+        pick = self.rng.choice(targets)
+        if self.record:
+            self._log(f"[RNG] {reason} -> {'King' if pick == 'boss' else pick.elem}")
+        return pick
+
+    def _bounce_target(self, reason: str, initial: list[str | Add]) -> str | Add:
+        # Bounce_SelectTarget (GlobalTaskListTemplate 3281-3326) admits
+        # limbo when no living target remains. Finish the display packets
+        # without awarding another kill, break, or phase transition.
+        return self._random_target(reason, self.live_targets() or initial)
 
     def live_targets(self) -> list[str | Add]:
         out: list[str | Add] = []
@@ -842,86 +818,88 @@ class UniversalSim:
     def boss_immune(self, elem: str) -> bool:
         return any(a.ff and not a.dead and a.elem == elem for a in self.adds)
 
+    def has_weakness(self, target, elem):
+        # Absolute Weakness does not disable force fields or Toughness locks.
+        return ((self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 6)
+                or super().has_weakness(target, elem))
+
     def elation_stat(self, i: int) -> float:
         u = self.units[i]
         magic = 0.0
         if self.as_buff == "magic":
             magic = (0.0, 0.10, 0.20, 0.30, 0.60)[min(4, self.n_elation)]
         div = 0.10 if (self.diviner and any(x.cavern_name == "Diviner of Distant Reach" for x in self.units)) else 0.0
-        dream = 0.16 if (self.dream_target == i) else 0.0
+        dream = 0.16 if (self.dream_turns[i] > 0) else 0.0
 
         def _own(idx: int) -> float:
             ux = self.units[idx]
             val = ux.trace_elation + ux.cone_elation
+            if self.zone:
+                val += self.yao_zone_elation
             if ux.planar_name == "Punklorde Stage Zero":
                 val += 0.08
-            if idx == self.sw_slot and self.spd[idx] >= 160.0:
-                val += 0.50 + min(100, math.floor(self.spd[idx] - 160.0)) * 0.02
+            if idx in (self.sw_slot, self.sp_slot):
+                val += self.kits[idx].elation_bonus(self)
             elif idx == self.yg_slot and self.spd[idx] >= 120.0:
                 val += 0.30 + min(200, math.floor(self.spd[idx] - 120.0)) * 0.01
-            elif idx == self.sp_slot:
-                val += min(0.80, max(0, math.floor((ux.atk + BIG_ATK - 2000.0) / 100.0)) * 0.05)
-            elif idx == self.pe_slot and (ux.defense + BIG_DEF) >= 2400.0:
-                val += 0.32 + min(36, math.floor((ux.defense + BIG_DEF - 2400.0) / 100.0)) * 0.03
+            elif idx == self.pe_slot:
+                val += self._pearl_def_bonus()
             elif idx == self.aha_slot:
                 val += 1.50 if self.spd[idx] >= 150.0 else (1.20 if self.spd[idx] >= 125.0 else 0.0)
             elif idx == self.eva_slot:
                 _, cd_eva = self.crit_stats(idx)
-                val += 0.20 * cd_eva
-            elif idx == self.waven_slot:
-                # Trace Party in Perfect Paradise (SPD->Elation) + Revel in Raging Tides + Summer Rides the Surf
-                eff_spd = self.spd[idx] * (1.0 + (0.39 if self.waven_spd_buff > 0 else 0.0) + (0.24 if self.waven_updraft else 0.0))
-                val += min(0.80, max(0.0, (eff_spd - 120.0) * 0.015) + 0.30)
-                if self.waven_uptrend:
-                    val += 0.40
+                val += self.eva.talent[4] * cd_eva
             if self.waven_slot >= 0:
-                val += 0.25  # Revel in Raging Tides teamwide Elation
-            if self.aha_slot >= 0 and idx == (self.waven_slot if self.waven_slot >= 0 else 0):
-                val += 0.25  # Emanator of Elation (+25% Elation on target)
-            val += self.lc_effs[idx].elation_bonus + self.lc_team_el
+                val += self.kits[self.waven_slot].elation_bonus(self, idx)
+            if self.aha_slot >= 0 and idx == self.emanator:
+                val += self._aeon_skill[0]
+            val += self.lc_effs[idx].elation_bonus + self.lc_team_el + self.pearl_elation
             return val
 
-        yg_direct = (_own(self.yg_slot) + div + magic + (0.16 if self.dream_target == self.yg_slot else 0.0)) if self.yg_slot >= 0 else 0.0
+        yg_direct = (_own(self.yg_slot) + div + magic + (0.16 if self.dream_turns[self.yg_slot] > 0 else 0.0)) if self.yg_slot >= 0 else 0.0
+        zone_share = self.yao.skill[1] * yg_direct if self.yg_slot >= 0 and self.zone > 0 else 0.0
         if i == self.yg_slot:
-            return yg_direct * (1.20 if self.zone > 0 else 1.0)
-        zone_share = 0.20 * yg_direct if (self.yg_slot >= 0 and self.zone > 0) else 0.0
+            return yg_direct + zone_share
         return _own(i) + div + magic + dream + zone_share
 
     def crit_stats(self, i: int) -> tuple[float, float]:
         u = self.units[i]
-        cr = u.cr + (0.10 if self.fortune > 0 else 0.0) + self.lc_effs[i].cr_bonus + self.lc_team_cr
-        cd = u.cd + BIG_CD + (0.30 if self.fortune > 0 else 0.0) + self.lc_effs[i].cd_bonus + self.lc_team_cd
-        cd += 0.10 * self.keel_count + (0.12 if self.dream_cd > 0 else 0.0) + (0.40 if self.aha_cd_buff > 0 else 0.0)
+        cr = u.cr + (self.great_fortune[1] if self.fortune > 0 else 0.) + self.lc_effs[i].cr_bonus + self.lc_team_cr
+        cd = u.cd + BIG_CD + (self.great_fortune[2] if self.fortune > 0 else 0.) + self.lc_effs[i].cd_bonus + self.lc_team_cd
+        cd += 0.10 * self.keel_count + (0.12 if self.dream_cd_turns[i] > 0 else 0.0)
+        if self.aha_cd_turns[i] > 0:
+            cd += self._aeon_talent[8]
         cd += self.generic_team_cd
-        if self.waven_cd_buff > 0:
-            cd += 0.40
-        if self.march_shifu_cd > 0 and i == self.march_shifu:
-            cd += 0.60
-        if self.himeko_slot >= 0 and i == self.himeko_slot:
-            cd += 1.00  # Talent Of Fire and Far Faring: +100% CRIT DMG
-        if self.himeko_slot >= 0 and self.himeko_sem > 0:
-            cd += 1.25  # Companion Protocol: Decimation (+125% team CRIT DMG)
-        if self.robin_slot >= 0 and i == self.robin_slot:
-            cr += 0.50  # Trace Rebuilt Harmony: +50% CRIT Rate for Robin & Songbirds
         if self.sp_slot >= 0:
-            cd += min(0.80, 0.08 * self.points)
+            cd += self.kits[self.sp_slot].team_cd(self)
         if self.converging and any(x.planar_name == "City of Converging Stars" for x in self.units):
             cd += 0.12
         if u.planar_name == "Punklorde Stage Zero":
             cd += 0.32
         if i == self.sw_slot:
-            used = min(self.mmr, max(0, math.ceil((1.0 - cr) / 0.004 - 1e-9)))
-            cr = min(1.0, cr + 0.004 * used)
-            cd += 0.008 * (self.mmr - used) + (0.40 if self.ascend > 0 else 0.0)
+            cr, cd = self.kits[i].crit(self, cr, cd)
         elif i == self.yg_slot:
             if u.cavern_name == "Diviner of Distant Reach":
                 cr += 0.18 if u.panel_spd >= 160.0 else (0.10 if u.panel_spd >= 120.0 else 0.0)
             cd += 0.60
         elif i == self.eva_slot:
             cr += 0.30
+            if u.eidolon >= 2:
+                cd += skill_data.rank("1505", 2)
         elif i == self.aha_slot and self.ascend > 0:
-            cr += 0.20 if u.eidolon >= 2 else 0.12
+            cr += self._aeon_faces[2]
         return min(1.0, cr), cd
+
+    def _vulnerability(self) -> float:
+        # Fox PointB2 and cone 23058 both select AllEnemy, including Rangers.
+        return (
+            (0.16 if self.woe > 0 else 0.0)
+            + (self.kits[self.sw_slot].rank(1, 1) if self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1
+               and self.kits[self.sw_slot].in_godmode else 0.0)
+            + (0.12 if self.fox_vuln > 0 else 0.0)
+            + (self.flower_vuln if self.eva_cone_vuln > 0 else 0.)
+            + self.lc_team_vuln
+        )
 
     def _deal_hit(
         self,
@@ -937,85 +915,110 @@ class UniversalSim:
         is_skill: bool = False,
         is_ult: bool = False,
         stat_unit: int | None = None,
+        elation_override: float | None = None,
         tough_dmg: float = 0.0,
+        include_limbo: bool = False,
+        tag: str | None = None, stat: str | None = None, mods: dict | None = None,
+        flat: float = 0., can_crit: bool = True,
     ) -> float:
         su = unit if stat_unit is None else stat_unit
         u = self.units[su]
         el = self.units[unit].element if elem is None else elem
+        tag = tag or ("ult" if is_ult else "skill" if is_skill else self._current_tag or
+                      ("elation" if kind == "elation" else "fua"))
+        if self.robin_slot >= 0:
+            mods = self._songbird_attack_start(unit, tag, mods)
 
         if target == "boss":
-            if self.boss_hp <= 0 or self.boss_immune(el):
+            if (not include_limbo and self.boss_hp <= 0) or (
+                    self.boss_immune(el) and not (mods and mods.get("true_damage"))):
                 return 0.0
             res = 0.0 if el in ("Physical", "Fire", "Quantum", "Imaginary") else 0.60
             dr = 1.0 - (1.0 - (0.50 if not self.broken else 0.0)) * (1.0 - ANTIBAC_DR[self.phase] * self.stacks)
-            vuln = (
-                (0.16 if self.woe > 0 else 0.0)
-                + (0.20 if (self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1 and self.god > 0) else 0.0)
-                + (0.12 if self.fox_vuln > 0 else 0.0)
-                + (0.15 if self.eva_cone_vuln > 0 else 0.0)
-                + (0.375 if self.tribbie_zone > 0 else 0.0)
-                + ((0.0, 0.112, 0.168, 0.224)[min(3, self.robin_songbirds)])
-                + (0.12 if self.dahlia_e4_vuln > 0 else 0.0)
-                + (1.00 if self.broken else 0.0)
-            )
-            tough_mult = 1.0 if (self.broken or (self.phase == 2 and not self.steam_wash)) else 0.9
+            vuln = self._vulnerability() + (1.0 if self.broken else 0.0)
+            tough_mult = toughness_multiplier(self.broken, self.inherited_break)
         else:
             assert isinstance(target, Add)
-            if target.dead or (target.ff and target.elem == el):
+            if (not include_limbo and target.dead) or (target.ff and target.elem == el):
                 return 0.0
             res = (0.80 if target.elem == el else 0.0) - (0.60 if target.disheartened and target.elem == el else 0.0)
             dr = 0.75 if target.ff else 0.0
-            vuln = (
-                (0.16 if self.woe > 0 else 0.0)
-                + (0.20 if (self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 1 and self.god > 0) else 0.0)
-                + (0.375 if self.tribbie_zone > 0 else 0.0)
-                + ((0.0, 0.112, 0.168, 0.224)[min(3, self.robin_songbirds)])
-                + (0.12 if self.dahlia_e4_vuln > 0 else 0.0)
-                + (0.30 if target.disheartened else 0.0)
-            )
+            vuln = self._vulnerability() + (0.30 if target.disheartened else 0.0)
             tough_mult = 0.9
 
-        himeko_rp = 0.0
-        if self.himeko_slot >= 0:
-            he = self.units[self.himeko_slot].eidolon
-            if su == self.himeko_slot:
-                himeko_rp = 0.25 + (0.10 if he >= 4 else 0.0) + (0.20 if he >= 6 else 0.0)
-            elif he >= 4:
-                himeko_rp = 0.25
+        if self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 6:
+            # Only base RES is overridden. Disheartened remains a separate delta.
+            if target == "boss":
+                res = -self.kits[self.sw_slot].rank(6) if res == 0. else 0.
+            elif target.elem == el:
+                res = -.60 if target.disheartened else 0.
+            else:
+                res = -self.kits[self.sw_slot].rank(6)
         res_pen = (
-            (0.20 if self.respen[su] > 0 else 0.0)
+            (self.yao.ult[1] if self.respen[su] > 0 and self.yao else 0.0)
             + (0.20 if (su == self.eva_slot and u.eidolon >= 1) else 0.0)
-            + (0.24 if (su == self.waven_slot and u.eidolon >= 1) else 0.0)
-            + (0.18 if (self.robin_slot >= 0 and self.units[self.robin_slot].eidolon >= 2) else 0.0)
-            + (0.30 if self.tribbie_num > 0 else 0.0)
-            + (0.20 if (self.dahlia_slot >= 0 and self.units[self.dahlia_slot].eidolon >= 2) else 0.0)
-            + himeko_rp
+            + (self.kits[su].rank(6) if su == self.himeko_slot and u.eidolon >= 6 and el == "Fire" else 0.)
         )
+        m = self.modifiers(su, target, tag) if self.listeners else {}
+        if mods:
+            for key, val in mods.items():
+                m[key] = m.get(key, 0.) + val
+        if self.listeners:
+            self.emit("before_hit", actor=unit, target=target, tag=tag, mods=m)
+        is_ult = is_ult or bool(m.get("is_ult"))
         cr, cd = self.crit_stats(su)
-        crit_m = (1.0 + cd) if (cr >= 1.0 or self.rng.random() < cr) else 1.0
+        cr += m.get("crit", 0.)
+        cd += m.get("cd", 0.)
+        coef += m.get("mult", 0.)
+        flat += m.get("flat", 0.)
+        merry += m.get("merry", 0.)
+        if su == self.eva_slot and self.eva_ignore:
+            m["ignore"] = m.get("ignore", 0.) + self.eva_ignore
+        res_pen += m.get("pen", 0.)
+        vuln += m.get("vuln", 0.)
+        if self.learn:
+            res_pen += self.pearl_pen
+        if self.pearl_ink and any(k == self.enemy_code(target) for k, _ in self.pearl_ink):
+            vuln += self.pearl_cone[3]
+        crit = can_crit and tag not in ("break", "dot") and not m.get("true_damage") and (
+            bool(m.get("force_crit")) or self._critical(cr, su, target, kind, coef))
+        crit_m = (1.0 + cd) if crit else 1.0
 
         eff_su = self.lc_effs[su]
-        vuln += eff_su.vuln + self.lc_team_vuln
+        vuln += eff_su.vuln
         res_pen += eff_su.res_pen
-        robin_def_ign = (0.175 + 0.005 * self.robin_vibes) if self.robin_fever else 0.0
-        dahlia_def_shred = 0.23 if self.dahlia_wilt > 0 else 0.0
         if kind == "elation":
-            vuln += 0.15 + (0.10 * self.mushy_stacks if self.mushy_timer > 0 else 0.0)
-            ign = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + dahlia_def_shred + eff_su.def_ignore + self.lc_team_ign
+            merry += self.pearl_merry
+            vuln += 0.15 + self.mushy_bonus
+            ign = self.aha_cone_def_ign + eff_su.def_ignore + self.lc_team_ign
             if self.yg_slot >= 0 and self.units[self.yg_slot].eidolon >= 1:
                 ign += 0.20
             if u.cavern_name == "Ever-Glorious Magical Girl":
                 ign += 0.10 + min(10, self.punchline_total // 5) * 0.01
             if u.cone_name == "Welcome to the Cosmic City":
                 ign += 0.20 + 0.04 * (u.superimposition - 1)
+            if su in (self.sw_slot, self.sp_slot):
+                ign += self.kits[su].elation_ignore()
             if su == self.eva_slot and self.ascend > 0:
                 ign += 0.24 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 0.10
             if su == self.aha_slot and self.ascend > 0:
-                ign += 0.60 if u.eidolon >= 2 else 0.30
+                ign += self._aeon_faces[1]
             if self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 1:
                 merry += 0.15
+            merry += self.yao_merry
+            if su == self.eva_slot and u.eidolon >= 6:
+                merry += self._eva_merry()
+            if self.yao_instant and tag != "rider":
+                original *= skill_data.rank("1502", 4)
             pts = self.cb(su) if points is None else points
-            el_val = self.elation_stat(su)
+            if unit == self.aha_slot and self._aeon_e >= 4:
+                pts = self._aeon_points(pts)
+            # The skill consumes whole points for damage. Keep fractions
+            # on the underlying CB/Energy ledger for future thresholds.
+            pts = math.floor(pts + 1e-8)
+            el_val = self.elation_stat(su) if elation_override is None else elation_override
+            el_val += m.get("elation", 0.)
+            ign += m.get("ignore", 0.)
             dmg = (
                 E80 * coef * original * crit_m * (1.0 + el_val) * punchline_mult(pts)
                 * (1.0 + merry) * def_mult(ign) * (1.0 - (res - res_pen))
@@ -1033,69 +1036,80 @@ class UniversalSim:
                 + (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0)
                 + self.generic_team_dmg
             )
-            if self.robin_dmg_buff > 0:
-                boost += 0.30
-            if self.robin_deliverer:
-                boost += 0.15  # World-Remaking Deliverer 4pc team +15% DMG
-            if self.himeko_sem > 0:
-                boost += 0.25
-                if su == self.himeko_slot:
-                    boost += 1.25 + (1.25 if is_ult else 0.0)
-            if su == self.tribbie_slot:
-                boost += 0.72 * min(3, self.tribbie_dmg_stacks)
-            if self.tingyun_ult_dmg > 0 and su == self.tingyun_bene_target:
-                boost += 0.65
-            if su == self.march_slot and u.cone_name == "Swordplay":
-                boost += min(5, self.march_swordplay) * (0.08 + 0.02 * (u.superimposition - 1))
-            if su == self.pe_slot:
-                base_stat = u.defense + BIG_DEF
-            elif u.hp_scaling or su in (self.robin_slot, self.tribbie_slot):
-                base_stat = u.hp + BIG_HP
-                if su == self.robin_slot and self.robin_deliverer:
-                    base_stat *= 1.24  # World-Remaking Deliverer 4pc +24% Max HP
-                if su == self.tribbie_slot and self.tribbie_zone > 0:
-                    base_stat += 0.09 * sum(self.ally_max_hp)
+            boost += m.get("dmg", 0.)
+            if tag == "break":
+                boost = 0.
+            if stat == "flat":
+                base_stat = 0.
+            elif stat == "def" or (stat is None and su == self.pe_slot):
+                base_stat = u.defense + self.stage_def + u.base_def * m.get("def", 0.) + m.get("flat_def", 0.)
+            elif stat == "hp" or (stat is None and (u.hp_scaling or su == self.robin_slot)):
+                base_stat = self.ally_max_hp[su]
+                if mods:
+                    base_stat += u.base_hp * mods.get("hp", 0.) + mods.get("flat_hp", 0.)
             else:
-                base_stat = u.atk + BIG_ATK + (110.0 * self.lushaka_count if su == 0 else 0.0)
-                if self.robin_slot >= 0 and self.robin_vibes > 0:
-                    base_stat += (0.18 + 0.005 * self.robin_vibes) * self.ally_max_hp[self.robin_slot]
-                if self.tingyun_bene_turns > 0 and su == self.tingyun_bene_target:
-                    base_stat += min(0.625 * u.base_atk, 0.30 * (self.units[self.tingyun_slot].atk + BIG_ATK))
-            ign_ord = (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + dahlia_def_shred + eff_su.def_ignore + self.lc_team_ign
+                base_stat = self.raw_stat(su, "atk") + u.base_atk * m.get("atk", 0.) + m.get("flat_atk", 0.)
+            ign_ord = self.aha_cone_def_ign + eff_su.def_ignore + self.lc_team_ign
+            if su == self.aha_slot and self.ascend > 0:
+                ign_ord += self._aeon_faces[1]
+            if su == self.eva_slot and self.ascend > 0:
+                # Nihilux_AhaArrival.OnBeforeHitAll applies to both kinds.
+                ign_ord += 0.24 if self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2 else 0.10
+            ign_ord += m.get("ignore", 0.)
             dmg = (
-                base_stat * coef * original * crit_m * (1.0 + boost)
+                (base_stat * coef + flat) * original * crit_m * (1.0 + boost)
                 * def_mult(ign_ord) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr) * tough_mult
             )
+            if m.get("true_damage"):
+                dmg = base_stat * coef + flat
+        if m.get("final") and not m.get("true_damage"):
+            dmg *= max(0., 1. + m["final"])
 
-        wbe = 1.50 if self.dahlia_zone > 0 else 1.0
+        if self.record:
+            self.hit_log.append((unit, "King" if target == "boss" else target.elem,
+                                 kind, coef, crit_m > 1.0, dmg, self.boss_tough))
+        if self._instant_damage is not None and not m.get("true_damage"):
+            self._instant_damage += dmg
+        wbe = 1. + m.get("wbe", 0.)
         eff_tough = tough_dmg * wbe
-        bypass_weak = (unit == self.himeko_slot) or (el in ("Physical", "Fire", "Quantum", "Imaginary")) or (self.dahlia_wilt > 0)
-        self._apply_dmg(target, dmg, tough_dmg=eff_tough if (target == "boss" and bypass_weak) else 0.0, killer=unit)
-        # The Dahlia Zone Super Break conversion (even while unbroken!)
-        if self.dahlia_slot >= 0 and self.dahlia_zone > 0 and eff_tough > 0 and target == "boss" and self.boss_hp > 0:
-            de = self.units[self.dahlia_slot].eidolon
-            is_dp = unit in (self.dahlia_slot, self.dahlia_partner)
-            if is_dp or de >= 1:
-                sb_mult = (0.75 + (0.40 if (is_dp and de >= 1) else 0.0))
-                be_val = (1.50 if (is_dp and de >= 6) else 0.0) + 0.80
-                brk_bonus = 0.32 if (is_dp and self.units[self.dahlia_slot].cone_name == "Never Forget Her Flame") else 0.0
-                ign_sb = min(1.0, (0.16 if self.aha_cone_def_ign else 0.0) + robin_def_ign + dahlia_def_shred + self.lc_team_ign)
-                sb_dmg = 3767.55 * (eff_tough / 10.0) * sb_mult * (1.0 + be_val) * (1.0 + brk_bonus) * def_mult(ign_sb) * (1.0 - (res - res_pen)) * (1.0 + vuln) * (1.0 - dr)
-                self._apply_dmg("boss", sb_dmg)
-                dmg += sb_dmg
-        if self.robin_slot >= 0 and self.units[self.robin_slot].eidolon >= 1 and dmg > 0:
-            self.robin_e1_tally += dmg
+        bypass_weak = eff_tough and (self.has_weakness(target, el) or m.get("ignore_weakness"))
+        if self.dahlia_slot >= 0 and eff_tough:
+            was_broken = self.broken if target == "boss" else getattr(target, "broken", False)
+        self._apply_dmg(target, dmg, tough_dmg=eff_tough if (target == "boss" and bypass_weak) else 0.0, killer=unit,
+                        elation=kind == "elation")
+        if self.listeners:
+            self.emit("hit", actor=unit, target=target, tag=tag, damage=dmg, crit=bool(crit),
+                      is_summon=bool(m.get("summon")), is_ult=is_ult, is_true=bool(m.get("true_damage")))
+        if self.dahlia_slot >= 0 and eff_tough:
+            self.kits[self.dahlia_slot].record(self, unit, target, eff_tough, was_broken,
+                                               bypass_weak, tag, bool(m.get("summon")))
+        if m.get("true", 0.) > 0 and not m.get("true_damage"):
+            rider = dmg * m["true"]
+            self._apply_dmg(target, rider, killer=unit)
+            if self.record:
+                self.hit_log.append((unit, "King" if target == "boss" else target.elem,
+                                     "true", m["true"], False, rider, self.boss_tough))
+            dmg += rider
         return dmg
 
-    def _apply_dmg(self, target: str | Add, dmg: float, tough_dmg: float = 0.0, bypass_wp: bool = False, killer: int = -1):
+    def _apply_dmg(self, target: str | Add, dmg: float, tough_dmg: float = 0.0, bypass_wp: bool = False, killer: int = -1, *, elation: bool = False):
+        if self.record:
+            self.damage_total += dmg
         if target == "boss":
             if self.boss_hp <= 0:
                 return
-            self.boss_hp = max(0.0, self.boss_hp - dmg)
+            dealt = min(self.boss_hp, max(0.0, dmg))
+            self.boss_hp -= dealt
+            if self.aha_slot >= 0 and killer >= 0:
+                # Elation Debt records player HP damage. The helper battle
+                # event is excluded. This is a ceiling on future HP, not a KO.
+                self.elation_debt += self._aeon_debt_ratio * dealt / BOSS_HP[self.phase]
+            if self.boss_hp == 0 and self.phase == 2 and killer >= 0:
+                self._kill_credits += ((killer, "King Pom-Pom"),)
             if tough_dmg > 0 and not self.broken and (bypass_wp or not self.boss_weakness_protected()):
                 self.boss_tough = max(0.0, self.boss_tough - tough_dmg)
                 if self.boss_tough <= 1e-6:
-                    self._break_boss()
+                    self._break_boss(killer)
             if (
                 self.phase == 2
                 and not self.steam_wash
@@ -1108,210 +1122,80 @@ class UniversalSim:
                 self.duty_prep_active = True
         else:
             assert isinstance(target, Add)
-            if target.dead:
-                return
-            target.hp = max(0.0, target.hp - dmg)
-            if target.hp <= 0.0:
-                target.dead = True
-                target.ff = False
+            debt = self._aeon_debt_ratio if killer >= 0 else 0.
+            if target.hit(dmg, elation=elation, debt_ratio=debt):
                 self.converging = True
-                self.pommy += 80
                 if killer >= 0:
-                    self.gain_energy(killer, 10.0)
+                    self._kill_credits += ((killer, target.elem),)
+                self._charge_pommy(80, at_end=True)
+            elif target.pending_refill:
+                self._refills_pending = True
 
-    def _break_boss(self):
+    def _settle_kills(self):
+        if self._refills_pending:
+            for target in self.adds:
+                heal = target.refill()
+                if heal and self.record:
+                    self._log(f"[ADD] {target.elem} Voracity +{int(heal):,} (usable {target.hp:,.1f})")
+            self._refills_pending = False
+        # Credit a defeat once, after the attack. Awarding it between
+        # bounces would change CB and Party Trick for later hits.
+        credits, self._kill_credits = self._kill_credits, ()
+        for killer, victim in credits:
+            self.gain_energy(killer, 10.0)
+            if self.listeners:
+                obj = next((t for t in self.adds if t.elem == victim), "boss")
+                self.emit("kill", actor=killer, target=obj)
+            if self.record:
+                tag = "DOWN" if victim == "King Pom-Pom" else "ADD"
+                reward = "" if killer in (self.sw_slot, self.aha_slot) else " (+10 base Energy)"
+                self._log(f"[{tag}] {victim} defeated by {self.units[killer].name}{reward}")
+
+    def _break_boss(self, killer=-1):
         self.broken = True
         self.duty_prep_active = False
         self.boss_gauge = 150.0 * BOSS_SPD
         self._log(f"[BREAK] BOSS WEAKNESS BROKEN (Phase {self.phase}) — Ruinous Embers refills all Ults & heals 50% HP!")
+        self.emit("break", actor=killer, target="boss")
         self._heal_party(pct=0.50)
         for i, u in enumerate(self.units):
-            if i == self.sw_slot:
-                self.mmr = max(self.mmr, 60)
-                self.ruinous_sw_ready = True
-            elif i == self.aha_slot:
+            if i == self.aha_slot:
                 self.aha_wish = max(self.aha_wish, 8)
-            elif i == self.eva_slot:
-                fill = max(0.0, u.max_energy - self.energy[i])
-                self.energy[i] = u.max_energy
-                if fill > 0:
-                    self.eva_fox_acc = min(240.0, self.eva_fox_acc + min(240.0, fill))
+            elif hasattr(self.kits[i], "activate_ultimate"):
+                self.kits[i].activate_ultimate(self)
             else:
-                self.energy[i] = u.max_energy
+                self.gain_energy(i, fixed=max(0., u.max_energy - self.energy[i]))
 
-    def _tally_adds(self, targets: list[str | Add], elation_atk: bool):
-        inc = 2 if elation_atk else 1
+    def _tally_adds(self, targets: list[str | Add], elation_atk: bool, riders=()):
+        pending = []
         for t in targets:
-            if isinstance(t, Add) and not t.dead and t.ff:
-                t.tally += inc
-                if t.tally >= 16:
-                    t.ff = False
-                    t.disheartened = True
-                    t.hp = max(1.0, t.hp - 0.30 * t.max_hp)
+            if isinstance(t, Add) and not t.dead and t.ff and t.tally < 16:
+                inc = 2 if elation_atk or t.elem in riders else 1
+                t.tally = min(16, t.tally + inc)
+                if t.tally == 16:
+                    pending.append(t.elem)
+        if pending:
+            # Equal priority. Spawn order is consistent with the four
+            # simultaneous field losses at 2:28–31. Other ties remain open.
+            for elem in sorted(pending, key=SUMMON_ORDER.index):
+                self._request_ability("field_" + elem)
 
-    def _waven_cheers(self):
-        if self.waven_slot < 0 or self.cleared:
-            return
-        i = self.waven_slot
-        live = self.live_targets()
-        if not live:
-            return
-        pts = max(self.cb(i), 20)
-        self._log("[FuA] Aventurine Waveflair: Cheers! To Summer's Blaze")
-        if self.units[i].cone_name == "Summer Rides the Surf":
-            self.waven_updraft = True
-            self.waven_uptrend = True
-        for t in live:
-            self._deal_hit(i, t, 0.75, kind="elation", points=pts, tough_dmg=10.0)
-        for _ in range(10):
-            lv = self.live_targets()
-            if not lv:
-                break
-            self._deal_hit(i, self.rng.choice(lv), 0.225, kind="elation", points=pts, tough_dmg=2.5)
-        self._tally_adds(live, True)
-        self.gain_energy(i, 5.0)
-        self._resolve_triggers()
+    def _collapse_field(self, element: str):
+        t = next((a for a in self.adds if a.elem == element), None)
+        if t and not t.dead and t.ff and t.tally >= 16:
+            t.ff = False
+            t.disheartened = True
+            before = t.hp
+            t.hp = max(1.0, t.hp - 0.30 * t.max_hp)
+            self._log(f"[ADD] {element} field removed ({int(before - t.hp):,} HP loss)")
 
-    def _gain_fervor(self, n: int):
-        if self.waven_slot < 0 or n <= 0 or self.cleared:
-            return
-        self.waven_fervor = min(self.waven_fervor_cap, self.waven_fervor + n)
-        u = self.units[self.waven_slot]
-        max_th = 50 if u.eidolon >= 2 else (30 if u.eidolon >= 1 else 10)
-        while self.waven_next_thresh <= max_th and self.waven_fervor >= self.waven_next_thresh and not self.cleared:
-            self.waven_next_thresh += 10
-            self._waven_cheers()
-
-    def _gain_robin_vibes(self, amt: int):
-        if self.robin_slot < 0 or amt <= 0 or self.cleared:
-            return
-        u = self.units[self.robin_slot]
-        v_cap = 70 if u.eidolon >= 2 else 50
-        self.robin_vibes = min(v_cap, self.robin_vibes + amt)
-        # Trace Improvised Blues: consume 1 Groove -> +15 fixed Energy
-        if self.robin_groove > 0:
-            self.robin_groove -= 1
-            self.gain_energy(self.robin_slot, fixed=15.0)
-        # Auto-summon Drummie (6+ Vibes) and Paddie (12+ Vibes -> Fever Zone!)
-        if self.robin_songbirds >= 1:
-            if self.robin_songbirds < 2 and self.robin_vibes >= 6:
-                self.robin_songbirds = 2
-                self.gain_energy(self.robin_slot, 20.0)
-            if self.robin_songbirds < 3 and self.robin_vibes >= 12:
-                self.robin_songbirds = 3
-                self.gain_energy(self.robin_slot, 20.0)
-                if not self.robin_fever:
-                    self.robin_fever = True
-                    self.robin_memo_gauge = 10000.0
-                    self.robin_cd_gauge = 10000.0
-                    if u.eidolon >= 4:
-                        self.robin_vibes = min(v_cap, self.robin_vibes + 12)
-                    self._log(f"[ROBIN] FEVER ZONE ACTIVE (Vibes={self.robin_vibes}, DEF Ign={17.5 + 0.5*self.robin_vibes:.1f}%)")
-
-    def _robin_songbird_attack(self):
-        if self.robin_slot < 0 or self.cleared:
-            return
-        i = self.robin_slot
-        live = self.live_targets()
-        if not live:
-            return
-        # Songbirds Max HP = 70% of Robin Max HP; Chirrup Quartet = 210% Songbirds Max HP (= 1.47x Robin Max HP)
-        dmg_mult = 1.0 + 0.84 + 0.028 * self.robin_vibes
-        if self.units[i].eidolon >= 6:
-            dmg_mult *= 2.0
-        for t in live:
-            self._deal_hit(i, t, 1.47, kind="ordinary", original=dmg_mult, tough_dmg=15.0)
-        if self.units[i].eidolon >= 1 and self.robin_e1_tally > 0 and self.boss_hp > 0:
-            true_dmg = (0.11 + 0.001 * self.robin_vibes) * self.robin_e1_tally
-            self.robin_e1_tally *= 0.50  # E1 clears 50% of tally (keeps 50%!)
-            self._apply_dmg("boss", true_dmg)
-        self._tally_adds(live, False)
-        self._resolve_triggers()
-
-    def _himeko_assist_skill(self, caster: int = -1):
-        if self.himeko_slot < 0 or self.cleared:
-            return
-        i = self.himeko_slot
-        u = self.units[i]
-        live = self.live_targets()
-        if not live:
-            return
-        orig = (1.30 if u.eidolon >= 2 else 1.0) * (1.75 if u.eidolon >= 6 else 1.0)
-        is_self = (caster < 0 or caster == i)
-        if is_self:
-            self._log("[FuA] Himeko Nova: Assist Skill (auto)")
-        aoe_c = 2.50 if is_self else 2.00
-        b_c = 0.39 if is_self else 0.30
-        n_b = (4 if is_self else 3) + (1 if u.eidolon >= 1 else 0)
-        for t in live:
-            self._deal_hit(i, t, aoe_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=20.0)
-        for _ in range(n_b):
-            lv = self.live_targets()
-            if not lv:
-                break
-            self._deal_hit(i, self.rng.choice(lv), b_c, kind="ordinary", original=orig, is_skill=True, tough_dmg=5.0)
-        self._tally_adds(live, False)
-        # Himeko Assist Skill energy (+15 base + A Star That Lights the Night +6 E!)
-        self.gain_energy(i, 15.0 + self.lc_effs[i].skill_energy)
-        if u.eidolon >= 6:
-            self.himeko_source = min(6, self.himeko_source + 1)
-        self._resolve_triggers()
-
-    def _dahlia_fua(self):
-        if self.dahlia_slot < 0 or self.cleared:
-            return
-        i = self.dahlia_slot
-        u = self.units[i]
-        n_hits = 10 if u.eidolon >= 4 else 5
-        if u.eidolon >= 4:
-            self.dahlia_e4_vuln = 2
-        live = self.live_targets()
-        if not live:
-            return
-        self._log(f"[FuA] The Dahlia: Talent Follow-up ({n_hits} hits)")
-        for _ in range(n_hits):
-            lv = self.live_targets()
-            if not lv:
-                break
-            rt = self.rng.choice(lv)
-            self._deal_hit(i, rt, 0.375, kind="ordinary", tough_dmg=5.0)
-        self._tally_adds(live, False)
-        # Trace Outgrow the Old, Espouse the New: +20 fixed Fire Toughness to Wilt targets + 10% Max Energy!
-        if self.dahlia_wilt > 0 and self.boss_hp > 0:
-            self._apply_dmg("boss", 0.0, tough_dmg=20.0 * (1.5 if self.dahlia_zone > 0 else 1.0), bypass_wp=True)
-            self.gain_energy(i, fixed=0.10 * u.max_energy)
-        self.gain_energy(i, 10.0)
-        self.sp = min(5, self.sp + 1)  # Trace Lament, Lost Soul: +1 SP
-        if u.eidolon >= 6:
-            # E6: advances BOTH Dance Partners by 20%!
-            self.gauge[i] = max(0.0, self.gauge[i] - 2000.0)
-            if self.dahlia_partner >= 0:
-                self.gauge[self.dahlia_partner] = max(0.0, self.gauge[self.dahlia_partner] - 2000.0)
-        self._resolve_triggers()
-
-    def _tribbie_fua(self):
-        if self.tribbie_slot < 0 or self.cleared:
-            return
-        i = self.tribbie_slot
-        live = self.live_targets()
-        if not live:
-            return
-        self._log("[FuA] Tribbie: Busy as Tribbie (AoE)")
-        for t in live:
-            self._deal_hit(i, t, 0.225, kind="ordinary", tough_dmg=10.0)
-        self._tally_adds(live, False)
-        self.gain_energy(i, 5.0)
-        self.tribbie_dmg_stacks = min(3, self.tribbie_dmg_stacks + 1)
-        self._resolve_triggers()
-
-    def _post_attack_procs(self, unit: int, hit_targets: list[str | Add], spent_sp: bool = False):
-        if self.pearl_proc[unit] and hit_targets:
-            self.pearl_proc[unit] = False
-            pts = self.cb(unit)
-            if pts > 0:
-                coef = (0.10, 0.15, 0.20, 0.40)[min(3, max(0, self.n_elation - 1))]
-                for t in hit_targets:
-                    self._deal_hit(unit, t, coef, kind="elation", points=pts)
+    def _post_attack_procs(self, unit: int, hit_targets: list[str | Add], spent_sp: bool = False,
+                           *, elation_atk: bool, tag: str | None = None, is_summon: bool = False):
+        # The field commits once per attack per target. A rider can upgrade
+        # the provisional +1 on just its target to +2 (Yao Basic at 0:41).
+        riders = []
+        if self.pe_slot >= 0 and hit_targets and self._pearl_rider(unit, hit_targets, is_summon):
+            elation_atk = True
         if self.yg_slot >= 0 and self.cb(self.yg_slot) > 0 and hit_targets:
             yg_cb = self.cb(self.yg_slot)
             gb_orig = (1.40 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 1.20) if self.ascend > 0 else 1.0
@@ -1319,416 +1203,276 @@ class UniversalSim:
                 lv = [t for t in hit_targets if (self.boss_hp > 0 if t == "boss" else not t.dead)]
                 if not lv:
                     break
-                tgt = self.rng.choice(lv)
-                su = unit if self.elation_stat(unit) >= self.elation_stat(self.yg_slot) else self.yg_slot
-                self._deal_hit(unit, tgt, 0.20, kind="elation", points=yg_cb, original=gb_orig, stat_unit=su, elem=self.units[unit].element)
-        if self._in_reactive_proc or not hit_targets or self.cleared:
-            return
-        self._in_reactive_proc = True
-        try:
-            # Tribbie: +1.5 Energy per enemy hit + Zone Additional DMG + E1 24% True DMG
-            if self.tribbie_slot >= 0 and unit != self.tribbie_slot:
-                self.gain_energy(self.tribbie_slot, 1.5 * len(hit_targets))
-            if self.tribbie_slot >= 0 and self.tribbie_zone > 0 and self.boss_hp > 0:
-                t_dmg = 0.0
-                for _ in range(len(hit_targets)):
-                    t_dmg += self._deal_hit(self.tribbie_slot, "boss", 0.15, kind="ordinary")
-                if self.units[self.tribbie_slot].eidolon >= 1 and t_dmg > 0 and self.boss_hp > 0:
-                    self._apply_dmg("boss", 0.24 * t_dmg * 3.0)  # E1 24% of attack total DMG as True DMG to boss
-            # Waveflair: teammate attack grants +2 Fervor (+2 more under Faces of Elation ★ Three-Card Monte!), +1 PL, +40% team CD
-            if self.waven_slot >= 0 and unit != self.waven_slot:
-                self.waven_cd_buff = 2
-                three_card = (self.ascend > 0 and self.aha_slot >= 0 and self.n_elation == 2)
-                self.gain_punchline(3 if three_card else 1)
-                if three_card:
-                    self.gain_cb(self.waven_slot, 2)
-                self._gain_fervor(4 if three_card else 2)
-            # Robin Summeretto: ally attack grants Vibes (+ Groove energy + Fever Zone auto-summon)
-            if self.robin_slot >= 0:
-                v_add = 1 + (2 if unit == self.robin_guest else 0) + (2 if self.units[self.robin_slot].eidolon >= 2 else 0)
-                self._gain_robin_vibes(v_add)
-            # March 7th Hunt: Shifu attacks grant Charge (+ E2 60% ATK FuA -> +1 Charge, +5 E)
-            if self.march_slot >= 0 and unit == self.march_shifu:
-                self.march_charge += 1
-                if self.units[self.march_slot].eidolon >= 2 and self.boss_hp > 0:
-                    self._log("[FuA] March 7th: E2 Shifu Follow-up -> King Pom-Pom")
-                    self.march_swordplay = min(5, self.march_swordplay + 1)
-                    self._deal_hit(self.march_slot, "boss", 0.60, kind="ordinary", tough_dmg=10.0)
-                    self.gain_energy(self.march_slot, 5.0)
-                    self.march_charge += 1
-                if self.march_charge >= 7 and not any(u == self.march_slot and k == "march_eba" for u, k in self.extras):
-                    self.extras.append((self.march_slot, "march_eba"))
-            # Tingyun Benediction: +50% ATK Lightning Additional DMG on Shifu/Beneficiary attack
-            if self.tingyun_slot >= 0 and self.tingyun_bene_turns > 0 and unit == self.tingyun_bene_target and self.boss_hp > 0:
-                self._deal_hit(self.tingyun_slot, "boss", 0.50, kind="ordinary", stat_unit=unit)
-            # Himeko • Nova Companion Protocol: Decimation (free Assist Skill every 6/9 enemy hits)
-            if self.himeko_slot >= 0 and self.himeko_sem > 0 and unit != self.himeko_slot and not self.cleared:
-                self.himeko_decim_charge += len(hit_targets)
-                req_c = 6 if self.units[self.himeko_slot].eidolon >= 1 else 9
-                if self.himeko_decim_charge >= req_c:
-                    self.himeko_decim_charge -= req_c
-                    self._himeko_assist_skill(caster=self.himeko_slot)
-            # The Dahlia: E1 25% Max Toughness fixed chunk + Talent FuA (E4 10 hits + E6 20% AA to Dance Partners)
-            if self.dahlia_slot >= 0 and unit == self.dahlia_partner and not self.cleared:
-                de = self.units[self.dahlia_slot].eidolon
-                if de >= 1 and not self.dahlia_e1_boss_used and "boss" in hit_targets and self.boss_hp > 0:
-                    self.dahlia_e1_boss_used = True
-                    chunk = min(300.0, max(10.0, 0.25 * BOSS_TOUGH[self.phase]))
-                    self._apply_dmg("boss", 0.0, tough_dmg=chunk, bypass_wp=True)
-                    self._log(f"[DAHLIA] E1: -{chunk:.0f} fixed Boss Toughness!")
-                if self.dahlia_fua_ready:
-                    self.dahlia_fua_ready = False
-                    self._dahlia_fua()
-        finally:
-            self._in_reactive_proc = False
+                tgt = self._random_target("Great Boon", lv)
+                if isinstance(tgt, Add):
+                    riders.append(tgt.elem)
+                bonus_elation = max(self.elation_stat(unit), self.elation_stat(self.yg_slot))
+                self._deal_hit(unit, tgt, self.yao.talent[0], kind="elation", points=yg_cb, original=gb_orig, tag="rider",
+                               elation_override=bonus_elation)
+        self._tally_adds(hit_targets, elation_atk, riders)
+        if self.listeners:
+            self.emit("attack", actor=unit, targets=hit_targets, spent_sp=spent_sp,
+                      elation=elation_atk, is_summon=is_summon,
+                      tag=tag or (self._current_tag if unit == self._currently_acting else "") or
+                      ("elation" if elation_atk else "fua"))
+        if self._kill_credits or self._refills_pending:
+            self._settle_kills()
 
-    def _resolve_pommy(self):
-        while self.pommy >= 80 and self.boss_hp > 0:
-            self.pommy -= 80
-            self._apply_dmg("boss", POMMY_TRUE[self.phase], tough_dmg=100.0, bypass_wp=True)
-            if self.stacks > 0:
-                self.stacks -= 1
-                self._log(f"[POMMY] Alloy Pommy EB (-80 Charge, rem {self.pommy}): -100 Tough, Antibac={self.stacks}")
-                if self.stacks == 0:
-                    self._apply_dmg("boss", math.floor(0.10 * BOSS_HP[self.phase]), tough_dmg=0.0)
-                    self.steam_wash = False
-                    self._log(f"[POMMY] Steam Wash EXITS (-10% Boss HP True DMG, Tough={self.boss_tough:.0f})")
+    def _request_ability(self, name: str):
+        self.inserts.request(name)
+        if self.record:
+            key = ABILITY_KEYS[name]
+            self._log(f"[QUEUE] {name} {key}={ABILITY_PRIORITY[key]}, PL={self.points}")
+
+    def _follow_on(self, action: tuple):
+        # The animation input interval precedes the end callback. Do not
+        # allow an Ultimate that only became ready later to jump the queue.
+        ready = sum(1 << i for i in range(4) if self._ult_ready(i))
+        self.inserts.follow_on(action, ready)
+        if self.record:
+            self._log(f"[QUEUE] {action[0]} at action end, older={self.inserts.actions}")
+
+    def _charge_pommy(self, delta: int, *, at_end: bool = False):
+        self.pommy += delta
+        # One outstanding request. A second threshold is tested again when
+        # Pommy pays 80, never drained in a loop through other pending work.
+        if self.pommy >= 80 and not self.pending_pommy:
+            self.pending_pommy = True
+            if at_end:
+                self._follow_on(("pommy", -1, -1))
             else:
-                self._log(f"[POMMY] Alloy Pommy EB (-80 Charge, rem {self.pommy}): -100 Tough (Boss HP {self.boss_hp/BOSS_HP[self.phase]*100:.1f}%, Tough={self.boss_tough:.0f})")
+                self.inserts.enqueue(("pommy", -1, -1))
+            self._log(f"[QUEUE] Alloy Pommy, charge={self.pommy}")
 
-    def _resolve_triggers(self, defer_pommy: bool = False):
-        if self.aha_slot >= 0 and self.points >= 40 and not self.aha_threshold:
-            self.aha_threshold = True
-            self.aha_cd_buff = 3
-            self.aha_wish = min(10, self.aha_wish + 1)
-            self._log("[PROC] Aeon ★ Aha: Work Wonders with THEM (+40% team CD, +1 Wishpower)")
-        # HSR priority: Follow-Up Attacks (Master Fox) resolve BEFORE Extra Turns (Alloy Pommy EB, E1 Elation Skill)
-        if self.eva_slot >= 0 and not self.cleared:
-            guard = 0
-            while self.eva_fox_acc >= 240.0 and not self.cleared and guard < 6:
-                guard += 1
-                self.eva_fox_acc -= 240.0
-                ev = self.eva_slot
-                self.fox_vuln = 3
-                self._log("[FuA] Evanescia: Master Fox")
-                live = self.live_targets()
-                if live:
-                    pts = self.cb(ev)
-                    for t in live:
-                        self._deal_hit(ev, t, 1.00, kind="ordinary", tough_dmg=10.0)
-                        if pts > 0:
-                            self._deal_hit(ev, t, 0.25, kind="elation", points=pts)
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(ev, live)
-                self.gain_energy(ev, 10.0)
-                if self.units[ev].eidolon >= 1:
-                    self.pending_e1_elation += 1
-                if self.boss_hp <= 0:
-                    if self.phase == 1:
-                        self._spawn_phase(2)
-                    else:
-                        self.cleared = True
-                        break
-        if defer_pommy:
-            return
-        self._resolve_pommy()
-        if self.boss_hp <= 0 or (self.aha_slot >= 0 and self.boss_hp <= 0.10 * BOSS_HP[self.phase] and self.boss_hp < BOSS_HP[self.phase] * 0.99):
-            # Aeon ★ Aha Talent: The True Story of Aha (Elation Debt capped at 10% target Max HP)
-            if self.boss_hp > 0:
-                self.boss_hp = 0.0
+    def _fire_pommy(self):
+        self._observe("pommy")
+        shot = enhanced_basic(self.phase, self.boss_tough, self.stacks,
+                              vulnerability=self._vulnerability(),
+                              quantum_immune=self.boss_immune("Quantum"),
+                              inherited_break=self.inherited_break)
+        self._log(f"[POMMY] Alloy Pommy EB ({shot.display:,} DMG, -80 Charge, rem {self.pommy - 80})")
+        for group in shot.groups:
+            self._apply_dmg("boss", group.total, tough_dmg=group.toughness_damage, bypass_wp=True)
+        self.stacks = shot.stacks_after
+        if shot.exit_damage and self.boss_hp > 0:
+            self._observe("steam_exit")
+            self.steam_wash = False
+            self._apply_dmg("boss", shot.exit_damage)
+            self._log(f"[BOSS] Steam Wash EXITS ({int(shot.exit_damage):,} True DMG, Tough={self.boss_tough:.0f})")
+        self.pending_pommy = False
+        self._charge_pommy(-80)
+
+    def _resolve_triggers(self):
+        if self._aeon_pending:
+            self._aeon_retry()
+        # Request only. A recursive drain in the middle of Basic, e.g. before
+        # Pearl's OnInsertActionFinish, would use temporary stats twice.
+        if (self.eva_slot >= 0 and self.eva_fox_acc >= 240.0 and
+                not self.cleared and "fox" not in self.inserts.abilities):
+            self._request_ability("fox")
+
+    def _finish_action(self):
+        if self.global_castorice or self.firewall_pending:
+            self._global_boundary()
+        if self.listeners:
+            self.refresh_stats()
+        if self._kill_credits or self._refills_pending:
+            self._settle_kills()
+        if self.boss_hp <= 0:
+            self.boss_hp = 0.0
+            # Field requests are tied to the old monsters, not their colors.
+            self.inserts.abilities[:] = [a for a in self.inserts.abilities if not a.startswith("field_")]
             if self.phase == 1:
+                self._observe("transition")
                 self._spawn_phase(2)
             else:
                 self.cleared = True
                 return
-        # Do NOT force E1 Elation Skill ahead of ready Player Ults or queued Extra Turns;
-        # settle() resolves pending_e1_elation in exact HSR priority order (and carries it
-        # into Phase 2 before Potent Foam Soap if Ults finish Phase 1 first!).
-        if (
-            self.pending_e1_elation > 0
-            and not self.extras
-            and not self.p2_opening_pending
-            and not self.cleared
-            and not any(self.can_ult(k) for k in range(4))
-        ):
-            while self.pending_e1_elation > 0 and not self.cleared and not any(self.can_ult(k) for k in range(4)):
-                self._fire_e1_elation()
+        self._resolve_triggers()
 
-    def _fire_e1_elation(self):
-        if self.eva_slot < 0 or self.cleared or self.pending_e1_elation <= 0:
+    def _fire_ability(self, name: str):
+        if name in ("aha_crit", "emanator") and self.cc[self.aha_slot]:
+            self._aeon_schedule(name)
             return
+        self._observe(name)
+        if name.startswith("kit:"):
+            _, slot, arg, key = name.split(":", 3)
+            self.kits[int(slot)].resolve(self, key, int(arg))
+        elif name.startswith("field_"):
+            self._collapse_field(name[6:])
+        elif name == "aha_crit":
+            self._aeon_crit()
+        elif name == "fox":
+            self._fire_fox()
+        elif name == "emanator":
+            self._aeon_emanator()
+        else:
+            raise ValueError(f"Unknown pending ability: {name}")
+
+    def _fire_fox(self):
         ev = self.eva_slot
-        self.pending_e1_elation -= 1
-        self._log("[FuA] Evanescia: E1 Elation Skill")
-        if self.units[ev].cone_name == "Until the Flowers Bloom Again":
-            self.eva_cone_vuln = 2
-        lv2 = self.live_targets()
-        if lv2:
-            pts2 = self.cb(ev)
-            for t in lv2:
-                self._deal_hit(ev, t, 1.10, kind="elation", points=pts2, tough_dmg=15.0)
-            self._post_attack_procs(ev, lv2)
-        self.gain_cb(ev, 15)
-        self.gain_energy(ev, 5.0)
-        self._resolve_pommy()
-        self.declined_mask = 0
-        if self.boss_hp <= 0 or (
-            self.aha_slot >= 0
-            and self.boss_hp <= 0.10 * BOSS_HP[self.phase]
-            and self.boss_hp < BOSS_HP[self.phase] * 0.99
-        ):
-            if self.boss_hp > 0:
-                self.boss_hp = 0.0
-            if self.phase == 1:
-                self._spawn_phase(2)
-            else:
-                self.cleared = True
-
-    def _top_loot_box(self, embedded: bool = False, fixed_cb: int | None = None, proc_tag: str = ""):
-        if self.sw_slot < 0:
-            return
-        live = self.live_targets()
-        if not live:
-            return
-        w = list(self.item_weights)
-        w[1] *= 10.0 if self.sp <= 1 else (0.001 if self.sp >= 5 else (0.1 if self.sp >= 4 else 1.0))
-        w[2] *= 10.0 if self.mmr < 60 else (0.001 if self.mmr >= 300 else (0.1 if self.mmr >= 120 else 1.0))
-        r = self.rng.random() * sum(w)
-        item = 0 if r < w[0] else (1 if r < w[0] + w[1] else 2)
-        self.item_weights = [1.0, 1.0, 1.0]
-        self.item_weights[item] = 0.01 * w[item]
-
-        orig = 1.0 + (0.15 * min(2, self.mmr // 60) if embedded else 0.0)
-        pts = self.cb(self.sw_slot) if fixed_cb is None else fixed_cb
-        coef = 0.90 / len(live)
-        tot = 0.0
-        for t in live:
-            tot += self._deal_hit(self.sw_slot, t, coef, kind="elation", points=pts, original=orig, tough_dmg=0.0 if embedded else 10.0)
-        item_name = "+20% Bonus DMG"
-        if item == 0 and tot > 0:
-            lv2 = self.live_targets()
-            if lv2:
-                hi = max(lv2, key=lambda t: self.boss_hp if t == "boss" else t.hp)
-                self._apply_dmg(hi, 0.20 * tot)
-        elif item == 1:
-            self.sp = min(5, self.sp + 2)
-            item_name = "+2 SP"
-        else:
-            self.gain_punchline(3)
-            item_name = "+3 Punchline"
-        src = proc_tag or ("EBA embedded" if embedded else "Funky Munch Bean (99 CB)" if fixed_cb == 99 else "Top Loot Box")
-        if embedded:
-            self._log(f"  [{src}] SW999 Top Loot Box -> {item_name}")
-        else:
-            self._log(f"[PROC] SW999 Top Loot Box ({src}) -> {item_name}")
-        if not embedded:
-            self._tally_adds(live, True)
-            self._post_attack_procs(self.sw_slot, live)
-
-    def _sp_trigger_box(self):
-        if self.sw_slot >= 0 and self.god > 0 and self.cb(self.sw_slot) > 0:
-            rate_now = self.box_rate
-            if rate_now >= 1.0 or self.rng.random() < rate_now:
-                self.box_rate *= 0.2
-                self._top_loot_box(embedded=False, proc_tag=f"SP-spend proc {rate_now*100:.0f}% RNG")
-                self._resolve_triggers()
-
-    def _sw_eba(self):
-        sw = self.sw_slot
-        pts = self.cb(sw)
-        kind = "elation" if pts > 0 else "ordinary"
-        orig = 1.0 + 0.15 * min(2, self.mmr // 60)
-        for box_idx, n_b in enumerate((33, 33, 34), 1):
-            live = self.live_targets()
-            if not live:
-                break
-            if len(live) == 1:
-                self._deal_hit(sw, live[0], 0.024 * n_b, kind=kind, points=pts, original=orig, tough_dmg=10.0 if live[0] == "boss" else 0.0)
-            else:
-                cnts = [0] * len(live)
-                for _ in range(n_b):
-                    cnts[self.rng.randrange(len(live))] += 1
-                for idx, c in enumerate(cnts):
-                    if c > 0:
-                        t = live[idx]
-                        self._deal_hit(sw, t, 0.024 * c, kind=kind, points=pts, original=orig, tough_dmg=(10.0 * c / n_b) if t == "boss" else 0.0)
-            self._top_loot_box(embedded=True, proc_tag=f"EBA Box {box_idx}/3")
-            orig = 1.0 + 0.15 * min(2, self.mmr // 60)
-            self._resolve_triggers()
-            if self.cleared:
-                return
+        self.eva_fox_acc -= 240.0
+        self.fox_vuln = 3
+        self._log("[FuA] Evanescia: Master Fox")
         live = self.live_targets()
         if live:
             for t in live:
-                self._deal_hit(sw, t, 1.0 / len(live), kind=kind, points=pts, original=orig)
-            self._tally_adds(live, pts > 0)
-            self._post_attack_procs(sw, live)
-            self._resolve_triggers()
-        self.god -= 1
-        if not self.city_ready:
-            self.city_basics += 1
-            if self.city_basics >= 3:
-                self.city_ready, self.city_basics = True, 0
-        if self.god <= 0:
-            self.god = 0
-            self.mmr = int(0.20 * self.mmr) if self.units[sw].eidolon >= 1 else 0
-            self.e2_bank = self.e2_given = 0
+                self._deal_hit(ev, t, self.eva.talent[0], kind="ordinary", tough_dmg=10.0, tag="fua")
+            for t in live:
+                if self.cb(ev) > 0:
+                    self._deal_hit(ev, t, self.eva.talent[1], kind="elation", points=self.cb(ev), tag="fua")
+            self._post_attack_procs(ev, live, elation_atk=True, tag="fua")
+        if self.units[ev].eidolon >= 1:
+            self._follow_on(("e1", ev, -1))
+        self.gain_energy(ev, self.eva.talent[3])
 
-    def do_instant(self, fixed: int = 0):
+    def _fire_e1_elation(self):
+        self._observe("e1")
+        ev = self.eva_slot
+        self._log("[PROC] Evanescia: E1 Elation Skill")
+        self._elation_cones(ev)
+        lv2 = self.live_targets()
+        if lv2:
+            # A standalone Elation Skill uses the current live Punchline.
+            # The 480 minimum is scoped to the Ultimate's Elation packets.
+            pts2 = self.points
+            for t in lv2:
+                self._deal_hit(ev, t, self.eva.elation[1], kind="elation", points=pts2, tough_dmg=skill_toughness(150520))
+            self._post_attack_procs(ev, lv2, elation_atk=True)
+        self.gain_energy(ev, 5.0)
+        self.gain_cb(ev, 15)
+        self.emit("elation_skill", actor=ev, points=self.points)
+
+    def trigger_elation(self, i: int, n: int, mushy_used: int = 0, *, in_instant=False):
+        """Dispatch just one character. Only a complete Instant has a CB payout."""
+        if not in_instant and not self.live_targets():
+            return mushy_used
+        u = self.units[i]
+        if in_instant:
+            self._observe("instant", i)
+        self._elation_cones(i)
+        self._log(f"[AHA] {u.name} Elation Skill")
+        if u.cone_name == "Mushy Shroomy's Adventures":
+            mushy_used += 1
+        merry = 0.0
+        if self.as_buff == "empire" and i == 0:
+            self.gain_punchline(10)
+            merry = 0.20
+        if i in (self.sw_slot, self.sp_slot):
+            self.kits[i].elation(self, n, merry=merry)
+        elif self.kits[i]:
+            self.kits[i].elation(self, n)
+        elif i == self.pe_slot:
+            self._pearl_elation()
+        elif i == self.yg_slot:
+            self.diviner = True
+            self.woe = int(self.yao.elation[3])
+            live = self.live_targets()
+            if live:
+                for t in live:
+                    self._deal_hit(i, t, self.yao.elation[1] * self.yao_skill_multiplier, kind="elation",
+                                   points=n, merry=merry, tough_dmg=skill_toughness(150220))
+                for _ in range(int(self.yao.elation[4])):
+                    self._deal_hit(i, self._bounce_target("Yao bounce", live),
+                                   self.yao.elation[5] * self.yao_skill_multiplier, kind="elation",
+                                   points=n, merry=merry, tough_dmg=5., include_limbo=True)
+                self._post_attack_procs(i, live, elation_atk=True)
+            self.spend_sp(i, 1)
+            self.gain_energy(i, 5.0)
+        elif i == self.eva_slot:
+            live = self.live_targets()
+            for t in live:
+                self._deal_hit(i, t, self.eva.elation[1], kind="elation", points=n, merry=merry, tough_dmg=skill_toughness(150520))
+            self.gain_energy(i, 5.0)
+            if live:
+                self._post_attack_procs(i, live, elation_atk=True)
+            self.gain_cb(i, 15 if u.eidolon >= 1 else 5)
+        elif i == self.aha_slot:
+            self._aeon_elation(n, merry, in_instant)
+        else:
+            # Generic Elation character
+            live = self.live_targets()
+            coef = max(0.5, u.skill_profile.get("elation_coef", 0.8))
+            for t in live:
+                self._deal_hit(i, t, coef, kind="elation", points=n, merry=merry, tough_dmg=10.0)
+            if live:
+                self._post_attack_procs(i, live, elation_atk=True)
+            self.gain_energy(i, 5.0)
+        self._resolve_triggers()
+        self.emit("elation_skill", actor=i, points=n)
+        return mushy_used
+
+    def do_instant(self, fixed: int = 0, *, owner=-1):
         n = fixed if fixed > 0 else self.points
         if fixed == 0:
             self.points = 0
             self.aha_gauge = 10000.0
         self._log(f"[AHA] Aha Instant ({'fixed ' if fixed else 'natural '}{n} PL)")
         mushy_used = 0
-        total_inst_dmg = 0.0
-        for i in self.elation_slots:
+        self._instant_damage = 0.0
+        # Yao E4 is tied to the custom tag on her Ultimate, not to the
+        # numeric Punchline budget. Aha's technique also supplies 20.
+        self.yao_instant = owner >= 0 and owner == self.yg_slot and self.units[owner].eidolon >= 4
+        self.emit("instant_start", points=n, fixed=fixed)
+        for i in self.elation_order:
             if self.cleared:
                 return
-            u = self.units[i]
-            if u.cone_name == "Mushy Shroomy's Adventures":
-                mushy_used += 1
-                self.mushy_stacks = max(self.mushy_stacks, mushy_used)
-                self.mushy_timer = 2
-            merry = 0.0
-            if self.as_buff == "empire" and i == 0:
-                self.gain_punchline(10)
-                merry = 0.20
-            if i == self.pe_slot:
-                self.pearl_proc = [True, True, True, True]
-                self.gain_energy(i, 5.0)
-            elif i == self.yg_slot:
-                self.diviner = True
-                self.woe = 3
-                live = self.live_targets()
-                if live:
-                    for t in live:
-                        total_inst_dmg += self._deal_hit(i, t, 1.00, kind="elation", points=n, merry=merry, tough_dmg=15.0)
-                    for _ in range(5):
-                        lv = self.live_targets()
-                        if not lv:
-                            break
-                        total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.20, kind="elation", points=n, merry=merry, tough_dmg=5.0)
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live)
-                self.sp = min(5, self.sp + 1)
-                self.gain_energy(i, 5.0)
-            elif i == self.sp_slot:
-                live = self.live_targets()
-                if live:
-                    for t in live:
-                        total_inst_dmg += self._deal_hit(i, t, 0.50, kind="elation", points=n, merry=merry, tough_dmg=10.0)
-                    for _ in range(20):
-                        lv = self.live_targets()
-                        if not lv:
-                            break
-                        total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.25, kind="elation", points=n, merry=merry, tough_dmg=1.5)
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live)
-                self.thrill += 2
-                self.gain_energy(i, 5.0)
-            elif i == self.sw_slot:
-                if self.god > 0:
-                    live = self.live_targets()
-                    for _ in range(6):
-                        lv = self.live_targets()
-                        if not lv:
-                            break
-                        total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.90, kind="elation", points=n, merry=merry, tough_dmg=5.0)
-                    if live:
-                        self._tally_adds(live, True)
-                        self._post_attack_procs(i, live)
-                    self.box_rate = 1.0
-                else:
-                    self.gain_mmr(15)
-                self.gain_mmr((20 if n >= 20 else 0) + (20 if n >= 40 else 0))
-            elif i == self.eva_slot:
-                if u.cone_name == "Until the Flowers Bloom Again":
-                    self.eva_cone_vuln = 2
-                live = self.live_targets()
-                for t in live:
-                    total_inst_dmg += self._deal_hit(i, t, 1.10, kind="elation", points=n, merry=merry, tough_dmg=15.0)
-                if live:
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live)
-                self.gain_cb(i, 15 if u.eidolon >= 1 else 5)
-                self.gain_energy(i, 5.0)
-            elif i == self.aha_slot:
-                live = self.live_targets()
-                for t in live:
-                    total_inst_dmg += self._deal_hit(i, t, 0.60, kind="elation", points=n, merry=merry, tough_dmg=10.0)
-                if live and total_inst_dmg > 0:
-                    for t in live:
-                        self._apply_dmg(t, 0.20 * total_inst_dmg / len(live))
-                if live:
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live)
-                self.aha_wish = min(10, self.aha_wish + 1)
-            elif i == self.waven_slot:
-                # All In! To Summer's Blaze: 75% AoE + 10x 22.5% + Fervor x 26.2% Quantum Elation
-                if u.cone_name == "Summer Rides the Surf":
-                    self.waven_updraft = True
-                    self.waven_uptrend = True
-                fervor_used = self.waven_fervor
-                self.waven_fervor = 4 if u.eidolon >= 2 else 0
-                self.waven_next_thresh = 10
-                live = self.live_targets()
-                for t in live:
-                    total_inst_dmg += self._deal_hit(i, t, 0.75, kind="elation", points=n, merry=merry, tough_dmg=10.0)
-                for _ in range(10):
-                    lv = self.live_targets()
-                    if not lv:
-                        break
-                    total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.225, kind="elation", points=n, merry=merry, tough_dmg=2.5)
-                for _ in range(fervor_used):
-                    lv = self.live_targets()
-                    if not lv:
-                        break
-                    total_inst_dmg += self._deal_hit(i, self.rng.choice(lv), 0.262, kind="elation", points=n, merry=merry, tough_dmg=2.0)
-                if live:
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live)
-                self.gain_energy(i, 5.0)
-            else:
-                # Generic Elation character
-                live = self.live_targets()
-                coef = max(0.5, u.skill_profile.get("elation_coef", 0.8))
-                for t in live:
-                    total_inst_dmg += self._deal_hit(i, t, coef, kind="elation", points=n, merry=merry, tough_dmg=10.0)
-                if live:
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live)
-                self.gain_energy(i, 5.0)
-            self._resolve_triggers()
+            mushy_used = self.trigger_elation(i, n, mushy_used, in_instant=True)
 
+        self.yao_instant = False
+        self._observe("payout")
+        self._instant_damage = None
         for i in self.elation_slots:
             self.gain_cb(i, n)
-        if fixed == 0:
-            self.aha_threshold = False
-            self.gain_punchline(self.n_elation)
-        elif fixed >= 40 and self.ascend == 0:
-            # Yao Guang Ult's 40-PL Aha Instant grants +1 PL per Elation ally (matching rem 10 -> 39 -> 59 -> 1!)
-            self.gain_punchline(self.n_elation)
-        if self.aha_slot >= 0 and self.ascend > 0 and n > 0:
+        # MBattleEvent_Elation_ListenElationTimeEnd counts living Elation
+        # participants even for non-consuming (Technique / Yao Guang) Instants.
+        self.gain_punchline(self.n_elation)
+        if fixed == 0 and self.aha_slot >= 0 and self.ascend > 0 and n > 0:
             # Aeon ★ Aha 151129 Faces of Elation ★ Ex Nihilo: recovers 10% of consumed Bliss when Aha Instant ends
-            self.gain_punchline(int(0.10 * n))
+            self.gain_punchline(int(self._aeon_faces[0] * n))
+        if fixed == 0:
+            # 70002 turn end follows all Instant-end listener payouts.
+            self._aeon_reset_threshold()
+        self.emit("instant_end", points=n, fixed=fixed)
         self._resolve_triggers()
 
     def can_ult(self, i: int) -> bool:
-        if self.declined_mask & (1 << i):
+        if self.active_extra and self.active_kind != "himeko_assist":
             return False
-        if i == self.sw_slot:
-            return self.god == 0 and (self.mmr >= 60 or self.ruinous_sw_ready)
+        if self.inserts.after:
+            return self.inserts.can_buffer(i) and self._ult_ready(i)
+        if self.inserts.actions or self.inserts.abilities:
+            return False
+        return not (self.declined_mask & (1 << i)) and self._ult_ready(i)
+
+    def _ult_ready(self, i: int) -> bool:
+        if self.cleared or self.wiped or self.cc[i] or self.summon_input is not None:
+            return False
+        if i == self.pe_slot and not self._pearl_targets():
+            return False
+        kit = self.kits[i]
+        if kit:
+            return kit.ult_ready(self) and bool(kit.ult_targets(self))
         if i == self.aha_slot:
-            return self.aha_wish >= 8
+            return self.aha_wish >= self._aeon_talent[7]
         if i == self.eva_slot:
             return self.energy[i] >= 240.0 - 1e-6
-        return self.energy[i] >= self.units[i].max_energy - 1e-6
+        return self.units[i].max_energy > 0 and self.energy[i] >= self.units[i].max_energy - 1e-6
 
     def cast_ult(self, i: int, target: int = 0):
+        if i == self.pe_slot and target not in self._pearl_targets():
+            raise ValueError("Pearl needs another living character as the archetype")
+        self._observe("ult", i)
+        self._current_tag, self._currently_acting = "ult", i
+        self.emit("before_action", actor=i, kind="ult", actual_kind="ult", arg=target)
+        self.emit("before_ultimate", actor=i, arg=target)
         self.declined_mask = 0
         u = self.units[i]
-        ban = 10 if self.as_buff == "banana" else 0
+        # Stage 3111096 fires on OnBeforeSkillUse, not on Ult settlement.
+        if self.as_buff == "banana":
+            self.gain_punchline(10)
+        if i == self.fortune_owner and (i == self.yg_slot or 0 <= target < 4 and target != i):
+            self.fortune = int(self.great_fortune[3])
         if u.cavern_name == "Eagle of Twilight Line" and i != self.sw_slot:
             self._adv_gauge(i, 2500.0)
         eff_u = self.lc_effs[i]
@@ -1738,250 +1482,71 @@ class UniversalSim:
                 self._adv_gauge(k, adv)
         if eff_u.ult_aa_self > 0:
             self._adv_gauge(i, 10000.0 * eff_u.ult_aa_self)
-        if eff_u.ult_energy > 0:
-            self.gain_energy(i, eff_u.ult_energy)
         if eff_u.ult_sp > 0:
-            self.sp = min(5, self.sp + eff_u.ult_sp)
+            self.spend_sp(i, eff_u.ult_sp)
         if eff_u.ult_punchline > 0:
             self.gain_punchline(eff_u.ult_punchline)
         if self.pe_slot >= 0 and i == self.firewall:
-            self.gain_energy(self.pe_slot, fixed=90.0)
-            self.firewall = -1
+            self._pearl_refund()
 
-        if i == self.sw_slot:
-            self.ruinous_sw_ready = False
-            self.god = 3
-            self.box_rate = 1.0
-            if u.eidolon >= 2:
-                if self.respen[i] > 0:
-                    self.respen[i] += 1
-                for layer in self.cb_layers[i]:
-                    layer[1] += 1
-                self.e2_bank = self.mmr
-                self.e2_given = 0
-            self.gain_mmr(20)
-            if u.cone_name == "Welcome to the Cosmic City" and self.city_ready:
-                self.city_ready = False
-                self.gain_punchline(20 + 5 * (u.superimposition - 1))
-            if ban:
-                self.gain_punchline(ban)
-            self.gauge[i] = 0.0
+        if self.kits[i]:
+            self.kits[i].ult(self, target)
         elif i == self.yg_slot:
-            if u.cone_name == "When She Decided to See":
-                self.fortune = 3
             self.energy[i] = 0.0
             self.gain_energy(i, 5.0)
+            self.respen = [int(self.yao.ult[2])] * 4
+            self.gain_punchline(5)
+            self._follow_on(("instant", i, 40 if u.eidolon >= 1 else 20))
             if self.ascend > 0:
                 fixed_e = 30.0 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 12.0
                 self.gain_energy(i, fixed=fixed_e)
                 self.gain_punchline(10)
-            self.respen = [3, 3, 3, 3]
-            self.gain_punchline(5 + ban)
-            self.pending_instants.append(40 if u.eidolon >= 1 else 20)
-        elif i == self.sp_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            a4_pl = 8 if self.n_elation >= 3 else (4 if self.n_elation == 2 else 2)
-            self.gain_punchline(2 + a4_pl + ban)
-            self.thrill += 4 if self.n_elation >= 3 else 1
-            live = self.live_targets()
-            if live:
-                atk_coef = 0.60 * self.elation_stat(i) + 0.50
-                pts = self.cb(i)
-                for t in live:
-                    self._deal_hit(i, t, atk_coef, kind="ordinary", is_ult=True, tough_dmg=20.0)
-                    if pts > 0:
-                        self._deal_hit(i, t, 0.48, kind="elation", points=pts)
-                self._tally_adds(live, pts > 0)
-                self._post_attack_procs(i, live)
         elif i == self.pe_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            self.gain_cb(i, 20)
-            self.archetype = target
-            self.firewall = target
-            self.learn = 3
-            if u.cavern_name == "Dreamlit Actor":
-                self.dream_target = target
-                self.dream_cd = 3
-            if ban:
-                self.gain_punchline(ban)
-            if self.n_elation >= 3:
-                self._adv_gauge(target, 3000.0)
-                self.extras.append((target, "pearl"))
-            else:
-                adv = 1500.0 if self.n_elation == 2 else 1000.0
-                self._adv_gauge(target, adv)
+            self._pearl_ult(target)
         elif i == self.eva_slot:
             self.energy[i] = max(0.0, self.energy[i] - 240.0)
-            if self.eva_overflow > 0:
-                ov = self.eva_overflow
-                self.eva_overflow = 0.0
-                self.gain_energy(i, fixed=ov, couple=False, count_fox=True)
-            self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
             boost_k = 1.0
-            if self.ascend > 0 and self.eva_party >= 480.0:
-                self.eva_party -= 480.0
+            if self.ascend > 0 and self.eva_boost:
+                self.eva_boost = False
                 boost_k = 2.5 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 1.75
             live = self.live_targets()
             if live:
-                pts = max(self.cb(i), 480)
-                for t in live:
-                    self._deal_hit(i, t, 1.60, kind="ordinary", original=boost_k, is_ult=True, tough_dmg=20.0)
-                    self._deal_hit(i, t, 0.24, kind="elation", original=boost_k, points=pts)
                 n_b = 5 + (4 if len(live) == 1 else (2 if len(live) == 2 else 1))
+                for t in live:
+                    self._deal_hit(i, t, self.eva.ult[0], kind="ordinary", original=boost_k, is_ult=True, tough_dmg=20.0)
+                # Skill03_Phase02 SPHitRatio=1. The base Energy lands on
+                # the first wave before the Elation damage reads CB.
+                self.gain_energy(i, 5.0)
+                held = self.cb(i)
+                pts = max(held, u.max_energy)
+                if self.record:
+                    self.ult_snapshot = (held, math.floor(pts), self.eva_party, boost_k, n_b, self.eva_overflow)
+                    self._log(f"[PROC] Ult snapshot held CB={held:.2f}, effective={math.floor(pts)}, Party Trick remainder={self.eva_party:.2f}, "
+                              f"boost={boost_k:g}x, bounces={n_b}, bank={self.eva_overflow:.2f}")
+                if held > 0:
+                    for t in live:
+                        self._deal_hit(i, t, self.eva.talent[5], kind="elation", original=boost_k, points=pts)
                 for _ in range(n_b):
-                    lv = self.live_targets()
-                    if not lv:
-                        break
-                    rt = self.rng.choice(lv)
-                    self._deal_hit(i, rt, 1.20, kind="ordinary", original=boost_k, is_ult=True, tough_dmg=5.0)
-                    self._deal_hit(i, rt, 0.28, kind="elation", original=boost_k, points=pts)
-                self._tally_adds(live, True)
-                self._post_attack_procs(i, live)
+                    rt = self._bounce_target("Eva bounce", live)
+                    self._deal_hit(i, rt, self.eva.ult[2], kind="ordinary", original=boost_k,
+                                   is_ult=True, tough_dmg=5., include_limbo=True)
+                    if held > 0:
+                        self._deal_hit(i, rt, self.eva.talent[7], kind="elation", original=boost_k,
+                                       points=pts, include_limbo=True)
+                self._post_attack_procs(i, live, elation_atk=True)
+            # OnAfterSkillUse clears the bank before applying a fixed refund.
+            # New overflow during that refund can immediately start a new bank.
+            if self.eva_overflow > 0:
+                ov, self.eva_overflow = self.eva_overflow, 0.0
+                self.gain_energy(i, fixed=ov, couple=False)
+                self._log(f"[PROC] Overflow refund {ov:.2f}, new bank {self.eva_overflow:.2f}")
+            self._eva_after_ultimate()
         elif i == self.aha_slot:
-            self.aha_wish -= 8
-            self.aha_heal_used = False
-            self.ascend = 3
-            self._heal_party(pct=0.15)  # Aeon ★ Aha Ult party heal
-            self.aha_gauge = max(0.0, self.aha_gauge - 2000.0)  # Aha Instant advances by 20%
-            self._adv_gauge(i, 2000.0)
-            if self.eva_slot >= 0:
-                self.gain_energy(self.eva_slot, 100.0, couple=False)
-            if ban:
-                self.gain_punchline(ban)
-            live = self.live_targets()
-            pts = self.cb(i)
-            for t in live:
-                self._deal_hit(i, t, 2.40, kind="elation", points=pts, tough_dmg=20.0)
-            for _ in range(5):
-                lv = self.live_targets()
-                if not lv:
-                    break
-                self._deal_hit(i, self.rng.choice(lv), 0.72, kind="elation", points=pts, tough_dmg=5.0)
-            if live:
-                self._tally_adds(live, True)
-                self._post_attack_procs(i, live)
-        elif i == self.waven_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            self.waven_spd_buff = 4
-            self.gain_punchline(6 + ban)
-            live = self.live_targets()
-            pts = self.cb(i)
-            for t in live:
-                self._deal_hit(i, t, 4.80, kind="ordinary", is_ult=True, tough_dmg=20.0)
-                if pts > 0:
-                    self._deal_hit(i, t, 0.90, kind="elation", points=pts)  # Talent: +90% AoE Quantum Elation while holding CB!
-            if live:
-                self._tally_adds(live, pts > 0)
-                self._post_attack_procs(i, live)
-            self._gain_fervor(8)
-        elif i == self.robin_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
-            if u.cone_name == "Rise and Sing":
-                self.sp = min(5, self.sp + 1)
-            tgt = target if (0 <= target < 4 and target != i) else (self.waven_slot if self.waven_slot >= 0 else (0 if i != 0 else 1))
-            self.robin_guest = tgt
-            self.gauge[tgt] = 0.0  # 100% Action Advance!
-            self.gain_energy(tgt, fixed=0.24 * self.units[tgt].max_energy)
-            if self.robin_songbirds < 1:
-                self.robin_songbirds = 1
-                self.gain_energy(i, 20.0)
-            self._gain_robin_vibes(2)
-        elif i == self.himeko_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            self.himeko_extra_assist_cnt = 0
-            if ban:
-                self.gain_punchline(ban)
-            orig = 1.30 if u.eidolon >= 2 else 1.0
-            src_cap = 6 if u.eidolon >= 6 else 3
-            self.himeko_source = min(src_cap, self.himeko_source + (6 if u.eidolon >= 6 else 3))
-            live = self.live_targets()
-            if live:
-                # 6x Hyperluminal Particle Beam (40% AoE) + Orbital Annihilation Pulse + Final Hit (3x 100%)
-                for t in live:
-                    self._deal_hit(i, t, 2.40, kind="ordinary", original=orig, is_ult=True, tough_dmg=30.0)
-                if self.boss_hp > 0:
-                    self._deal_hit(i, "boss", 9.525, kind="ordinary", original=orig, is_ult=True, tough_dmg=30.0)
-                for t in live:
-                    if t != "boss":
-                        self._deal_hit(i, t, 3.15, kind="ordinary", original=orig, is_ult=True)
-                if u.eidolon >= 6 and self.himeko_source >= 6:
-                    for t in self.live_targets():
-                        self._deal_hit(i, t, 1.60, kind="ordinary", original=orig, is_ult=True, tough_dmg=10.0)
-                for _ in range(3):
-                    lv = self.live_targets()
-                    if not lv:
-                        break
-                    self._deal_hit(i, self.rng.choice(lv), 1.00, kind="ordinary", original=orig, is_ult=True, tough_dmg=10.0)
-                self.himeko_source = 0
-                # Starblazer fires 6 Particle Beams + 1 Orbital Pulse + 1 Final Hit
-                for _ in range(8):
-                    self._tally_adds(live, False)
-                self._post_attack_procs(i, live)
-        elif i == self.march_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
-            self.march_ult_buff = True
-            etgt = self._resolve_enemy_target(target)
-            if etgt is not None:
-                self.march_swordplay = min(5, self.march_swordplay + 1)
-                self._deal_hit(i, etgt, 2.88, kind="ordinary", is_ult=True, tough_dmg=30.0)
-                self._tally_adds([etgt], False)
-                self._post_attack_procs(i, [etgt])
-        elif i == self.tribbie_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
-            self.tribbie_zone = 2
-            self.tribbie_fua_used = [False, False, False, False]
-            live = self.live_targets()
-            for t in live:
-                self._deal_hit(i, t, 0.375, kind="ordinary", is_ult=True, tough_dmg=20.0)
-            if live:
-                self._tally_adds(live, False)
-                self._post_attack_procs(i, live)
-        elif i == self.tingyun_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
-            tgt = target if (0 <= target < 4 and target != i) else (self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1))
-            self.tingyun_bene_target = tgt
-            self.tingyun_ult_dmg = 2
-            self.gain_energy(tgt, fixed=60.0 if u.eidolon >= 6 else 50.0)
-        elif i == self.dahlia_slot:
-            self.energy[i] = 0.0
-            self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
-            self.dahlia_wilt = 4
-            if u.cone_name == "Never Forget Her Flame":
-                self.dahlia_sig_sp_ready = True
-                self.sp = min(5, self.sp + 1)
-            live = self.live_targets()
-            if live:
-                coef = 3.60 / len(live)
-                for t in live:
-                    self._deal_hit(i, t, coef, kind="ordinary", is_ult=True, tough_dmg=20.0)
-                self._tally_adds(live, False)
-                self._post_attack_procs(i, live)
+            self._aeon_ult()
         else:
             # Data-driven generic Ultimate
             self.energy[i] = 0.0
             self.gain_energy(i, 5.0)
-            if ban:
-                self.gain_punchline(ban)
             sp = u.skill_profile
             if sp["ult_scope"] in ("Support", "Enhance", "Defence"):
                 self.generic_team_dmg = min(0.80, self.generic_team_dmg + 0.30)
@@ -1996,178 +1561,216 @@ class UniversalSim:
                 for t in tgts:
                     self._deal_hit(i, t, sp["ult_coef"], kind="ordinary", is_ult=True, tough_dmg=25.0)
                 if tgts:
-                    self._tally_adds(tgts, False)
-                    self._post_attack_procs(i, tgts)
-        # Reactive Ult triggers: Tribbie Talent FuA + Himeko Nova Verdict Assist Skill + March Shifu Ult Charge
-        if not self.cleared:
-            if self.tribbie_slot >= 0 and i != self.tribbie_slot and not self.tribbie_fua_used[i]:
-                self.tribbie_fua_used[i] = True
-                self._tribbie_fua()
-            if self.himeko_slot >= 0 and i != self.himeko_slot and self.himeko_sem > 0:
-                self.himeko_ult_cnt += 1
-                req = 1 if self.units[self.himeko_slot].eidolon >= 1 else 2
-                if self.himeko_ult_cnt >= req:
-                    self.himeko_ult_cnt = 0
-                    self._himeko_assist_skill()
-            if self.march_slot >= 0 and i == self.march_shifu:
-                self.march_charge += 1
-                if self.march_charge >= 7 and not any(u_x == self.march_slot and k_x == "march_eba" for u_x, k_x in self.extras):
-                    self.extras.append((self.march_slot, "march_eba"))
+                    self._post_attack_procs(i, tgts, elation_atk=False)
+        if eff_u.ult_energy > 0:
+            self.gain_energy(i, eff_u.ult_energy)
+        self.emit("after_action", actor=i, kind="ult", actual_kind="ult", arg=target)
+        self._current_tag, self._currently_acting = "", -1
         self._resolve_triggers()
 
     def _start_turn(self, i: int, extra: bool = False, kind: str = ""):
+        self._observe("extra" if extra else "start", i)
         if not extra:
+            self.normal_owner = i
+            if self.offteam_moon:
+                self.offteam_moon.check(self, i, turn=True)
+                if self.wiped:
+                    return
             if i == self.yg_slot:
-                self.zone = max(0, self.zone - 1)
-            if i == self.pe_slot:
-                self.pearl_turn_cb = 0
-            if i == self.aha_slot:
-                self.ascend = max(0, self.ascend - 1)
-            if i == self.dahlia_slot:
-                self.dahlia_zone = max(0, self.dahlia_zone - 1)
-                self.dahlia_fua_ready = True
-            if self.himeko_slot >= 0 and self.himeko_sem > 0:
-                cap_a = 2 if self.units[self.himeko_slot].eidolon >= 2 else 1
-                self.himeko_assist_uses[i] = min(cap_a, self.himeko_assist_uses[i] + 1)
+                self._set_zone(max(0, self.zone - 1))
+            if self.aha_slot >= 0:
+                self._aeon_turn_start(i)
             if self.lc_effs[i].turn_energy > 0:
                 self.gain_energy(i, self.lc_effs[i].turn_energy)
-            if self.aha_slot >= 0 and i == (self.waven_slot if self.waven_slot >= 0 else 0):
-                self.aha_wish = min(10, self.aha_wish + 1)  # Emanator of Elation: +1 Wishpower on turn start
-            self.gauge[i] = 10000.0
+            # The action being chosen is still the current one. Advances
+            # before the Basic/Skill is committed have no distance to pull,
+            # including while a Pearl extra turn interrupts this prompt.
+            self.gauge[i] = 0.0
             self.zero_at[i] = 0
-        if self.pe_slot >= 0 and self.pearl_turn_cb < 50:
-            self.gain_cb(self.pe_slot, 5)
-            self.pearl_turn_cb += 5
+        if not extra and self.pe_slot >= 0:
+            self._pearl_turn(i)
         if extra and kind == "pearl":
-            self.gain_cb(i, 30, temp=True)
-            self.gain_punchline(60, temp=True)
+            self._pearl_start_extra(i)
 
-    def _end_turn(self, i: int, extra: bool = False):
+        self.emit("turn_start", actor=i, extra=extra, kind=kind)
+        self.refresh_stats()
+
+    def _end_turn(self, i: int, extra: bool = False, kind: str = "", *, followups=False):
+        self.emit("turn_end", actor=i, extra=extra, kind=kind)
         if extra:
-            if self.temp_cb_unit == i:
-                ended_temp = self.temp_cb_amt
-                ended_pl = self.temp_pl_amt
-                self.temp_cb_unit = -1
-                self.temp_cb_amt = 0
-                # Pearl 150329 Faces of Elation ★ Leaping Off the Page: retain 10%/20% of temp CB & PL on ascend
-                retain = (0.20 if (self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2) else 0.10) if self.ascend > 0 else 0.0
-                self.points = max(0, self.points - int(round(ended_pl * (1.0 - retain))))
-                self.temp_pl_amt = 0
-                if retain > 0 and ended_temp > 0:
-                    self.gain_cb(i, int(round(ended_temp * retain)), couple=True)
-                # Evanescia A6 Best All Blooms: when a teammate's Certified Banger ends, convert 50% (100% at E2)
-                if self.eva_slot >= 0 and i != self.eva_slot and ended_temp > 0:
-                    mult = 1.0 if self.units[self.eva_slot].eidolon >= 2 else 0.50
-                    self.gain_cb(self.eva_slot, int(mult * ended_temp), couple=True)
-                self._resolve_triggers()
+            self._observe("extra_end", i)
+            if kind == "pearl" and self.temp_cb_unit == i:
+                self._pearl_end_extra(i)
             return
-        if i not in (self.pe_slot, self.eva_slot):
-            expired_cb = sum(a for a, d in self.cb_layers[i] if d <= 1)
-            self.cb_layers[i] = [[a, d - 1] for a, d in self.cb_layers[i] if d > 1]
-            if self.eva_slot >= 0 and expired_cb > 0:
-                mult = 1.0 if self.units[self.eva_slot].eidolon >= 2 else 0.50
-                self.gain_cb(self.eva_slot, int(mult * expired_cb), couple=True)
-                self._resolve_triggers()
+        self.normal_owner = -1
+        self._global_turn_end(i)
+        if i != self.pe_slot and self.cb_layers[i]:
+            self.cb_layers[i] = [[a, d - 1] for a, d in self.cb_layers[i]]
+            if any(d <= 0 for _, d in self.cb_layers[i]):
+                self.echo_pending = i
+                if not followups:
+                    self._expire_echo()
+        if self.pe_slot >= 0:
+            self._pearl_turn_end(i, followups)
+        if self.aha_cd_turns[i] > 0:
+            self.aha_cd_turns[i] -= 1
         if self.respen[i] > 0:
             self.respen[i] -= 1
-        if i == self.yg_slot and self.fortune > 0:
+        if i == self.fortune_owner and self.fortune > 0:
             self.fortune -= 1
+
+    def _use_ult(self, i: int, target: int, window: str):
+        tgt_s = self._target_label(target, actor=i)
+        self._log(f"[ULT] {self.units[i].name}{tgt_s}  ({window})")
+        self.cast_ult(i, target=target)
+
+    def _insert_action(self, action: tuple):
+        kind, i, arg = action
+        self.declined_mask = 0
+        if kind == "ult":
+            self._use_ult(i, arg, "buffered")
+        elif kind.startswith("kit_auto:"):
+            self.kits[i].resolve(self, kind.removeprefix("kit_auto:"), arg)
+        elif kind == "yg_tech":
+            self._observe("yao_tech")
+            self._set_zone(self.yao.skill[0])
+            self.gain_punchline(3)
+            self.gain_energy(i, 30.0)
+            self._log("[TECH] Yao Guang SKILL (+3 PL, +30 E)")
+        elif kind == "instant":
+            self.do_instant(fixed=arg, owner=i)
+        elif kind == "e1":
+            self._fire_e1_elation()
+        elif kind == "pommy":
+            self._fire_pommy()
+        elif kind in ("pearl", "e2", "himeko_assist") or kind.startswith("kit_extra:"):
+            kind = kind.removeprefix("kit_extra:")
+            if self.active_unit >= 0:
+                self.suspended += ((self.active_unit, self.active_extra, self.active_kind, self.ult_window),)
+            self.active_unit = i
+            self.active_extra = True
+            self.active_kind = kind
+            self.ult_window = f"start of {self.units[i].name}'s {kind} extra turn"
+            self._start_turn(i, extra=True, kind=kind)
+            return
+        else:
+            raise ValueError(f"Unknown inserted action: {action}")
+        self.ult_window = f"after {kind}"
+        self._finish_action()
 
     def settle(self, max_av: float):
         self.init_battle()
+        queue = self.inserts
         while not self.cleared and not self.wiped and self.av < max_av:
-            if self.p2_opening_pending:
-                # Carried-over Phase 1 E1 Elation Skill fires into Phase 2 BEFORE Potent Foam Soap!
-                if self.pending_e1_elation > 0:
-                    self._fire_e1_elation()
-                    continue
-                self._flush_p2_opening()
-                continue
-            if any(self.can_ult(i) for i in range(4)):
-                if self.pending_instants:
-                    self.ult_window = "before queued Aha Instant"
-                elif self.pending_e1_elation > 0:
-                    self.ult_window = "before queued E1 Elation Skill"
+            if self.summon_input:
                 return
-            if self.pending_e1_elation > 0 and not self.extras and self.active_unit < 0:
-                self._fire_e1_elation()
-                continue
-            if self.pending_instants:
-                pl = self.pending_instants.pop(0)
-                self.do_instant(fixed=pl)
+            if self.active_extra:
+                # OnInsertActionStart has fired. Pending abilities may not
+                # preempt this turn before the player chooses Basic or Skill.
+                return
+            opening = self.p1_opening_pending or self.p2_opening_pending
+            if queue.after:
+                if not opening and any(self.can_ult(i) for i in range(4)):
+                    self.ult_window = f"input before {queue.after[0][0]} request"
+                    return
+                queue.close_input()
+            if queue.abilities:
+                name = queue.abilities.pop(0)
                 self.declined_mask = 0
-                self.ult_window = "after Yao Guang Aha Instant"
+                self._fire_ability(name)
+                self._finish_action()
+                self.ult_window = f"after {name}"
                 continue
-            if self.active_unit >= 0:
-                return
-            if self.extras:
-                u, kind = self.extras.pop(0)
-                self.active_unit = u
-                self.active_extra = True
-                self.active_kind = kind
-                self.ult_window = f"start of {self.units[u].name}'s {kind} extra turn (before action)"
+            if queue.actions:
+                self._insert_action(queue.actions.pop(0))
+                continue
+            if opening:
+                if self.p1_opening_pending:
+                    self._open_phase_one()
+                else:
+                    self._open_phase_two()
+                self._finish_action()
                 self.declined_mask = 0
-                self._start_turn(u, extra=True, kind=kind)
+                self.ult_window = "after boss opening"
+                continue
+            if self.suspended and self.active_unit < 0:
+                self.active_unit, self.active_extra, self.active_kind, _ = self.suspended[-1]
+                self.suspended = self.suspended[:-1]
+                self.ult_window = f"resume {self.units[self.active_unit].name}'s turn"
+            if any(self.can_ult(i) for i in range(4)) or self.active_unit >= 0:
                 return
-            cands = [(self.gauge[i] / self.spd[i], -self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.robin_fever)]
+            if self.dream_due:
+                self._pearl_expire_dream()
+            if self.echo_pending >= 0:
+                self._expire_echo()
+                continue
+            cands = [(self.gauge[i] / self.spd[i], -self.zero_at[i] if self.gauge[i] <= 1e-9 else 0, "ally", i) for i in range(4) if not (i == self.robin_slot and self.kits[i].fever)]
             if self.n_elation > 0:
                 cands.append((self.aha_gauge / self.aha_spd, 0, "aha", -1))
-            if self.robin_fever and self.robin_slot >= 0:
-                memo_spd = self.spd[self.robin_slot] * 1.80
-                cands.append((self.robin_memo_gauge / memo_spd, 0, "robin_memo", -1))
-                cands.append((self.robin_cd_gauge / 140.0, 0, "robin_cd", -1))
-            cands.append((self.boss_gauge / BOSS_SPD, 0, "boss", -1))
+            for key, obj in self.summons.items():
+                cands.append((obj.gauge / obj.spd, 0, "summon", key))
+            boss_spd = self.enemy_speed("boss", BOSS_SPD)
+            cands.append((self.boss_gauge / boss_spd, 0, "boss", -1))
+            add_spd = {}
             for idx, a in enumerate(self.adds):
                 if not a.dead:
-                    cands.append((a.gauge / a.spd, 0, "add", idx))
+                    add_spd[idx] = self.enemy_speed(a, a.spd)
+                    cands.append((a.gauge / add_spd[idx], 0, "add", idx))
             dt, _, etype, eid = min(cands, key=lambda x: (x[0], x[1]))
             if self.av + dt > max_av:
                 self.av = max_av
                 return
             self.av += dt
             for i in range(4):
-                if not (i == self.robin_slot and self.robin_fever):
+                if not (i == self.robin_slot and self.kits[i].fever):
                     self.gauge[i] = max(0.0, self.gauge[i] - dt * self.spd[i])
             if self.n_elation > 0:
                 self.aha_gauge = max(0.0, self.aha_gauge - dt * self.aha_spd)
-            if self.robin_fever and self.robin_slot >= 0:
-                self.robin_memo_gauge = max(0.0, self.robin_memo_gauge - dt * (self.spd[self.robin_slot] * 1.80))
-                self.robin_cd_gauge = max(0.0, self.robin_cd_gauge - dt * 140.0)
-            self.boss_gauge = max(0.0, self.boss_gauge - dt * BOSS_SPD)
-            for a in self.adds:
-                if not a.dead:
-                    a.gauge = max(0.0, a.gauge - dt * a.spd)
+            for obj in self.summons.values():
+                obj.gauge = max(0., obj.gauge - dt * obj.spd)
+            self.boss_gauge = max(0.0, self.boss_gauge - dt * boss_spd)
+            for idx, speed in add_spd.items():
+                a = self.adds[idx]
+                a.gauge = max(0.0, a.gauge - dt * speed)
+            if dt > 0 and self.listeners:
+                self.emit("elapsed", av=dt)
             self.declined_mask = 0
-            if etype == "aha":
+            if etype == "summon":
+                owner, key = eid
+                if eid not in self.summons:
+                    continue
+                self.summons[eid].gauge = 10000.
+                self.ult_window = f"after {key}'s action"
+                self._log(f"[SUMMON] {self.units[owner].name} • {key}")
+                self.emit("summon_turn", actor=owner, key=key)
+                if eid in self.summons:
+                    self.kits[owner].summon_turn(self, key)
+            elif etype == "aha":
                 self.ult_window = "after natural Aha Instant"
                 self.do_instant(fixed=0)
-            elif etype == "robin_memo":
-                self.robin_memo_gauge = 10000.0
-                self._log(f"[FuA] Summer Songbirds: Chirrup Quartet (Vibes={self.robin_vibes})")
-                self.ult_window = "after Summer Songbirds action"
-                self._robin_songbird_attack()
-            elif etype == "robin_cd":
-                self.robin_cd_gauge = 10000.0
-                deduct = max(12, int(self.robin_vibes * 0.5))
-                self.robin_vibes = max(0, self.robin_vibes - deduct)
-                if self.robin_vibes <= 0:
-                    self.robin_fever = False
-                    self.robin_songbirds = 0
-                    self.robin_memo_gauge = float("inf")
-                    self.robin_cd_gauge = float("inf")
-                    self.gauge[self.robin_slot] = max(0.0, self.gauge[self.robin_slot] - 5000.0)
-                    self._log("[ROBIN] FEVER ENDED (Robin +50% AA)")
-                self.ult_window = "after Fever countdown"
             elif etype == "ally":
                 self.active_unit = eid
                 self.active_extra = False
                 self.active_kind = ""
                 self.ult_window = f"start of {self.units[eid].name}'s turn (before action)"
                 self._start_turn(eid, extra=False)
-                return
+                if self.cc[eid] > 0:
+                    self.cc[eid] -= 1
+                    self.gauge[eid] = 10000.0
+                    self.active_unit = -1
+                    self._log(f"[CC] {self.units[eid].name} loses this turn")
+                    self._end_turn(eid)
+                    self._finish_action()
+                continue
             elif etype == "boss":
                 self.boss_gauge = 10000.0
                 if self.broken:
+                    packet = {"delay": 0.}
+                    self.emit("before_recovery", target="boss", packet=packet)
+                    if packet["delay"] > 0:
+                        self.boss_gauge = 10000. * packet["delay"]
+                        self._finish_action()
+                        continue
                     self.broken = False
                     self.boss_tough = BOSS_TOUGH[self.phase]
                     self._log("[BOSS] RECOVERS from Break & acts (+10 E to party)")
@@ -2175,13 +1778,16 @@ class UniversalSim:
                     self._log("[BOSS] ACTION: King Pom-Pom attacks (+10 E to party)")
                 self.duty_prep_active = False
                 self.woe = max(0, self.woe - 1)
+                self.fox_vuln = max(0, self.fox_vuln - 1)
+                self.eva_cone_vuln = max(0, self.eva_cone_vuln - 1)
                 if self.mushy_timer > 0:
-                    self.mushy_timer -= 1
-                    if self.mushy_timer == 0:
-                        self.mushy_stacks = 0
+                    self._update_mushy(tuple((slot, value, t - 1)
+                                             for slot, value, t in self.mushy_layers if t > 1))
                 for k in range(4):
                     self.gain_energy(k, 10.0)
                     self._enemy_hit(k, 2400.0)
+                self.hit_memos(2400.)
+                self.enemy_end("boss")
                 if self.phase == 2:
                     self.gain_punchline(2)
                 self.ult_window = "after Boss action"
@@ -2189,12 +1795,25 @@ class UniversalSim:
             else:
                 a = self.adds[eid]
                 a.gauge = 10000.0
-                hit_u = self._hit_target(self.rng.randrange(4))
-                self.gain_energy(hit_u, 10.0)
-                self._enemy_hit(hit_u, 1500.0)
+                hit_u = self.roll_target(a)
+                name = self.receive_single(hit_u, 1500., 10., a)
                 self.hit_seq.append(hit_u)
-                self._log(f"[ADD] ACTION: {a.elem} Daybreak hits {self.units[hit_u].name} (+10 E, HP {self.ally_hp[hit_u]:.0f}/{self.ally_max_hp[hit_u]:.0f})")
+                hp = f", HP {self.ally_hp[hit_u]:.0f}/{self.ally_max_hp[hit_u]:.0f}" if hit_u < 4 else ""
+                self._log(f"[ADD] ACTION: {a.elem} Daybreak hits {name} (+10 E{hp})")
+                self.enemy_end(a)
                 self.ult_window = f"after {a.elem} add action"
+            self._finish_action()
+
+    def _blast(self, code: int) -> tuple[str | Add, list[str | Add]]:
+        mid = len(self.adds) // 2
+        layout = [*self.adds[:mid], "boss", *self.adds[mid:]]
+        center = self._resolve_enemy_target(code)
+        if center is None:
+            raise ValueError("No live target")
+        k = layout.index(center)
+        return center, [layout[j] for j in (k - 1, k + 1)
+                        if 0 <= j < len(layout) and
+                        (self.boss_hp > 0 if layout[j] == "boss" else not layout[j].dead)]
 
     def _enemy_target_options(self) -> list[int]:
         """Return compact enemy target codes: -10 = King Pom-Pom, -11-k = alive add k."""
@@ -2218,6 +1837,8 @@ class UniversalSim:
         return lv[0] if lv else None
 
     def _target_label(self, code: int, actor: int = -1) -> str:
+        if 10 <= code <= 13:
+            return f" -> {self.units[code - 10].name}'s memosprite"
         if 0 <= code < 4 and code != actor:
             return f" -> {self.units[code].name}"
         if code == -10:
@@ -2229,18 +1850,18 @@ class UniversalSim:
         return ""
 
     def legal_actions(self) -> list[tuple]:
+        if self.summon_input:
+            slot, key = self.summon_input
+            return self.kits[slot].choices(self, key)
         acts: list[tuple] = []
         any_ult = False
         e_opts = self._enemy_target_options()
         for i in range(4):
             if self.can_ult(i):
-                if i in (self.pe_slot, self.tingyun_slot, self.robin_slot):
-                    for tgt in range(4):
-                        if tgt != i:
-                            acts.append(("ult", i, tgt))
-                elif i == self.march_slot:
-                    for et in e_opts[:3]:
-                        acts.append(("ult", i, et))
+                if self.kits[i]:
+                    acts.extend(("ult", i, t) for t in self.kits[i].ult_targets(self))
+                elif i == self.pe_slot:
+                    acts.extend(("ult", i, t) for t in self._pearl_targets())
                 else:
                     acts.append(("ult", i, i))
                 any_ult = True
@@ -2250,301 +1871,183 @@ class UniversalSim:
         i = self.active_unit
         if i < 0:
             return acts
-        if i == self.sw_slot:
-            if self.god > 0:
-                acts.append(("eba", i, -1))
-            else:
-                if self.sp > 0:
-                    acts.append(("skill", i, -1))
-                for et in e_opts[:2]:
-                    acts.append(("basic", i, et))
-        elif i == self.sp_slot:
-            if self.thrill > 0 or self.sp > 0:
-                acts.append(("farm", i, 20))
-            acts.append(("farm", i, 0))
+        if self.kits[i]:
+            acts.extend(self.kits[i].actions(self))
         elif i == self.pe_slot:
-            if self.learn > 0:
-                acts.append(("eba", i, -1))
-            else:
-                if self.sp > 0:
-                    acts.append(("skill", i, -1))
-                for et in e_opts[:2]:
-                    acts.append(("basic", i, et))
-        elif i == self.march_slot and self.active_kind == "march_eba":
-            for et in e_opts[:3]:
-                acts.append(("eba", i, et))
+            acts.extend(self._pearl_actions())
+        elif i == self.yg_slot:
+            if self.sp > 0:
+                acts.append(("skill", i, -1))
+            acts.extend(("basic", i, et) for et in e_opts)
         elif i == self.eva_slot:
             if self.sp > 0:
                 for et in e_opts:
                     acts.append(("skill", i, et))
             for et in e_opts[:2]:
                 acts.append(("basic", i, et))
-        elif i in (self.tingyun_slot, self.march_slot):
+        elif i == self.aha_slot:
             if self.sp > 0:
-                for tgt in range(4):
-                    if tgt != i:
-                        acts.append(("skill", i, tgt))
-            for et in e_opts[:2]:
-                acts.append(("basic", i, et))
+                acts.extend(("skill", i, tgt) for tgt in range(4)
+                            if tgt != i and self.ally_hp[tgt] > 0)
+            acts.extend(("basic", i, et) for et in e_opts)
         else:
             if self.sp > 0:
                 acts.append(("skill", i, -1))
             for et in e_opts[:2]:
                 acts.append(("basic", i, et))
-        # Himeko • Nova Territory: teammates can press Assist Skill (grants Extra Turn on March or E2+!)
-        if self.himeko_slot >= 0 and i != self.himeko_slot and self.himeko_assist_uses[i] > 0 and self.active_kind != "himeko_assist":
+        if self.himeko_slot >= 0 and self._can_himeko_assist(i):
             acts.append(("assist", i, -1))
         return acts
 
     def step(self, act: tuple):
         kind, u_idx, arg = act
+        if self.summon_input is not None:
+            owner, key = self.summon_input
+            if u_idx != owner:
+                raise ValueError(f"Wrong owner for {key}")
+            self.summon_input = None
+            self.declined_mask = 0
+            self.kits[owner].choose_action(self, key, kind, arg)
+            self._finish_action()
+            return
+        if self.pe_slot >= 0 and u_idx == self.pe_slot:
+            if kind == "ult" and arg not in self._pearl_targets():
+                raise ValueError(f"Illegal Pearl Ultimate target: {arg}")
+            if kind in ("basic", "eba", "skill") and (self.active_unit != u_idx or tuple(act) not in self._pearl_actions()):
+                raise ValueError(f"Illegal Pearl action: {act}")
         if self.phase == 2 and len(self.p2_first) < 2 and kind != "wait":
             self.p2_first = self.p2_first + ((kind, u_idx),)
         if kind == "ult":
-            tgt_s = self._target_label(arg, actor=u_idx)
-            self._log(f"[ULT] {self.units[u_idx].name}{tgt_s}  ({self.ult_window})")
-            self.cast_ult(u_idx, target=arg)
+            if not self.can_ult(u_idx):
+                raise ValueError(f"Illegal Ultimate at {self.ult_window}: {act}")
+            if self.inserts.after:
+                self.inserts.buffer(act)
+                self._log(f"[INPUT] {self.units[u_idx].name} Ult ({self.ult_window})")
+            else:
+                self._use_ult(u_idx, arg, self.ult_window)
+                self._finish_action()
             return
         if kind == "wait":
-            for k in range(4):
-                if self.can_ult(k):
-                    self.declined_mask |= 1 << k
+            if self.inserts.after:
+                self.inserts.close_input()
+            else:
+                for k in range(4):
+                    if self.can_ult(k):
+                        self.declined_mask |= 1 << k
             return
 
         i = self.active_unit
         extra = self.active_extra
         extra_kind = self.active_kind
+        # Start the next countdown once per regular action. An extra turn
+        # and subsequent segments of the same action keep the existing gauge.
+        if not extra and not extra_kind:
+            self.gauge[i] = 10000.0
+            self.zero_at[i] = 0
         self.active_unit = -1
         self.active_extra = False
         self.active_kind = ""
         self.declined_mask = 0
+        self._observe(kind, i)
         tag = f" ({extra_kind} extra turn)" if extra else ""
         farm_log_idx = -1
         if kind == "farm":
             if arg == 0:
                 self._log(f"[TURN] {self.units[i].name} BASIC -> King Pom-Pom (+1 SP){tag}")
             else:
-                self._log(f"[TURN] {self.units[i].name}: {arg} Engagement Farming clicks + Bloom{tag}")
+                code, clicks = self.kits[i].unpack(arg)
+                self._log(f"[TURN] {self.units[i].name}: {clicks} Engagement Farming clicks + Bloom"
+                          f"{self._target_label(code, actor=i)}{tag}")
                 if self.record:
                     farm_log_idx = len(self.timeline) - 1
         else:
             tgt_s = self._target_label(arg, actor=i)
             self._log(f"[TURN] {self.units[i].name} {kind.upper()}{tgt_s}{tag}")
+        normal = "basic" if kind in ("basic1", "basic2", "basic3", "eba", "farm") else kind
+        self._current_tag, self._currently_acting = normal, i
+        self.emit("before_action", actor=i, kind=normal, actual_kind=kind, arg=arg)
+        self._perform_turn(i, kind, arg, extra, extra_kind)
+        if farm_log_idx >= 0 and self.kits[i].last_clicks != clicks:
+            self.timeline[farm_log_idx] = self.timeline[farm_log_idx].replace(
+                f"{clicks} Engagement Farming clicks",
+                f"{self.kits[i].last_clicks}/{clicks} Engagement Farming clicks"
+            )
+        self.emit("after_action", actor=i, kind=normal, actual_kind=kind, arg=arg)
+        self._current_tag, self._currently_acting = "", -1
+        if self.work_bliss[i]:
+            if kind == "skill":
+                self.work_bliss[i] = False
+                self.spend_sp(i, 1)  # Work Is Bliss! -> Pristine (+1 SP)
+            elif kind in ("basic", "eba", "farm"):
+                self.work_bliss[i] = False
+                self.gain_punchline(5)  # Work Is Bliss! -> Shiny (+5 PL + 2% Max HP True DMG)
+                if self.boss_hp > 0:
+                    self._apply_dmg("boss", 0.02 * BOSS_HP[self.phase], killer=i)
+                    self._resolve_triggers()
+        if self.next_segment:
+            self.active_unit, self.active_extra = i, extra
+            self.active_kind, self.next_segment = self.next_segment, None
+            self._finish_action()
+            self.ult_window = f"between {self.units[i].name}'s attacks"
+            return
+        self._end_turn(i, extra, extra_kind, followups=True)
+        self._finish_action()
+        self.ult_window = f"after {self.units[i].name}'s action (between turns)"
+        if self.cleared:
+            self._log(f"[VICTORY] Remaining AV {2000.0 - self.av:.1f} (+{self.av:.1f} AV)")
+
+    def _perform_turn(self, i, kind, arg, extra, extra_kind):
         live = self.live_targets()
 
         if live:
-            if i == self.sw_slot and kind == "eba":
-                self._sw_eba()
-            elif i == self.sw_slot and kind == "skill":
-                self.sp -= 1
-                self.gain_punchline(5)
-                pts = self.cb(i)
-                for t in live:
-                    self._deal_hit(i, t, 1.60, kind="ordinary", is_skill=True, tough_dmg=10.0)
-                    if pts > 0:
-                        self._deal_hit(i, t, 0.40, kind="elation", points=pts)
-                self._tally_adds(live, pts > 0)
-                self._post_attack_procs(i, live, spent_sp=True)
-                self._resolve_triggers()
+            if self.kits[i] and kind != "assist":
+                self.kits[i].act(self, kind, arg)
+            elif i == self.aha_slot and kind != "assist":
+                self._aeon_action(kind, arg)
             elif i == self.yg_slot and kind == "skill":
-                self.sp -= 1
-                self.zone = 3
+                self.spend_sp(i, -1)
+                self._set_zone(self.yao.skill[0])
                 self.gain_energy(i, 30.0)
                 self.gain_punchline(3)
-                self._sp_trigger_box()
-                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
+                self._resolve_triggers()
             elif i == self.yg_slot and kind == "basic":
-                self.sp = min(5, self.sp + 1)
+                self.spend_sp(i, 1)
                 self.gain_energy(i, 30.0)
                 self.gain_punchline(3)
-                self._deal_hit(i, live[0], 0.90, kind="ordinary", tough_dmg=10.0)
-                for adj in live[1:3]:
-                    self._deal_hit(i, adj, 0.30, kind="ordinary")
-                self._tally_adds(live[:3], False)
-                self._post_attack_procs(i, live[:3])
-                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
-            elif i == self.sp_slot and kind == "farm":
-                clicks = 0
-                while clicks < arg and (self.thrill > 0 or self.sp > 0):
-                    if self.thrill > 0:
-                        self.thrill -= 1
-                    else:
-                        self.sp -= 1
-                    clicks += 1
-                    if self.rng.random() < 0.5:
-                        self.gain_punchline(2)
-                        self.sp = min(5, self.sp + 2)
-                    else:
-                        self.gain_punchline(1)
-                    self._sp_trigger_box()
-                    if self.cleared:
-                        break
-                if farm_log_idx >= 0 and clicks != arg:
-                    self.timeline[farm_log_idx] = self.timeline[farm_log_idx].replace(
-                        f"{arg} Engagement Farming clicks", f"{clicks}/{arg} Engagement Farming clicks"
-                    )
-                if not self.cleared:
-                    lv = self.live_targets()
-                    if lv:
-                        pts = self.cb(i)
-                        self._deal_hit(i, lv[0], 1.0 + 0.20 * clicks, kind="ordinary", tough_dmg=20.0)
-                        if pts > 0:
-                            self._deal_hit(i, lv[0], 0.40, kind="elation", points=pts)
-                        for adj in lv[1:3]:
-                            self._deal_hit(i, adj, 0.50 + 0.10 * clicks, kind="ordinary")
-                            if pts > 0:
-                                self._deal_hit(i, adj, 0.20, kind="elation", points=pts)
-                        if pts > 0 and clicks > 0:
-                            blast = lv[:3]
-                            for _ in range(clicks):
-                                bl = [t for t in blast if (self.boss_hp > 0 if t == "boss" else not t.dead)]
-                                if not bl:
-                                    break
-                                self._deal_hit(i, self.rng.choice(bl), 0.20, kind="elation", points=pts)
-                        self._tally_adds(lv[:3], pts > 0)
-                        self._post_attack_procs(i, lv[:3], spent_sp=(clicks > 0))
-                    self.gain_energy(i, 30.0 if clicks > 0 else 20.0)
-                    if clicks == 0:
-                        self.sp = min(5, self.sp + 1)
-                    self._resolve_triggers()
-            elif i == self.pe_slot and kind == "eba":
-                self.learn -= 1
-                self.sp = min(5, self.sp + 1)
-                self.gain_energy(i, 30.0)
-                pts_pe = self.cb(i)
-                pts_ar = self.cb(self.archetype)
-                for t in live:
-                    self._deal_hit(i, t, 1.00, kind="ordinary")
-                    if pts_pe > 0:
-                        self._deal_hit(i, t, 0.15, kind="elation", points=pts_pe)
-                    if pts_ar > 0:
-                        self._deal_hit(i, t, 0.60, kind="elation", elem="Ice", points=pts_ar, stat_unit=self.archetype)
-                self._tally_adds(live, True)
-                self._post_attack_procs(i, live)
-                self._grant_party_shield(0.22 * (self.units[i].defense + BIG_DEF) + 350.0)
-                if self.aha_slot >= 0 and not self.aha_heal_used:
-                    self.aha_heal_used = True
-                    self.aha_wish = min(10, self.aha_wish + 1)
+                center, adjacent = self._blast(arg)
+                for _ in range(4):
+                    self._deal_hit(i, center, self.yao.basic[0] / 4, kind="ordinary", tough_dmg=2.5)
+                    for adj in adjacent:
+                        self._deal_hit(i, adj, self.yao.basic[1] / 4, kind="ordinary", tough_dmg=1.25)
+                self._post_attack_procs(i, [center, *adjacent], elation_atk=False)
                 self._resolve_triggers()
-            elif i == self.march_slot and kind == "eba":
-                self.march_charge = max(0, self.march_charge - 7)
-                self.sp = min(5, self.sp + 1)
-                self.gain_energy(i, 30.0)
-                hits = 6 if self.march_ult_buff else 4
-                self.march_ult_buff = False
-                self.march_shifu_cd = 2
-                etgt = self._resolve_enemy_target(arg)
-                for _ in range(hits):
-                    if etgt is None or (self.boss_hp <= 0 if etgt == "boss" else etgt.dead):
-                        etgt = self._resolve_enemy_target(-10)
-                        if etgt is None:
-                            break
-                    self.march_swordplay = min(5, self.march_swordplay + 1)
-                    self._deal_hit(i, etgt, 1.12, kind="ordinary", original=2.0, tough_dmg=5.0)
-                if etgt is not None:
-                    self._tally_adds([etgt], False)
-                    self._post_attack_procs(i, [etgt])
-                self._resolve_triggers()
+            elif i == self.pe_slot and kind != "assist":
+                self._pearl_action(kind, arg)
             elif kind == "assist":
-                self.himeko_assist_uses[i] = max(0, self.himeko_assist_uses[i] - 1)
-                self.gain_energy(i, 4.0)
-                self._himeko_assist_skill(caster=i)
-                # Trace Hark! The Express's Pulse Roars (March / Trailblaze Companions, or ANY ally at E2+)
-                if i == self.march_slot or self.units[self.himeko_slot].eidolon >= 2:
-                    self.extras.append((i, "himeko_assist"))
-                self._resolve_triggers()
+                self._press_himeko_assist(i, extra_kind)
             elif kind == "skill":
-                self.sp -= 1
+                self.spend_sp(i, -1)
                 self.gain_energy(i, 30.0 + self.lc_effs[i].skill_energy + self.lc_effs[i].attack_energy)
                 if self.lc_effs[i].skill_punchline > 0:
                     self.gain_punchline(self.lc_effs[i].skill_punchline)
                 if i == self.eva_slot:
-                    self.gain_punchline(10)
-                    pts = self.cb(i)
-                    # Blast skill: center target (3.00 + 20 Tough) + adjacent neighbors (1.50 + 10 Tough)
-                    # Spatial layout: [Add0, Add1, Boss, Add2, Add3] (P2) or [Add0, Boss, Add1] (P1)
-                    mid = len(self.adds) // 2
-                    layout: list[str | Add] = list(self.adds[:mid]) + ["boss"] + list(self.adds[mid:])
-                    etgt = self._resolve_enemy_target(arg) or live[0]
-                    try:
-                        cidx = layout.index(etgt)
-                    except ValueError:
-                        cidx = mid
-                    adj_list: list[str | Add] = []
-                    for off in (-1, 1):
-                        ni = cidx + off
-                        if 0 <= ni < len(layout):
-                            cand = layout[ni]
-                            if (self.boss_hp > 0) if cand == "boss" else (not cand.dead):
-                                adj_list.append(cand)
-                    self._deal_hit(i, etgt, 3.00, kind="ordinary", is_skill=True, tough_dmg=20.0)
-                    if pts > 0:
-                        self._deal_hit(i, etgt, 0.16, kind="elation", points=pts)
+                    etgt, adj_list = self._blast(arg)
+                    for ratio in (0.2, 0.2, 0.2, 0.4):
+                        self._deal_hit(i, etgt, self.eva.skill[1] * ratio, kind="ordinary", is_skill=True, tough_dmg=20.0 * ratio)
                     for adj in adj_list:
-                        self._deal_hit(i, adj, 1.50, kind="ordinary", is_skill=True, tough_dmg=10.0)
-                        if pts > 0:
-                            self._deal_hit(i, adj, 0.16, kind="elation", points=pts)
+                        self._deal_hit(i, adj, self.eva.skill[2], kind="ordinary", is_skill=True, tough_dmg=10.0)
                     hit_all = [etgt] + adj_list
-                    self._tally_adds(hit_all, pts > 0)
-                    self._post_attack_procs(i, hit_all, spent_sp=True)
-                elif i == self.aha_slot:
                     pts = self.cb(i)
-                    if self.units[i].cone_name == 'Upon the First Echo of "Aha"':
-                        self.gain_punchline(10)
-                    self._log("[FuA] Aeon Aha: Emanator Follow-up (AoE)")
-                    for t in live:
-                        self._deal_hit(i, t, 0.625, kind="elation", points=pts, tough_dmg=15.0)
-                        self._deal_hit(i, t, 0.40, kind="elation", points=pts)  # Trace A Prank on Aeons
-                    self._tally_adds(live, True)
-                    self._post_attack_procs(i, live, spent_sp=True)
-                    self.sp = min(5, self.sp + 1)
-                    self.aha_wish = min(10, self.aha_wish + 1)
-                elif i == self.waven_slot:
-                    self.gain_punchline(4)
-                    pts = self.cb(i)
-                    for t in live:
-                        self._deal_hit(i, t, 3.00, kind="ordinary", is_skill=True, tough_dmg=15.0)
-                        if pts > 0:
-                            self._deal_hit(i, t, 0.50, kind="elation", points=pts)  # Talent: +50% AoE Quantum Elation while holding CB!
-                    self._tally_adds(live, pts > 0)
-                    self._post_attack_procs(i, live, spent_sp=True)
-                    self._gain_fervor(4)
-                elif i == self.robin_slot:
-                    if self.robin_songbirds < 1:
-                        self.robin_songbirds = 1
-                        self.gain_energy(i, 20.0)  # Near the Sea's Heartbeat: +20 E on summon
-                    if self.units[i].cavern_name == "World-Remaking Deliverer":
-                        self.robin_deliverer = True
-                    self._gain_robin_vibes(6)
-                    if self.robin_fever:
-                        self._robin_songbird_attack()
-                elif i == self.himeko_slot:
-                    self.himeko_sem = 3
-                    cap_a = 2 if self.units[i].eidolon >= 2 else 1
-                    self.himeko_assist_uses = [cap_a, cap_a, cap_a, cap_a]
-                    self._himeko_assist_skill(caster=i)
-                elif i == self.march_slot:
-                    self.march_shifu = arg if (0 <= arg < 4 and arg != i) else (self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1))
-                elif i == self.tribbie_slot:
-                    self.tribbie_num = 3
-                elif i == self.tingyun_slot:
-                    self.tingyun_bene_target = arg if (0 <= arg < 4 and arg != i) else (self.himeko_slot if self.himeko_slot >= 0 else (0 if i != 0 else 1))
-                    self.tingyun_bene_turns = 3
-                elif i == self.dahlia_slot:
-                    self.dahlia_zone = 3
-                    tgts = live[:3]
-                    for t in tgts:
-                        self._deal_hit(i, t, 2.00, kind="ordinary", is_skill=True, tough_dmg=15.0)
-                    self._tally_adds(tgts, False)
-                    self._post_attack_procs(i, tgts, spent_sp=True)
+                    if pts > 0:
+                        for t in hit_all:
+                            self._deal_hit(i, t, self.eva.talent[6], kind="elation", points=pts)
+                    self._post_attack_procs(i, hit_all, spent_sp=True, elation_atk=pts > 0)
+                    self.gain_punchline(10)
                 else:
                     sp_prof = self.units[i].skill_profile
                     if sp_prof["skill_scope"] in ("Support", "Enhance", "Defence"):
                         self.generic_team_dmg = min(0.80, self.generic_team_dmg + 0.25)
-                        if i == self.pe_slot:
-                            self.gain_cb(i, 15)
-                            self._grant_party_shield(0.24 * (self.units[i].defense + BIG_DEF) + 400.0)
-                        elif self.units[i].path == "Preservation":
+                        if self.units[i].path == "Preservation":
                             self._grant_party_shield(0.28 * (self.units[i].defense + BIG_DEF) + 400.0)
                         elif self.units[i].path == "Abundance":
                             self._heal_party(amt=0.22 * (self.units[i].hp + BIG_HP) + 400.0)
@@ -2552,41 +2055,18 @@ class UniversalSim:
                         tgts = live if sp_prof["skill_scope"] == "AoEAttack" else live[:1]
                         for t in tgts:
                             self._deal_hit(i, t, sp_prof["skill_coef"], kind="ordinary", is_skill=True, tough_dmg=20.0)
-                        self._tally_adds(tgts, False)
-                        self._post_attack_procs(i, tgts, spent_sp=True)
-                self._sp_trigger_box()
-                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
+                        self._post_attack_procs(i, tgts, spent_sp=True, elation_atk=False)
+                self._resolve_triggers()
             else:  # basic
-                self.sp = min(5, self.sp + 1)
+                self.spend_sp(i, 1)
                 self.gain_energy(i, 20.0 + self.lc_effs[i].attack_energy)
                 if self.lc_effs[i].basic_aa_self > 0:
-                    self.gauge[i] = max(0.0, self.gauge[i] - 10000.0 * self.lc_effs[i].basic_aa_self)
-                if i == self.sw_slot and not self.city_ready:
-                    self.city_basics += 1
-                    if self.city_basics >= 3:
-                        self.city_ready, self.city_basics = True, 0
+                    self._adv_gauge(i, 10000.0 * self.lc_effs[i].basic_aa_self)
                 coef = self.units[i].skill_profile["basic_coef"]
                 etgt = self._resolve_enemy_target(arg) or live[0]
                 self._deal_hit(i, etgt, coef, kind="ordinary", tough_dmg=10.0)
-                if i == self.sw_slot and self.cb(i) > 0:
-                    self._deal_hit(i, etgt, 0.40, kind="elation", points=self.cb(i))
-                self._tally_adds([etgt], i == self.sw_slot and self.cb(i) > 0)
-                self._post_attack_procs(i, [etgt])
-                self._resolve_triggers(defer_pommy=(extra and self.temp_cb_unit == i))
-        if self.work_bliss[i]:
-            if kind == "skill":
-                self.work_bliss[i] = False
-                self.sp = min(5, self.sp + 1)  # Work Is Bliss! -> Pristine (+1 SP)
-            elif kind in ("basic", "eba"):
-                self.work_bliss[i] = False
-                self.gain_punchline(5)  # Work Is Bliss! -> Shiny (+5 PL + 2% Max HP True DMG)
-                if self.boss_hp > 0:
-                    self._apply_dmg("boss", 0.02 * BOSS_HP[self.phase], killer=i)
-                    self._resolve_triggers()
-        self._end_turn(i, extra)
-        self.ult_window = f"after {self.units[i].name}'s action (between turns)"
-        if self.cleared:
-            self._log(f"[VICTORY] Remaining AV {2000.0 - self.av:.1f} (+{self.av:.1f} AV)")
+                self._post_attack_procs(i, [etgt], elation_atk=False)
+                self._resolve_triggers()
 
 
 def _heuristic(s: UniversalSim, av_pen: float = 0.28) -> float:
@@ -2608,8 +2088,8 @@ def _heuristic(s: UniversalSim, av_pen: float = 0.28) -> float:
         + 0.008 * sum(s.energy)
         + 0.012 * s.mmr
         + 0.010 * min(200, s.points)
-        + 1.6 * len(s.extras)
-        + 1.8 * len(s.pending_instants)
+        + 1.6 * (s.inserts.count("pearl") + s.inserts.count("e2"))
+        + 1.8 * s.inserts.count("instant")
         + 0.7 * s.god
     )
     return progress + econ
@@ -2695,7 +2175,11 @@ MAX_BEAM_KEYS = 20000
 
 def _code_version() -> str:
     h = hashlib.sha256()
-    for name in ("universal_sim.py", "roster.py", "light_cones.py"):
+    kit_files = sorted(os.path.join("kits", name) for name in os.listdir(os.path.join(_HERE, "kits"))
+                       if name.endswith(".py"))
+    for name in ("universal_sim.py", "action_priority.py", "pommy.py", "rangers.py", "zero_search.py",
+                 "input_windows.py", "roster.py", "light_cones.py", "relic_builds.py", "skill_data.py",
+                 "data/relic_params.json", "data/kit_params.json", *kit_files):
         try:
             with open(os.path.join(_HERE, name), "rb") as f:
                 h.update(f.read())
@@ -2855,7 +2339,7 @@ def beam_search_top_k(
                         # (e.g. Pearl Ult before Aha Instant), put the immediate post-Instant state
                         # into `nxt` (zero depth lag / zero beam pollution) and keep the pre-Instant
                         # cut-in state in `shortcut_nxt` so both lines are explored cleanly.
-                        if ch.pending_instants and ("wait", -1, -1) in ch.legal_actions():
+                        if ch.inserts.count("instant") and ("wait", -1, -1) in ch.legal_actions():
                             shortcut_nxt.append((ch, npath))
                             ch2 = ch.clone()
                             ch2.step(("wait", -1, -1))
@@ -2953,7 +2437,8 @@ def beam_search_top_k(
                         st_e.pommy // 10,
                         st_e.points // 10,
                         st_e.active_unit,
-                        tuple(st_e.extras),
+                        tuple(st_e.inserts.actions), tuple(st_e.inserts.after),
+                        tuple(st_e.inserts.abilities), st_e.inserts.eligible, st_e.emanator,
                         tuple(int(e // 10) for e in st_e.energy),
                     )
                     if lk not in lane_seen:
@@ -3038,6 +2523,32 @@ def verify_universal_mc(
     return _mc_from_records(recs[:seeds], forced_hits)
 
 
+def replay_steps(sim: UniversalSim, path: list[tuple], max_av: float) -> int:
+    """Run only recorded decisions. A divergent seed must not invent a route.
+
+    Return the number of decisions executed. If an earlier KO ends a fight,
+    remaining inputs cannot fire and the clear still counts. The verifier
+    never appends an attack, auto-picks a target or silently waits for Energy.
+    """
+    sim.settle(max_av)
+    idx = 0
+    while not sim.cleared and not sim.wiped and sim.av < max_av:
+        legal = sim.legal_actions()
+        if idx >= len(path):
+            sim._log(f"[DIVERGENCE] Input {idx + 1} missing, choices={legal}")
+            break
+        act = tuple(path[idx])
+        if act not in legal:
+            sim._log(f"[DIVERGENCE] Input {idx + 1} {act} unavailable, choices={legal}")
+            break
+        if sim.record:
+            sim._log(f"[INPUT {idx + 1:02d}] P{sim.phase} · {describe(sim, act)} ({sim.ult_window})")
+        sim.step(act)
+        sim.settle(max_av)
+        idx += 1
+    return idx
+
+
 def _run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, max_av, forced_hits) -> tuple:
     """One verify seed: (remaining AV or -1, wiped, first hit targets, number of single-target hits)."""
     sim = UniversalSim(
@@ -3050,27 +2561,14 @@ def _run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, 
         max_av=max_av,
         forced_hits=forced_hits,
     )
-    sim.settle(max_av)
-    idx, steps = 0, 0
-    while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
-        steps += 1
-        legal = sim.legal_actions()
-        if not legal:
-            break
-        if idx < len(path) and path[idx] in legal:
-            act = path[idx]
-            idx += 1
-        else:
-            act = next((a for a in legal if a[0] != "wait"), legal[0])
-        sim.step(act)
-        sim.settle(max_av)
+    replay_steps(sim, path, max_av)
     rem = (2000.0 - sim.av) if (sim.cleared and not sim.wiped) else -1.0
     return (rem, bool(sim.wiped), tuple(sim.hit_seq[:HIT_FILTER_DEPTH]), len(sim.hit_seq))
 
 
-def _mc_from_records(recs: list[tuple], forced_hits=None) -> dict:
+def _mc_from_records(recs: list[tuple], forced_hits=None, *, first_seed=1) -> dict:
     seeds = len(recs)
-    rems_with_seed = [(r[0], i + 1) for i, r in enumerate(recs)]
+    rems_with_seed = [(r[0], i + first_seed) for i, r in enumerate(recs)]
     wiped_cnt = sum(1 for r in recs if r[1])
     seed_hits = [list(r[2]) for r in recs]
     pinned = [k for k, h in enumerate(forced_hits or []) if h is not None]
@@ -3079,10 +2577,12 @@ def _mc_from_records(recs: list[tuple], forced_hits=None) -> dict:
     rems = sorted((r for r, _ in rems_with_seed), reverse=True)
     k10 = max(1, math.ceil(0.10 * seeds))
     av10 = rems[k10 - 1]
-    rate10 = sum(1 for x in rems if x >= av10 - 1e-6) / seeds
+    rate10 = sum(1 for x in rems if x >= av10 - 1e-6) / seeds if av10 > 0 else 0.0
     clear_rate = sum(1 for x in rems if x > 0) / seeds
-    sample_seed = next((s for r, s in rems_with_seed if r >= av10 - 1e-6), 5)
+    sample_seed = max(rems_with_seed, key=lambda pair: pair[0])[1]
     return {
+        # Test the raw record. A rounded display of 2000.0 is insufficient.
+        "zero_clears": sum(1 for r in rems if r == 2000.),
         "av10": round(av10, 1),
         "rate10": round(rate10 * 100.0, 1),
         "median": round(rems[seeds // 2], 1),
@@ -3090,12 +2590,46 @@ def _mc_from_records(recs: list[tuple], forced_hits=None) -> dict:
         "clear_rate": round(clear_rate * 100.0, 1),
         "wipe_rate": round((wiped_cnt / seeds) * 100.0, 1),
         "sample_seed": sample_seed,
-        # Per seed (seed s at index s-1): remaining AV (-1 = no clear) and the first boss/add hit targets.
+        "first_seed": first_seed, "clears": sum(1 for x in rems if x > 0),
+        # Per seed (seed s at index s-first_seed): remaining AV (-1 = no clear) and the first boss/add hit targets.
         "seed_rems": [round(r, 1) for r, _ in rems_with_seed],
         "seed_hits": seed_hits,
         # With forced_hits: seeds in which every pinned hit actually happened (a fast clear may end first).
         "hits_reached": reached,
     }
+
+
+def route_score(mc):
+    """Keep an actual zero-time clear ahead of safer, slower rotations."""
+    zero = mc.get("zero_clears", 0)
+    return (bool(zero), zero, mc["av10"], mc["rate10"], mc["median"], mc["best"])
+
+
+def _probe_zero(units, buff, dim, ts, ut, width, seeds, forced_hits, stop, say):
+    """Use the zero-time frontier before pruning on reliability in a general beam.
+
+    Each planning seed is in the displayed general beam sample. The dedicated
+    first-clear mode remains separate and verifies on held-out seeds.
+    """
+    import zero_search
+
+    for seed in range(1, 1 + min(32, seeds)):
+        if stop():
+            return
+        key = _beam_key(units, buff, ts, ut, dim, seed, width, zero_search.HORIZON, 1, forced_hits)
+        key = ("zero_frontier", *key)
+        if key not in CACHE["beam"]:
+            if seed == 1 or seed % 4 == 0:
+                say(f"Looking for 0 AV · {buff} · seed {seed}/{min(32, seeds)}")
+            result = zero_search.search(units, seed=seed, as_buff=buff, width=width,
+                                        tech_starter=ts, use_tech=ut, active_dim_slot=dim,
+                                        forced_hits=forced_hits, should_stop=stop)
+            if stop():
+                return
+            CACHE["beam"][key] = [(2000., tuple(result["path"]))] if result["path"] else []
+        found = CACHE["beam"][key]
+        if found:
+            return seed, list(found[0][1])
 
 
 def replay_timeline(
@@ -3122,20 +2656,7 @@ def replay_timeline(
     )
     sim.record = True
     sim.timeline.append(f"[AV 2000.0] === PHASE 1 START (Boss HP {BOSS_HP[1]:,.0f}, Tough {BOSS_TOUGH[1]:.0f}) ===")
-    sim.settle(max_av)
-    idx, steps = 0, 0
-    while not sim.cleared and not sim.wiped and sim.av < max_av and steps < 260:
-        steps += 1
-        legal = sim.legal_actions()
-        if not legal:
-            break
-        if idx < len(path) and path[idx] in legal:
-            act = path[idx]
-            idx += 1
-        else:
-            act = next((a for a in legal if a[0] != "wait"), legal[0])
-        sim.step(act)
-        sim.settle(max_av)
+    replay_steps(sim, path, max_av)
     if sim.cleared and (not sim.timeline or "VICTORY" not in sim.timeline[-1]):
         sim.timeline.append(f"[AV {2000.0 - sim.av:.1f}] [VICTORY] Remaining AV {2000.0 - sim.av:.1f} (+{sim.av:.1f} AV)")
     return sim.timeline
@@ -3149,7 +2670,10 @@ def format_path(units: list[UnitSpec], path: list[tuple]) -> list[str]:
         elif k == "wait":
             s = "Hold Ults"
         elif k == "farm":
-            s = f"{units[u].name}: {arg} Engagement Farming clicks + Bloom"
+            offset, clicks = divmod(arg, 100)
+            label = f" -> Ranger {offset}" if offset else " -> King Pom-Pom"
+            move = f"{clicks} Engagement Farming clicks + Bloom" if clicks else "Basic"
+            s = f"{units[u].name}: {move}{label}"
         else:
             s = f"{units[u].name} {k.upper()}"
         out.append(s)
@@ -3172,6 +2696,9 @@ FILTER_POOL = 60   # clears verified at the end even when fewer are shown (backs
 
 def replay_rotation(store: dict, pool_idx: int, seed: int, forced_hits: list[int | None] | None = None) -> list[str]:
     units, path, buff, dim = store["pool"][pool_idx]
+    if "moves" in store and seed != store.get("plan_seed"):
+        import zero_search
+        _, path = zero_search.play_seed(store, seed, forced_hits)
     return replay_timeline(units, path, as_buff=buff, tech_starter=store["tech_starter"],
                            use_tech=store["use_tech"], active_dim_slot=dim, seed=seed, max_av=store["max_av"],
                            forced_hits=forced_hits)
@@ -3255,10 +2782,13 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
     """
     say = progress or (lambda _m: None)
     stop = should_stop or (lambda: False)
+    if "holdout_start" in store:
+        import zero_search
+        return zero_search.rescore(store, forced_hits, stop)
     ts, ut, mx = store["tech_starter"], store["use_tech"], store["max_av"]
     pool = store["pool"]
     fkey = tuple(h if h is None else int(h) for h in forced_hits)
-    c = store.setdefault("forced_cache", {}).setdefault(fkey, {"stats": {}, "rnd": 0, "dry": 0, "new": []})
+    c = store.setdefault("forced_cache", {}).setdefault((fkey, seeds), {"stats": {}, "rnd": 0, "dry": 0, "new": []})
 
     def score_missing() -> bool:
         todo = [i for i in range(len(pool)) if i not in c["stats"]]
@@ -3280,6 +2810,24 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
 
     if not score_missing():
         return result(stopped=True)
+    if (store.get("probe_zero") and not c.get("zero_checked") and
+            not any(m["zero_clears"] for m in c["stats"].values())):
+        # A large pool of slower clears must not suppress the zero-time search.
+        for units, buff, dim in store["probe_zero"]:
+            probe = _probe_zero(units, buff, dim, ts, ut, store["width"], seeds, forced_hits, stop, say)
+            if stop():
+                return result(stopped=True)
+            if probe:
+                seed, path = probe
+                mc = verify_universal_mc(units, path, as_buff=buff, tech_starter=ts, use_tech=ut,
+                                         active_dim_slot=dim, seeds=seeds, max_av=mx, forced_hits=forced_hits)
+                if mc["zero_clears"]:
+                    say(f"Found a pinned 0 AV route on seed {seed}.")
+                    pool.append((units, path, buff, dim))
+                    c["stats"][len(pool) - 1] = mc
+                    c["new"].append(len(pool) - 1)
+                    break
+        c["zero_checked"] = True
     n_clear = sum(1 for m in c["stats"].values() if m["best"] > 0)
     known = {(b, d, tuple(round(x.panel_spd, 1) for x in u), tuple(p)) for u, p, b, d in pool}
     base_w = store.get("width", 32)
@@ -3287,7 +2835,7 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
         if c["dry"] >= MAX_DRY:
             return result(exhausted=True)
         rnd = c["rnd"]
-        order = sorted(c["stats"], key=lambda i: -c["stats"][i]["av10"])
+        order = sorted(c["stats"], key=lambda i: route_score(c["stats"][i]), reverse=True)
         configs, seen_cfg = [], set()
         for i in order:
             u, _, b, d = pool[i]
@@ -3324,7 +2872,7 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
             cstats = _cached_or_dispatch_verify(cand, ts, ut, mx, seeds, forced_hits, stop)
             if cstats is None:
                 return result(stopped=True)     # finished beams stay cached; their clears get scored next time
-            for cd, m in sorted(zip(cand, cstats), key=lambda x: -x[1]["av10"]):
+            for cd, m in sorted(zip(cand, cstats), key=lambda x: route_score(x[1]), reverse=True):
                 if m["best"] <= 0:
                     continue
                 pool.append(cd)
@@ -3345,11 +2893,9 @@ def _unpack(item):
 def rotation_info(store: dict, pool_idx: int, seed: int = 1, forced_hits=None) -> dict:
     """Display fields for one pool rotation (used for clears the RNG Hit Filter's search adds)."""
     units, path, buff, dim = store["pool"][pool_idx]
-    subs = [u.est_total_subs() for u in units]
     return {
         "as_buff": buff, "dim_name": units[dim].name if dim >= 0 else "",
-        "speeds": [round(u.panel_spd, 1) for u in units], "unit_names": [u.name for u in units],
-        "unit_subs": subs, "max_unit_subs": max(subs), "pool_idx": pool_idx,
+        **build_summary(units), "pool_idx": pool_idx,
         "steps": replay_rotation(store, pool_idx, seed, forced_hits),
     }
 
@@ -3408,23 +2954,16 @@ def run_bilevel_job(
         wait_if_paused()
         return _stopped()
 
-    max_subs = max(25.0, min(54.0, float(payload.get("max_subs", 40.0))))
-    units = [UnitSpec.from_ui(i, raw, max_subs=max_subs) for i, raw in enumerate(payload["units"])]
+    units = units_from_payload(payload)
+    if payload.get("encounter", "as_pompom_iv") != "as_pompom_iv":
+        raise ValueError("Only King Pom-Pom IV is implemented here.")
     as_buff_req = payload.get("as_buff", "auto")
+    if as_buff_req not in ("auto", "magic", "banana", "empire"):
+        raise ValueError("Unknown AS buff")
     buffs = ["magic", "banana", "empire"] if as_buff_req == "auto" else [as_buff_req]
-    spd_mode = payload.get("speed_mode")
-    if spd_mode == "auto_all":
-        for u in units:
-            u.auto_spd = True
-        opt_speeds = True
-    elif spd_mode == "fixed":
-        for u in units:
-            u.auto_spd = False
-        opt_speeds = False
-    else:
-        opt_speeds = bool(payload.get("optimize_speeds", True)) or any(u.auto_spd for u in units)
+    opt_speeds = any(u.auto_spd for u in units)
     width = max(8, min(64, int(payload.get("beam_width", 20))))
-    verify_seeds = max(20, min(300, int(payload.get("verify_seeds", 100))))
+    verify_seeds = max(20, min(2500 if payload.get("search_mode") == "zero" else 300, int(payload.get("verify_seeds", 100))))
     raw_top_k = int(payload.get("top_k", 5))
     search_mode = payload.get("search_mode", "beam")
     proof_seeds = max(1, min(50, int(payload.get("proof_seeds", 4))))
@@ -3440,6 +2979,15 @@ def run_bilevel_job(
     dim_holders = [i for i, u in enumerate(units) if u.char_id in SPECIAL_DIMENSION_CHARS and use_tech[i]]
     dim_worlds = dim_holders if len(dim_holders) >= 2 else [-1]
 
+    if search_mode == "zero":
+        import zero_search
+        if opt_speeds:
+            raise ValueError("Enter a fixed SPD for every character for this mode.")
+        return zero_search.web_search(
+            units, payload=payload, buffs=buffs, dim_worlds=dim_worlds, width=width,
+            verify_seeds=verify_seeds, tech_starter=tech_starter, use_tech=use_tech,
+            forced_hits=forced_hits, emit=emit, should_stop=is_cancelled, elapsed=lambda: time.time() - t0,
+            store=replay_store if replay_store is not None else {})
     auto_names = [u.name for u in units if u.auto_spd]
     dim_msg = f" | Conflicting Dimensions: {' vs '.join(units[d].name for d in dim_worlds)}" if len(dim_worlds) >= 2 else ""
     off_tech = [u.name for u, on in zip(units, use_tech) if not on]
@@ -3461,29 +3009,25 @@ def run_bilevel_job(
             return
         top_items = diverse_order(
             list(clear_pool.values()), lambda item: item[3],
-            lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
+            lambda item: route_score(item[0]),
         )[:top_k]                      # the live list shows as many as Top Clears asks for
-        sig = tuple((it[2], it[4], tuple(round(u.panel_spd, 1) for u in it[1]), it[0]["av10"], it[0]["rate10"]) for it in top_items)
+        sig = tuple((it[2], it[4], tuple(u.panel_spd for u in it[1]), route_score(it[0]), tuple(it[3])) for it in top_items)
         if sig == last_lb_sig:
             return
         last_lb_sig = sig
         live_rots = []
         for rank_idx, (r_mc, r_units, r_buff, r_path, r_dim) in enumerate(top_items, 1):
-            u_subs = [u.est_total_subs() for u in r_units]
             tl = replay_timeline(
                 r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
                 use_tech=use_tech, active_dim_slot=r_dim,
-                seed=r_mc.get("sample_seed", 5), max_av=max_av,
+                seed=r_mc.get("sample_seed", 5), max_av=max_av, forced_hits=forced_hits,
             )
             u_names = [u.name for u in r_units]
             live_rots.append({
                 "rank": rank_idx,
                 "as_buff": r_buff,
                 "dim_name": r_units[r_dim].name if r_dim >= 0 else "",
-                "speeds": [round(u.panel_spd, 1) for u in r_units],
-                "unit_names": u_names,
-                "unit_subs": u_subs,
-                "max_unit_subs": max(u_subs),
+                **build_summary(r_units),
                 "hit_targets": _extract_hit_targets(tl, u_names),
                 "mc": r_mc,
                 "steps": tl,
@@ -3495,29 +3039,55 @@ def run_bilevel_job(
         # one that is weak overall can still be the best on a given boss-hit order (RNG Hit Filter).
         if mc["best"] <= 0:
             return
-        spds = tuple(round(u.panel_spd, 1) for u in cand_units)
+        spds = tuple(u.panel_spd for u in cand_units)
         # Deduplicate by structural rotation signature (first 14 core decisions)
         # so Top-K tabs display genuinely different strategies instead of clones!
         # Distinct = a different action sequence (the old key, the first 14 core decisions, merged most
         # clears into a handful, so "All Found" / Top-K could not fill up).
         key = (buff, dim_slot, spds, tuple(path))
         prev = clear_pool.get(key)
-        score = (mc["av10"], mc["rate10"], mc["median"], mc["best"])
-        if prev is None or score > (prev[0]["av10"], prev[0]["rate10"], prev[0]["median"], prev[0]["best"]):
+        if prev is None or route_score(mc) > route_score(prev[0]):
             clear_pool[key] = (mc, copy.deepcopy(cand_units), buff, list(path), dim_slot)
 
-    def eval_build(cand_units: list[UnitSpec], buff: str, dim_slot: int, score_seeds: int = 30, collect_k: int = 1):
+    def eval_build(cand_units: list[UnitSpec], buff: str, dim_slot: int, score_seeds: int = 30,
+                   collect_k: int = 1, probe: bool = False):
+        for unit in cand_units:
+            relic_builds.verify(unit)
         best_local = None
         seen_paths: set[tuple] = set()
+        if probe:
+            found = _probe_zero(cand_units, buff, dim_slot, tech_starter, use_tech, width, verify_seeds,
+                                forced_hits, is_cancelled, lambda msg: emit({"type": "status", "msg": msg}))
+            if found:
+                plan_seed, path = found
+                mc = verify_universal_mc(cand_units, path, as_buff=buff, tech_starter=tech_starter,
+                                         use_tech=use_tech, active_dim_slot=dim_slot, seeds=verify_seeds,
+                                         max_av=max_av, wait=wait_if_paused, forced_hits=forced_hits)
+                if mc["zero_clears"]:
+                    seen_paths.add(tuple(path))
+                    _record_clear(mc, cand_units, buff, path, dim_slot)
+                    best_local = mc, path
+                    emit({"type": "status", "msg": f"0 AV confirmed on seed {plan_seed}. "
+                          f"{mc['zero_clears']}/{verify_seeds} at 0 AV, planning seeds included."})
+                    _emit_live_leaderboard()
+                    if collect_k == 1 and not opt_speeds:
+                        return best_local
         # Pick planning seeds that cover all 4 Soulmend Shears opening targets (slots 0..3)
         plan_seeds: list[int] = []
         seen_hits: set[int] = set()
-        for s_cand in range(1, 30):
-            h_slot = Random(s_cand).randrange(4)
+        for s_cand in range(1, 65):
+            # Entry can consume crit/bounce RNG and can add targetable memosprites.
+            trial = UniversalSim(cand_units, as_buff=buff, tech_starter=tech_starter,
+                                 use_tech=use_tech, active_dim_slot=dim_slot, seed=s_cand,
+                                 max_av=max_av, forced_hits=forced_hits)
+            trial.record = False
+            trial.settle(max_av)
+            h_slot = trial.hit_seq[0] if trial.hit_seq else -1
             if h_slot not in seen_hits:
                 seen_hits.add(h_slot)
                 plan_seeds.append(s_cand)
-                if len(plan_seeds) == 4:
+                if (len(plan_seeds) >= max(4, len(trial.aggro_weights()))
+                        or h_slot == -1 or (forced_hits and forced_hits[0] is not None)):
                     break
         for ps in plan_seeds:
             if is_cancelled():
@@ -3556,14 +3126,10 @@ def run_bilevel_job(
                 mc = verify_universal_mc(
                     cand_units, path, as_buff=buff, tech_starter=tech_starter,
                     use_tech=use_tech, active_dim_slot=dim_slot, seeds=score_seeds, max_av=max_av,
-                    wait=wait_if_paused,
+                    wait=wait_if_paused, forced_hits=forced_hits,
                 )
                 _record_clear(mc, cand_units, buff, path, dim_slot)
-                if best_local is None or (mc["av10"], mc["rate10"], mc["median"]) > (
-                    best_local[0]["av10"],
-                    best_local[0]["rate10"],
-                    best_local[0]["median"],
-                ):
+                if best_local is None or route_score(mc) > route_score(best_local[0]):
                     best_local = (mc, path)
         _emit_live_leaderboard()
         return best_local
@@ -3578,7 +3144,8 @@ def run_bilevel_job(
                 break
             emit({"type": "status", "msg": f"Searching AS buff: {buff.upper()}{dim_tag}..."})
             cur_units = copy.deepcopy(units)
-            res = eval_build(cur_units, buff, dim_slot, score_seeds=30, collect_k=top_k if not opt_speeds else 1)
+            res = eval_build(cur_units, buff, dim_slot, score_seeds=30,
+                             collect_k=top_k if not opt_speeds else 1, probe=True)
             if not res:
                 emit({"type": "status", "msg": f"  [{buff}{dim_tag}] No clear found within {max_av:.0f} AV."})
                 continue
@@ -3592,7 +3159,7 @@ def run_bilevel_job(
             })
 
             if opt_speeds:
-                free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd] or list(range(4))
+                free_slots = [i for i, u in enumerate(cur_units) if u.auto_spd]
                 bounds = [(u.spd_min, u.spd_max) for u in cur_units]
                 for step in (12.0, 5.0, 2.0):
                     if is_cancelled():
@@ -3640,7 +3207,7 @@ def run_bilevel_job(
                 if top_k > 1 and not is_cancelled():
                     eval_build(cur_units, buff, dim_slot, score_seeds=30, collect_k=top_k)
 
-            if best_overall is None or (cur_mc["av10"], cur_mc["median"]) > (best_overall[0]["av10"], best_overall[0]["median"]):
+            if best_overall is None or route_score(cur_mc) > route_score(best_overall[0]):
                 best_overall = (cur_mc, cur_units, buff, cur_path, dim_slot)
 
     proofs: list[dict] = []
@@ -3690,10 +3257,10 @@ def run_bilevel_job(
 
     ranked_pool = diverse_order(
         list(clear_pool.values()), lambda item: item[3],
-        lambda item: (item[0]["av10"], item[0]["rate10"], item[0]["median"], item[0]["best"]),
+        lambda item: route_score(item[0]),
     )
     # Proven routes first, so they are always listed and verified.
-    ranked_pool.sort(key=lambda item: tuple(item[3]) not in proof_paths)
+    ranked_pool.sort(key=lambda item: (not item[0]["zero_clears"], tuple(item[3]) not in proof_paths))
     # Verify more than are shown, so the RNG Hit Filter can still fill the list from clears that rank lower
     # overall but better on the filtered hit order.
     display_k = len(ranked_pool) if raw_top_k <= 0 else top_k
@@ -3707,7 +3274,7 @@ def run_bilevel_job(
         v_mc = verify_universal_mc(
             r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
             use_tech=use_tech, active_dim_slot=r_dim, seeds=verify_seeds, max_av=max_av,
-            wait=wait_if_paused,
+            wait=wait_if_paused, forced_hits=forced_hits,
         )
         v_tl = replay_timeline(
             r_units,
@@ -3716,18 +3283,14 @@ def run_bilevel_job(
             tech_starter=tech_starter,
             use_tech=use_tech,
             active_dim_slot=r_dim,
-            seed=v_mc.get("sample_seed", 5),
+            seed=v_mc.get("sample_seed", 5), forced_hits=forced_hits,
             max_av=max_av,
         )
-        unit_subs = [u.est_total_subs() for u in r_units]
         u_names = [u.name for u in r_units]
         rotations.append({
             "as_buff": r_buff,
             "dim_name": r_units[r_dim].name if r_dim >= 0 else "",
-            "speeds": [round(u.panel_spd, 1) for u in r_units],
-            "unit_names": u_names,
-            "unit_subs": unit_subs,
-            "max_unit_subs": max(unit_subs),
+            **build_summary(r_units),
             "hit_targets": _extract_hit_targets(v_tl, u_names),
             "mc": v_mc,
             "steps": v_tl,
@@ -3740,21 +3303,24 @@ def run_bilevel_job(
             "pool": [(r_units, r_path, r_buff, r_dim) for _, r_units, r_buff, r_path, r_dim in ranked_pool],
             "tech_starter": tech_starter, "use_tech": use_tech, "max_av": max_av, "verify_seeds": verify_seeds,
             "width": width, "base_n": len(ranked_pool),
+            "probe_zero": [(units, b, d) for d in dim_worlds for b in buffs],
         })
     rotations = diverse_order(
         rotations, lambda r: ranked_pool[r["pool_idx"]][3],
-        lambda r: (r["mc"]["av10"], r["mc"]["rate10"], r["mc"]["median"], r["mc"]["best"]),
+        lambda r: route_score(r["mc"]),
     )
-    rotations.sort(key=lambda r: r["proof"] is None)          # proven routes first (stable otherwise)
+    rotations.sort(key=lambda r: (not r["mc"]["zero_clears"], r["proof"] is None))
     for idx, rot in enumerate(rotations, 1):
         rot["rank"] = idx
 
     top1 = rotations[0]
     result = {
-        "cleared": top1["mc"]["av10"] > 0,
+        "cleared": any(r["mc"]["best"] > 0 or r["proof"] is not None for r in rotations),
         "encounter": payload.get("encounter", "as_pompom_iv"),
         "as_buff": top1["as_buff"],
         "speeds": top1["speeds"],
+        "relic_builds": top1["relic_builds"],
+        "unit_subs": top1["unit_subs"],
         "unit_names": top1["unit_names"],
         "full_kit_flags": [u.full_kit for u in best_overall[1]],
         "mc": top1["mc"],
@@ -3766,7 +3332,8 @@ def run_bilevel_job(
         "verify_seeds": verify_seeds,
         "elapsed": round(time.time() - t0, 1),
     }
-    emit({"type": "done", "result": result})
+    if result["cleared"]:
+        emit({"type": "done", "result": result})
     return result
 
 

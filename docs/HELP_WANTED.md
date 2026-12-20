@@ -1,0 +1,29 @@
+# Help test the HSR 0-cycle solver
+
+**A 15-second clip showing one disputed input is useful.** A failed attempt is useful too. Share a timestamp in an [issue](https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/issues/new) or use the [first mismatch template](../CONTRIBUTING.md#report-the-first-mismatch). Hide your UID and account details. The simulator runs locally. You can contribute without installing it.
+
+## Record one interaction
+
+| Question | What to try | What to keep on screen |
+| --- | --- | --- |
+| Can an advance during the current turn count toward the next one? | Give Evanescia 4pc Eagle. Wait for her normal action prompt. Ult with Pearl on Evanescia, take the extra Skill, then use Evanescia's Ult before the original Skill. Compare with pressing her Ult **after** the original Skill. | Action order with AV enabled, active character, skill buttons, next Evanescia AV and her in-combat SPD. Keep other advances and SPD changes out of both tests. |
+| Can the same Emanator be selected twice? | In a four-Elation team, use Pearl's extra turn on Aha just before Aha's regular turn. Target Evanescia with both Aha Skills. | Targets available on both prompts, Wishpower, SP before and after each follow-up, and whether both attacks execute. |
+| Which attack gets Aha's CRIT DMG buff? | Repeat [Yao Guang's extra Basic at 0:40](https://www.bilibili.com/video/BV1ThsT6aE5P/?t=40) while crossing 40 Punchline from Pearl's temporary gain. | Before and after Punchline, CRIT DMG or buff icon, each damage number and the target. |
+| When does Certified Banger expire? | Use two regular Evanescia turns with a Pearl extra turn between them. Compare queuing the Ultimate during the second Skill with waiting for the next actor's prompt. | Held stacks before the Skill, during the queued Ultimate and at the next prompt. Include the Eidolon. |
+| Which enemy kill pays Energy? | Kill a single Daybreak with a bounce or follow-up. Repeat with an enemy that refills its HP bar first. | Attacker and victim, Energy before and after, remaining enemies and Pommy charge. |
+| Can Hoolay's sequence branch? | Record both waves of 4.7 MoC 12, including a failed run. Keep a second attempt if a different character is targeted. | Turbulence, AV, enemy skill names, summons, Moon Rage and phase transitions. |
+
+Please include the patch, mode, difficulty, buff, team order, Eidolons, Light Cones, relevant sets and any off-team passives. Use displayed stats when the decimals are unknown. Do not infer a precise input time from the start of an animation.
+
+## Take a coding task
+
+| Scope | Example change | A useful test |
+| --- | --- | --- |
+| One character | Check a skill's actual hit splits, target selection or an E4/E6 exception in [the kit list](../CHARACTER_TODO.txt). | A minimal reproduction at the Eidolon before and after the change. Verify the attack count as well as packet damage. |
+| One boss | Document a move sequence or stage-specific enemy override. [Encounter checklist](../CONTRIBUTING.md#model-a-boss-or-stage) | Reproduce the opening at two different target rolls. Explain the first change to Energy, turn order or damage. |
+| Search speed | Share identical replay prefixes between candidate rotations without sharing mutable battle state after a branch. | Compare every success, failure, target and seed with independent replay. Include elapsed time, CPU, sample size and cache state. |
+| Reliability | Find a timing rule that changes the outcome. [Current model](ACTION_PRIORITY.md) | Save the failing seed and shortened inputs. A failed branch must stay failed if an invalid input would otherwise be skipped. |
+
+Keep record potential and reliability separate. **One legal 0 AV replay is enough to retain a candidate.** Publish the example seed, any forced hits, the fresh sample size and its successes. A small sample with zero successes cannot rule out a rare clear. Simulated frequency is conditional on the model and input policy.
+
+[Contribution guide](../CONTRIBUTING.md) · [Website controls](../solver/README.md) · [Original recording inputs](ORIGINAL_ROTATION.txt)

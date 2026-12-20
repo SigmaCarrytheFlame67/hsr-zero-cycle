@@ -1,0 +1,34 @@
+n,after,window,request,eva,yao,wish,pearl,buffered,closing
+1,steam_1,after boss opening,"('ult', 0, 0)",452.23627525,145.99773068,6,95.97197008,,
+2,ult_Eva_1,after boss opening,"('ult', 3, 1)",219.24824529,145.99773068,6,180.00000000,,
+3,extra_Yao_1,start of Yao Guang's pearl extra turn,"('basic', 1, -10)",254.30809548,145.99773068,6,5.97197008,pommy,
+4,fox_2,input before e1 request,"('ult', 1, 1)",278.84999062,180.00000000,7,5.97197008,pommy,e1
+5,fox_2,input before e1 request,"('wait', -1, -1)",278.84999062,180.00000000,7,5.97197008,pommy ult,e1
+6,ult_Yao_1,input before instant request,"('wait', -1, -1)",278.84999062,6.22197008,7,95.97197008,e1,instant
+7,payout_2,after instant,"('ult', 2, 2)",475.18515171,12.44394015,8,101.94394015,,
+8,ult_Aha_1,input before pommy request,"('wait', -1, -1)",475.18515171,12.44394015,0,101.94394015,,pommy
+9,steam_exit_1,after pommy,"('ult', 0, 0)",475.18515171,12.44394015,0,101.94394015,,
+10,ult_Eva_2,input before pommy request,"('ult', 0, 0)",256.22106183,12.44394015,0,101.94394015,,pommy
+11,fox_4,input before e1 request,"('ult', 0, 0)",480.00000000,180.00000000,8,180.00000000,e1,e1
+12,fox_4,input before e1 request,"('ult', 2, 2)",480.00000000,180.00000000,8,180.00000000,e1 ult,e1
+13,fox_4,input before e1 request,"('wait', -1, -1)",480.00000000,180.00000000,8,180.00000000,e1 ult ult,e1
+14,cleanse_1,after boss opening,"('wait', -1, -1)",358.60034757,180.00000000,0,180.00000000,,
+15,start_Aha_1,start of Aeon ★ Aha's turn (before action),"('wait', -1, -1)",362.10633259,180.00000000,0,180.00000000,,
+16,start_Aha_1,start of Aeon ★ Aha's turn (before action),"('skill', 2, 0)",362.10633259,180.00000000,0,180.00000000,,
+17,emanator_1,after emanator,"('wait', -1, -1)",362.10633259,180.00000000,1,180.00000000,,
+18,start_Eva_1,start of Evanescia's turn (before action),"('wait', -1, -1)",365.61231761,180.00000000,2,180.00000000,,
+19,start_Eva_1,start of Evanescia's turn (before action),"('skill', 0, -12)",365.61231761,180.00000000,2,180.00000000,,
+20,skill_Eva_1,after Evanescia's action (between turns),"('ult', 1, 1)",407.68413784,180.00000000,2,180.00000000,,
+21,ult_Yao_2,input before instant request,"('ult', 3, 0)",407.68413784,36.22197008,2,180.00000000,,instant
+22,ult_Yao_2,input before instant request,"('wait', -1, -1)",407.68413784,36.22197008,2,180.00000000,ult,instant
+23,ult_Pearl_2,input before pearl request,"('wait', -1, -1)",421.70807792,36.22197008,2,5.97197008,instant,pearl
+24,fox_5,input before e1 request,"('wait', -1, -1)",480.00000000,42.44394015,3,11.94394015,pearl,e1
+25,extra_Eva_1,start of Evanescia's pearl extra turn,"('skill', 0, -13)",480.00000000,42.44394015,3,11.94394015,e1 pommy,
+26,pommy_5,after pommy,"('ult', 0, 0)",480.00000000,42.44394015,3,11.94394015,,
+27,fox_6,input before pommy request,"('wait', -1, -1)",480.00000000,42.44394015,3,101.94394015,,pommy e1
+28,steam_exit_2,after pommy,"('ult', 0, 0)",480.00000000,42.44394015,3,101.94394015,,
+29,ult_Eva_6,input before pommy request,"('wait', -1, -1)",334.37840010,42.44394015,3,101.94394015,,pommy
+30,pommy_8,after pommy,"('ult', 0, 0)",334.37840010,42.44394015,3,101.94394015,,
+31,start_Eva_2,start of Evanescia's turn (before action),"('skill', 0, -10)",118.92029524,42.44394015,4,101.94394015,,
+32,fox_7,input before e1 request,"('ult', 0, 0)",480.00000000,180.00000000,8,180.00000000,,e1
+33,fox_7,input before e1 request,"('wait', -1, -1)",480.00000000,180.00000000,8,180.00000000,ult,e1

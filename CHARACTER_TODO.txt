@@ -1,45 +1,46 @@
-HSR 4.7 Bilevel Optimizer — Full-Kit Character Modeling TODO
-=============================================================
+HSR 4.7 character coverage and remaining tests
+==============================================
 
-Requirement:
-- "Full kit" MUST include complete E0–E6 Eidolons, all Traces/Innate Traces,
-  summons/memosprites/territories/assist skills, and full Light Cone passive
-  implementations across the Light Cone database (all 172 cones through 4.7
-  are loaded in starrailres; triggered passives must be wired in universal_sim.py,
-  including e.g. 23060 "A Star That Lights the Night").
+The website offers 37 character IDs including the two variants of each
+supported Trailblazer Path. Every character in the original TODO has a
+dedicated model. This means the engine has character-specific behavior.
+It does not certify every Eidolon, targeting rule, hit split or interaction.
 
-Currently Modeled (11 from list + Tingyun — E3–E6 audit still needed on earlier units):
-- [x] Aeon ★ Aha (E0–E2 modeled; E3–E6 TODO)
-- [x] Aventurine • Waveflair (E0–E2 modeled; E3–E6 + damage verification TODO)
-- [x] Evanescia (E0–E1 modeled; E2–E6 TODO)
-- [x] Himeko • Nova (E0–E6 modeled; sig cone + damage verification TODO)
-- [x] March 7th • Hunt (E0–E2 modeled; E3–E6 TODO)
-- [x] Pearl (E0–E1 modeled; E2–E6 TODO)
-- [x] Robin • Summeretto (E0–E6 modeled; damage verification TODO)
-- [x] Silver Wolf LV.999 (E0–E2 modeled; E3–E6 TODO)
-- [x] Sparxie (E0 modeled; E1–E6 TODO)
-- [x] Tribbie (E0–E1 modeled; E2–E6 TODO)
-- [x] Yao Guang (E0–E1 modeled; E2–E6 TODO)
+The goal for each unit is its complete kit, all Traces and E0 through E6,
+including summons, memosprites, territories, assists and relevant Light
+Cones. Use a focused failing test and list unsupported cases in the kit notes.
+See CONTRIBUTING.md and docs/HELP_WANTED.md for how to contribute.
 
-Remaining TODO:
-- [ ] Acheron
-- [ ] Archer
-- [ ] Ashveil
-- [ ] Castorice
-- [ ] Cerydra
-- [ ] Cyrene
-- [ ] Dan Heng • Imbibitor Lunae
-- [ ] Dan Heng • Permansor Terrae
-- [ ] Evernight
-- [ ] Gilgamesh
-- [ ] Huohuo
-- [ ] Hyacine
-- [ ] Mortenax Blade
-- [ ] Pela
-- [ ] Rin Tohsaka
-- [ ] Ruan Mei
-- [ ] Saber
-- [ ] Seele
-- [ ] Sparkle
-- [ ] Trailblazer (Remembrance & Elation)
-- [ ] Welt
+Current modules in solver/kits/
+--------------------------------
+aeon.py       Aeon ★ Aha, E2 overflow and Elation interactions
+pearl.py      Pearl, Colors for Tomorrow, Dreamlit Actor
+revels.py     Evanescia, Yao Guang (also in universal_sim.py)
+arcade.py     Silver Wolf LV.999, Sparxie
+tribbie.py    Tribbie
+summer.py     Robin • Summeretto, Aventurine • Waveflair, The Dahlia
+nova.py       Himeko • Nova, March 7th (Hunt), Tingyun
+memory.py     Castorice, Cyrene, Evernight, Hyacine, Mortenax Blade,
+              Trailblazer (Remembrance, IDs 8007 and 8008)
+strikers.py   Acheron, Archer, Ashveil, Dan Heng • Imbibitor Lunae,
+              Gilgamesh, Rin Tohsaka, Saber, Seele
+support.py    Cerydra, Dan Heng • Permansor Terrae, Huohuo, Pela,
+              Ruan Mei, Sparkle, Welt, Trailblazer (Elation, 8009 and 8010)
+globals.py    Account passives for Aha, Castorice and Silver Wolf LV.999
+
+Remaining work
+--------------
+[ ] Compare E0, E1, E2, E4 and E6 triggers against in-game examples.
+    Check higher trace levels from E3 and E5 and exceptions for each kit.
+[ ] Reproduce the timing, CRIT and target tests in docs/HELP_WANTED.md.
+[ ] Check memosprite targeting, summon clocks and simultaneous revives.
+[ ] Validate every individual hit and confirm whether bonuses snapshot.
+[ ] Audit all 172 Light Cone entries for correct Path, rank, start effects,
+    stack changes and triggered effects. Include A Star That Lights the
+    Night (23060). Data availability does not imply passive coverage.
+[ ] Add recorded non-Elation clears as end-to-end regression tests.
+
+Read docs/KITS_*.md for per-module sources and limits. Run the suite with
+python -m unittest discover -s solver
+and the data and replay checks with
+python -m unittest discover -s tools

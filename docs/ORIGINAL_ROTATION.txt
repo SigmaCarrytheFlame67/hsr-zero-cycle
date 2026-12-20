@@ -1,0 +1,32 @@
+King Pom-Pom IV · Original video · 0 AV used
+https://www.bilibili.com/video/BV1ThsT6aE5P/
+Go Banana · Evanescia / Yao Guang / Aeon ★ Aha / Pearl
+Times mark the start of the visible action. Queued Ultimates can be pressed earlier.
+
+[AV 2000.0] === PHASE 1 ===
+0:00  [TECH] All four Techniques. Enter with Evanescia.
+0:26  [BOSS] Soulmend Shears hits Yao Guang.
+0:29  [ULT] Evanescia
+0:34  [ULT] Pearl -> Yao Guang
+0:40  [TURN] Yao Guang BASIC -> King Pom-Pom (Pearl extra turn)
+0:49  [ULT] Yao Guang
+1:04  [ULT] Aeon ★ Aha (after Aha Instant)
+1:11  [ULT] Evanescia
+1:18  [ULT] Evanescia
+1:24  [BREAK] King Pom-Pom
+1:31  [ULT] Evanescia
+1:35  [ULT] Aeon ★ Aha (queued behind Evanescia)
+
+[AV 2000.0] === PHASE 2 ===
+1:56  [TURN] Aeon ★ Aha SKILL -> Evanescia
+2:01  [TURN] Evanescia SKILL -> Imaginary Daybreak
+2:04  [ULT] Yao Guang
+2:08  [ULT] Pearl -> Evanescia (queue during Yao Guang's Ult)
+2:23  [TURN] Evanescia SKILL -> Quantum Daybreak (Pearl extra turn)
+2:34  [ULT] Evanescia (queue during Pommy)
+2:48  [ULT] Evanescia
+2:54  [ULT] Evanescia
+3:01  [TURN] Evanescia SKILL -> King Pom-Pom
+3:04  [BREAK] King Pom-Pom
+3:09  [ULT] Evanescia
+3:18  [VICTORY] Remaining AV 2000.0 (+0.0 AV)
