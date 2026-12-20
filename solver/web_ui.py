@@ -123,6 +123,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .gear-info { font-size:12px; line-height:1.5; color:var(--muted); }
   .gear-block { margin:10px 0; padding:12px; border-radius:10px; border:1px solid var(--border); }
   .gear-block[hidden], .gear-controls[hidden] { display:none; }
+  #opening-data { margin:0 0 10px; font-size:12px; line-height:1.6; }
+  #opening-data summary { cursor:pointer; color:#80ded2; }
+  #opening-data table { width:100%; border-collapse:collapse; margin:8px 0; }
+  #opening-data th, #opening-data td { text-align:right; border-bottom:1px solid var(--border); padding:4px; }
+  #opening-data th:first-child, #opening-data td:first-child { text-align:left; }
+  #opening-data select { font-size:12px; margin-left:5px; }
   .gear-panel { margin-top:8px; }
   .gear-panel summary { padding:6px 0; cursor:pointer; font-weight:600; font-size:12px; }
   .gear-panel .grid { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); }
@@ -177,7 +183,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   </label>
   <label class="ctl">
     Verify Seeds
-    <input id="verify_seeds" type="number" value="500" min="20" max="2500" style="width:82px" />
+    <input id="verify_seeds" type="number" value="500" min="20" max="10000" style="width:90px" />
   </label>
   <label class="ctl">
     Top Clears
@@ -218,7 +224,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <input id="seed_start" type="number" min="0" value="1" style="width:76px">
   </label>
   <label class="ctl zero-ctl" style="display:none">Seeds to search
-    <input id="plan_seeds" type="number" min="1" max="500" value="32" style="width:76px">
+    <input id="plan_seeds" type="number" min="1" max="10000" value="32" style="width:84px">
   </label>
   <label class="ctl proof-ctl" style="display:none" title="Seeds 1..N. A proof is for one seed's RNG stream: the best exact route on that seed.">
     Proof Seeds
@@ -295,6 +301,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </div>
       <div class="sub" id="k-speeds" style="margin-bottom:8px;">Panel SPD: —</div>
       <div id="result-pieces"></div>
+      <details id="opening-data" hidden>
+        <summary id="opening-summary">Opening hit and 0 AV replays</summary>
+        <div id="opening-body"></div>
+      </details>
       <div class="rng-bar" id="rng-bar"></div>
       <div class="sub" id="rng-note" style="margin:-4px 0 8px;font-size:12px;"></div>
       <div class="rot-tabs" id="rot-tabs"></div>
@@ -753,6 +763,50 @@ function visibleReplay(steps, inputs, debug) {
   return shown;
 }
 
+function openingData(rot, st, filtered) {
+  const panel = document.getElementById('opening-data');
+  const rows = filtered ? st.opening : rot.mc.opening;
+  panel.hidden = !rows || Object.keys(rows).length === 0;
+  if (panel.hidden) return;
+  const names = rot.unit_names;
+  const name = i => i >= 10 ? names[i - 10] + ' · memosprite' : names[i];
+  const model = filtered ? null : rot.first_odds;
+  const keys = Array.from(new Set([...Object.keys(rows), ...Object.keys(model || {})])).map(Number).sort((a,b) => a-b);
+  const winners = keys.filter(i => rows[i]?.zero);
+  const count = winners.reduce((n, i) => n + rows[i].zero, 0);
+  const detail = count && winners.length === 1 && !filtered
+    ? ` · ${name(winners[0])} took the hit in ${count}/${count} observed 0 AV wins` : '';
+  document.getElementById('opening-summary').textContent = 'Opening hit and 0 AV replays' + detail;
+  const head = '<th>Target</th>' + (model ? '<th>Base odds</th>' : '') +
+    '<th>Hits</th><th>Clears</th><th>0 AV</th>';
+  const body = keys.map(i => {
+    const row = rows[i] || {trials:0, clears:0, zero:0};
+    const odds = model ? '<td>' + +(100 * (model[i] || 0)).toFixed(2) + '%</td>' : '';
+    return '<tr><td>' + gearText(name(i)) + '</td>' + odds +
+      `<td>${row.trials}</td><td>${row.clears}</td><td>${row.zero}</td></tr>`;
+  }).join('');
+  const note = filtered ? 'Pinned hits change the sample.' : model ?
+    'Base odds use aggro and taunt at the planning opener. Counts use fresh seeds.' :
+    'Counts include the Beam verification sample.';
+  const el = document.getElementById('opening-body');
+  el.innerHTML = '<table><thead><tr>' + head + '</tr></thead><tbody>' + body +
+    '</tbody></table><div class="sub">' + note + ' Zero observed wins can still be possible.</div>';
+  if (filtered || rot.plan_seed == null || !resultJobId || !rot.mc.zero_seeds?.length) return;
+  const label = document.createElement('label');
+  label.append('Replay a 0 AV win');
+  const select = document.createElement('select');
+  select.add(new Option('Planning seed ' + rot.plan_seed, rot.plan_seed));
+  for (const seed of rot.mc.zero_seeds) select.add(new Option('Fresh seed ' + seed, seed));
+  select.value = String(rot.previewSeed ?? rot.plan_seed);
+  select.addEventListener('change', () => {
+    rot.previewSeed = Number(select.value);
+    renderRotation(activeRotIdx);
+  });
+  label.append(select);
+  el.append(label);
+  if (rot.mc.zero_clears > rot.mc.zero_seeds.length) el.append(' First 100 fresh wins shown.');
+}
+
 function renderRotation(idx) {
   activeRotIdx = idx;
   const entry = currentRotations[idx];
@@ -760,8 +814,9 @@ function renderRotation(idx) {
   const rot = entry.rot, st = entry.st;
   const filtered = st.n !== null && st.n !== undefined;
   const planning = rot.plan_seed != null && !filtered;
-  const best = filtered ? (st.example ? 2000 : st.best) : (planning ? 2000 : rot.mc.best);
-  const atZero = planning || (filtered ? st.zero > 0 || st.example : rot.mc.zero_clears > 0);
+  const outside = filtered ? st.example : planning || rot.mc.example_zero;
+  const best = outside ? 2000 : filtered ? st.best : rot.mc.best;
+  const atZero = outside || (filtered ? st.zero > 0 : rot.mc.zero_clears > 0);
   const sampleCount = filtered ? st.n : rot.mc.seed_rems.length;
   const zeroCount = filtered ? st.zero : (rot.mc.zero_clears ?? 0);
   document.getElementById('k-av10').textContent = best > 0 ? best.toFixed(1) : '—';
@@ -776,22 +831,29 @@ function renderRotation(idx) {
       return `${n} ${rot.speeds[i]}${subTxt}`;
     }).join(' | ') + (rot.mc.wipe_rate > 0 ? `  [Wipe rate: ${rot.mc.wipe_rate}%]` : '');
   renderGear('result-pieces', rot.relic_builds);
-  const want = filtered ? st.seed : (rot.plan_seed ?? rot.mc.sample_seed);
-  const header = planning ? `[0 AV · seed ${want} · ${rot.decisions.length} decisions including passes]  ${rot.mc.clear_rate}% on fresh seeds ${rot.mc.first_seed}–${rot.mc.first_seed + rot.mc.seed_rems.length - 1} (${rot.synchronized ? "matching windows" : "exact inputs"}).`
+  openingData(rot, st, filtered);
+  const want = filtered ? st.seed : (rot.previewSeed ?? rot.plan_seed ?? rot.mc.sample_seed);
+  const preview = planning && want !== rot.plan_seed;
+  const header = planning ? `[0 AV · ${preview ? "fresh" : "planning"} seed ${want}]  ${rot.mc.clear_rate}% on fresh seeds ${rot.mc.first_seed}–${rot.mc.first_seed + rot.mc.seed_rems.length - 1} (${rot.synchronized ? "matching windows" : "exact inputs"}).`
     : `[Replay seed ${want}${filtered ? ' · hits pinned' : ''}${atZero ? ' · 0 AV used' : ''}]` +
       (atZero ? ` ${zeroCount}/${sampleCount} at 0 AV${rot.plan_seed != null ? ' on fresh seeds' : ' including planning seeds'}.` : '');
   const forced = filtered ? forcedFromFilters() : null;
   const key = `${resultJobId}:${rot.pool_idx}:${want}:${forced}`;
   let steps = rot.steps;
-  if (filtered && rot.pool_idx !== undefined && resultJobId) {
+  if ((preview || filtered) && rot.pool_idx !== undefined && resultJobId) {
     if (replayCache[key]) steps = replayCache[key];
     else {
-      steps = [`Loading the timeline for seed ${want} with the pinned hits...`];
+      steps = [`Loading the timeline for seed ${want}...`];
       fetch('/api/replay', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job_id: resultJobId, pool_idx: rot.pool_idx, seed: want, forced }) })
         .then(r => r.json()).then(j => {
-          if (j.steps) { replayCache[key] = j.steps; if (activeRotIdx === idx) renderRotation(idx); }
-        }).catch(() => {});
+          if (!j.steps) throw new Error(j.error || 'No timeline');
+          replayCache[key] = j.steps;
+          if (activeRotIdx === idx && currentRotations[idx]?.rot === rot) renderRotation(idx);
+        }).catch(() => {
+          replayCache[key] = ['Replay unavailable. Run the search again.'];
+          if (activeRotIdx === idx && currentRotations[idx]?.rot === rot) renderRotation(idx);
+        });
     }
   }
   const proofHdr = rot.proof ? [`[${rot.proof.status} on seed ${rot.proof.seed}: ${rot.proof.status === 'PROVEN'
@@ -800,9 +862,9 @@ function renderRotation(idx) {
       + `Win rate over all verify seeds is separate (above).]`] : [];
   const debug = document.getElementById('debug-log').checked;
   const inputs = document.getElementById('only-inputs').checked;
-  const freshMiss = planning && !filtered && !rot.mc.zero_clears;
+  const freshMiss = outside && !zeroCount;
   const label = `[Simulation · seed ${want}${filtered ? ' · hits pinned' : ''}${atZero ? ' · 0 AV' : ''}]` +
-    (freshMiss ? ` 0 AV on the planning seed · 0/${sampleCount} fresh.` : '');
+    (freshMiss ? ` Planning seed cleared · 0/${sampleCount} at 0 AV in verification.` : '');
   document.getElementById('steps').innerHTML = proofHdr.concat([debug ? header : label])
     .concat(visibleReplay(steps, inputs, debug))
     .map(s => {
@@ -839,7 +901,7 @@ function statsFromMc(mc, seeds) {
   const n = rems.length, k10 = Math.max(1, Math.ceil(0.1 * n)), av10 = rems[k10 - 1][0];
   return { n, av10, best: rems[0][0], median: rems[Math.floor(n / 2)][0], clears: rems.filter(r => r[0] > 0).length,
            seed: mc.sample_seed ?? rems[0][1], reached: mc.hits_reached, zero: mc.zero_clears ?? 0,
-           example: mc.example_zero === true };
+           example: mc.example_zero === true, opening: mc.opening };
 }
 
 function startFilterJob(key, forced) {
@@ -849,6 +911,7 @@ function startFilterJob(key, forced) {
   const note = document.getElementById('rng-note');
   tabsEl.innerHTML = '';
   document.getElementById('steps').innerHTML = '';
+  document.getElementById('opening-data').hidden = true;
   note.innerHTML = `<span id="filter-msg">Making seeds with this hit order...</span> <button class="stop-btn" id="filter-stop" style="display:inline-flex;padding:4px 10px;font-size:12px;">Stop</button>`;
   document.getElementById('filter-stop').addEventListener('click', () => {
     if (filterJobId) fetch('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: filterJobId }) });
@@ -916,6 +979,7 @@ function applyRngFilters() {
     tabsEl.innerHTML = '<span class="sub">No clear in this sample.</span>';
     for (const id of ['k-av10','k-rate','k-med','k-buff','k-speeds']) document.getElementById(id).textContent = '—';
     renderGear('result-pieces');
+    document.getElementById('opening-data').hidden = true;
     document.getElementById('steps').innerHTML = '';
     return;
   }
@@ -926,7 +990,7 @@ function applyRngFilters() {
       const dimTag = rot.dim_name ? ` · Dim:${rot.dim_name.split(' ')[0]}` : '';
       let core;
       const zero = st.n === null ? rot.mc.zero_clears : st.zero;
-      if (zero || (st.n === null ? rot.plan_seed != null : st.example)) {
+      if (zero || (st.n === null ? rot.plan_seed != null || rot.mc.example_zero : st.example)) {
         core = `0 AV used · 2000 remaining (${zero || 0}/${st.n ?? rot.mc.seed_rems.length} at 0 AV${rot.plan_seed != null ? ' on fresh seeds' : ''}`;
       } else if (st.n === null) core = `${rot.mc.best} remaining (${rot.mc.clears}/${rot.mc.seed_rems.length} clear`;
       else core = `${st.best} remaining (clears ${st.clears}/${st.n}` +
@@ -1036,6 +1100,8 @@ async function runSearch() {
   document.getElementById('tick-line').textContent = 'Initializing simulator...';
   for (const id of ['k-av10','k-rate','k-med','k-buff','k-speeds']) document.getElementById(id).textContent = '—';
   renderGear('result-pieces');
+  document.getElementById('opening-data').hidden = true;
+  document.getElementById('opening-data').open = false;
   document.getElementById('rng-note').textContent = '';
   document.getElementById('steps').innerHTML = '';
   document.getElementById('rot-tabs').innerHTML = '';
@@ -1173,7 +1239,7 @@ async function init() {
     if (zero) speed.value = 'fixed';
     speed.disabled = zero;
     const verify = document.getElementById('verify_seeds');
-    verify.max = zero ? 2500 : 300;
+    verify.max = zero ? 10000 : 300;
     if (Number(verify.value) > Number(verify.max)) verify.value = verify.max;
     document.getElementById('top_k_mode').closest('label').style.display = zero ? 'none' : '';
     document.querySelectorAll('.zero-ctl').forEach(el => { el.style.display = zero ? '' : 'none'; });

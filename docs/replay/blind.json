@@ -724,7 +724,7 @@
     "[AV 2000.0] [QUEUE] Alloy Pommy, charge=123",
     "[AV 2000.0] [RNG] Great Boon -> King",
     "[AV 2000.0] [ADD] Physical defeated by Evanescia (+10 base Energy)",
-    "[AV 2000.0] [INPUT 31] P2 · Evanescia Ult (input before pommy request)",
+    "[AV 2000.0] [INPUT 31] P2 · Evanescia Ult (input before pommy request · prompt 2)",
     "[AV 2000.0] [INPUT] Evanescia Ult (input before pommy request)",
     "[AV 2000.0] [ULT] Evanescia  (buffered)",
     "[AV 2000.0] [PROC] Ult snapshot held CB=1451.97, effective=1451, Party Trick remainder=375.02, boost=1x, bounces=9, bank=53.71",

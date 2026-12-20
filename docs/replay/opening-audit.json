@@ -1,0 +1,116 @@
+{
+  "policy": "fixed inputs including passes",
+  "planning": 21,
+  "first": 533,
+  "last": 3532,
+  "results": [
+    {
+      "opening": "unforced",
+      "planning_attempt": "0 AV",
+      "count": 3000,
+      "successes": 28,
+      "first_success": 725,
+      "counts": {
+        "input 4 · Yao Guang Ult not ready": 1529,
+        "input 3 · Yao Guang basic unavailable": 740,
+        "input 27 · no pass available": 327,
+        "after 8 · time needed": 257,
+        "after 32 · time needed": 76,
+        "0 AV": 28,
+        "input 21 · no pass available": 14,
+        "input 26 · no pass available": 13,
+        "after 30 · time needed": 12,
+        "after 29 · time needed": 4
+      },
+      "targets": {
+        "Evanescia": {
+          "trials": 740,
+          "wins": 0
+        },
+        "Yao Guang": {
+          "trials": 731,
+          "wins": 28
+        },
+        "Aeon ★ Aha": {
+          "trials": 749,
+          "wins": 0
+        },
+        "Pearl": {
+          "trials": 780,
+          "wins": 0
+        }
+      }
+    },
+    {
+      "opening": "Evanescia",
+      "planning_attempt": "input 3 · Yao Guang basic unavailable",
+      "count": 3000,
+      "successes": 0,
+      "first_success": null,
+      "counts": {
+        "input 3 · Yao Guang basic unavailable": 3000
+      },
+      "targets": {
+        "Evanescia": {
+          "trials": 3000,
+          "wins": 0
+        }
+      }
+    },
+    {
+      "opening": "Yao Guang",
+      "planning_attempt": "0 AV",
+      "count": 3000,
+      "successes": 126,
+      "first_success": 535,
+      "counts": {
+        "input 27 · no pass available": 1378,
+        "after 8 · time needed": 1023,
+        "after 32 · time needed": 292,
+        "0 AV": 126,
+        "after 30 · time needed": 62,
+        "input 26 · no pass available": 45,
+        "input 21 · no pass available": 43,
+        "after 29 · time needed": 31
+      },
+      "targets": {
+        "Yao Guang": {
+          "trials": 3000,
+          "wins": 126
+        }
+      }
+    },
+    {
+      "opening": "Aeon ★ Aha",
+      "planning_attempt": "input 4 · Yao Guang Ult not ready",
+      "count": 3000,
+      "successes": 0,
+      "first_success": null,
+      "counts": {
+        "input 4 · Yao Guang Ult not ready": 3000
+      },
+      "targets": {
+        "Aeon ★ Aha": {
+          "trials": 3000,
+          "wins": 0
+        }
+      }
+    },
+    {
+      "opening": "Pearl",
+      "planning_attempt": "input 4 · Yao Guang Ult not ready",
+      "count": 3000,
+      "successes": 0,
+      "first_success": null,
+      "counts": {
+        "input 4 · Yao Guang Ult not ready": 3000
+      },
+      "targets": {
+        "Pearl": {
+          "trials": 3000,
+          "wins": 0
+        }
+      }
+    }
+  ]
+}

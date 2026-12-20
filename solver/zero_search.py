@@ -133,7 +133,7 @@ def web_search(units, *, payload, buffs, dim_worlds, width, verify_seeds, tech_s
     """Website mode. Stop on a first replayable win. Hold out all verification seeds."""
     synchronized = payload.get("timing") == "window"
     start = max(0, int(payload.get("seed_start", 1)))
-    end = start + max(1, min(500, int(payload.get("plan_seeds", 32))))
+    end = start + max(1, min(10000, int(payload.get("plan_seeds", 32))))
     emit({"type": "status", "msg": f"Looking for a first 0 AV clear on seeds {start}–{end - 1}. "
           f"Fixed SPD, width {width}. Testing new seeds {end}–{end + verify_seeds - 1} separately."})
     incomplete = False
@@ -169,18 +169,19 @@ def web_search(units, *, payload, buffs, dim_worlds, width, verify_seeds, tech_s
                              use_tech=use_tech, max_av=HORIZON, width=width, base_n=1,
                              verify_seeds=verify_seeds, holdout_start=end, plan_seed=seed)
                 rot = U.rotation_info(store, 0, seed, forced_hits)
+                opening = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
+                opening.settle(HORIZON)
+                rot["first_odds"] = dict(opening.first_odds)
                 if synchronized:
                     sim = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
                     store["moves"] = compile_moves(sim, path)
-                    # The policy may take a different prompt even on its training seed.
-                    # The displayed plan always remains the original strict replay.
+                    # A flexible policy must reproduce the strict plan on its own seed.
+                    check = U.UniversalSim(units, seed=seed, max_av=HORIZON, **opts)
+                    if list(play(check, store["moves"])) != list(path):
+                        raise RuntimeError("Window mapping changed the planning replay")
                     emit(dict(type="status", msg="Testing the same moves with flexible passes. "
                               "The example above is the literal planning run."))
-                records = []
-                for s in range(end, end + verify_seeds):
-                    if should_stop() and records:
-                        break
-                    records.append(test_seed(store, s, forced_hits))
+                records = check_sample(store, forced_hits, should_stop, emit=emit)
                 store["verify_seeds"] = len(records)
                 mc = U._mc_from_records(records, forced_hits, first_seed=end)
                 names = rot["unit_names"]
@@ -218,14 +219,47 @@ def test_seed(store, seed, forced_hits):
     return rem, sim.wiped, tuple(sim.hit_seq[:U.HIT_FILTER_DEPTH]), len(sim.hit_seq)
 
 
+def _sample_chunk(job):
+    store, forced, first, last = job
+    return [test_seed(store, seed, forced) for seed in range(first, last)]
+
+
+def check_sample(store, forced, stop, *, emit=None, filtering=False):
+    """Check fresh seeds on isolated states. Keep only the completed contiguous prefix."""
+    first = store["holdout_start"]
+    count = store["verify_seeds"]
+    # Keep one real observation if Stop lands just after the planning win.
+    records = [test_seed(store, first, forced)]
+    config = {k: store[k] for k in ("pool", "tech_starter", "use_tech", "moves") if k in store}
+    batch_size = 32
+    jobs = [(config, forced, i, min(i + batch_size, first + count))
+            for i in range(first + 1, first + count, batch_size)]
+    updated = time.perf_counter()
+
+    def accept(i, rows):
+        nonlocal updated
+        records.extend(rows)
+        now = time.perf_counter()
+        if emit and now - updated >= .5:
+            updated = now
+            emit(dict(type="status", msg=f"Verified {len(records):,}/{count:,} fresh seeds"))
+
+    if count <= 128:
+        for i, job in enumerate(jobs):
+            if stop():
+                return None if filtering else records
+            accept(i, _sample_chunk(job))
+    elif U._pmap(_sample_chunk, jobs, stop, accept=accept) is None and filtering:
+        return None
+    return records
+
+
 def rescore(store, forced_hits, stop):
     """Pin opening hits on the same held-out seeds. Do not switch to a different route."""
     start = store["holdout_start"]
-    records = []
-    for seed in range(start, start + store["verify_seeds"]):
-        if stop():
-            return dict(stats=None, stopped=True, exhausted=False, new=[])
-        records.append(test_seed(store, seed, forced_hits))
+    records = check_sample(store, forced_hits, stop, filtering=True)
+    if records is None:
+        return dict(stats=None, stopped=True, exhausted=False, new=[])
     mc = U._mc_from_records(records, forced_hits, first_seed=start)
     # Changing the hit order must not erase a still-valid example just
     # because its strict route is rare. It is never added to the holdout.

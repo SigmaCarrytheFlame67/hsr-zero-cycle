@@ -249,10 +249,15 @@ class KitEngine:
             if hasattr(k, "taunt_target"):
                 forced = k.taunt_target(self, target)
                 if forced is not None and forced >= 0:
+                    if not self.hit_seq:
+                        self.first_odds = ((forced, 1.),)
                     return forced
         weights = self.aggro_weights()
         if not weights:
             return 0
+        if not self.hit_seq:
+            total = sum(weights.values())
+            self.first_odds = tuple((i, weight / total) for i, weight in weights.items())
         if len(set(weights.values())) == 1:
             rolled = tuple(weights)[self.rng.randrange(len(weights))]
         else:

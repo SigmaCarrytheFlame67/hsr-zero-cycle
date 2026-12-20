@@ -71,6 +71,25 @@ def audit(files):
         yield f"{aid} base aggro", p["BaseAggro"]["Value"], 100
         yield f"{aid} Elation ID", order[aid * 100 + 20], PARTICIPANT_ID[str(aid)]
 
+    aha = files.data("Config/ConfigCharacter/Avatar/Avatar_Nihilux_10_Config.json")
+    skill, = [sk for sk in aha["SkillList"] if sk["Name"] == "Skill02"]
+    yield "Aha Skill selectable targets", skill["TargetInfo"], {
+        "TargetType": "FriendSelect", "AvoidSelf": True, "AllowFriendServant": "Forbidden"}
+    ab = files.data("Config/ConfigAbility/Avatar/Avatar_Nihilux_10_Ability.json")
+    effect, = [a for a in ab["AbilityList"] if a["Name"] == "Avatar_Nihilux_10_Skill02_Phase02"]
+    tasks = effect["OnStart"]
+    mark = "MAvatar_Nihilux_10_Skill02_Buff_LingShi"
+    yield "Replace Emanator mark before follow-up", [
+        (t["$type"].split(".")[-1], t["TargetType"]["Alias"])
+        for t in tasks if t.get("ModifierName", {}).get("Value") == mark
+    ], [("RemoveModifier", "AllLightTeamWithAllLightTeamUnselectable"),
+        ("AddModifier", "AbilityTargetEntity")]
+    insert, = [t for t in tasks if t["$type"].endswith(".TurnInsertAbility")]
+    yield "Aha Emanator attack gate", (
+        insert["AbilityTarget"]["Alias"], insert["ActivePredicate"]["$type"].split(".")[-1],
+        tasks.index(insert) > max(i for i, t in enumerate(tasks) if t.get("ModifierName", {}).get("Value") == mark),
+    ), ("AbilityTargetEntity", "ByHaveEnemyAlive", True)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

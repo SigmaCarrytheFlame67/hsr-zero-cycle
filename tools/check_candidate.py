@@ -65,8 +65,8 @@ def check(report, *, first=None, trials=0):
         else:
             move = re.sub(r"start of (.*?)'s turn \(before action\)", "regular turn", move)
         move = re.sub(r"input before (\w+) request", r"queue before \1", move)
-        yield m[1] + kind + move.replace(" e1)", " Evanescia E1)").replace(
-            " instant)", " Aha Instant)").replace(" pommy)", " Pommy)")
+        yield m[1] + kind + move.replace(" e1", " Evanescia E1").replace(
+            " instant", " Aha Instant").replace(" pommy", " Pommy")
 
 
 def main():

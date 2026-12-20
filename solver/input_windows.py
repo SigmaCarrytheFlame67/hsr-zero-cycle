@@ -14,8 +14,22 @@ def window(sim):
     if sim.inserts.after:
         return "buffer", sim.inserts.after[0][0]
     if sim.active_unit >= 0:
-        return "active", sim.active_unit
-    return "free", None
+        return "active", sim.active_unit, sim.active_extra
+    return "free", sim.ult_window
+
+
+def count_prompt(skipped, sim, action, legal):
+    """Count earlier chances to press this same Ultimate since the last input."""
+    timing = window(sim)
+    if action == WAIT:
+        for candidate in legal:
+            if candidate[0] == "ult":
+                key = (sim.phase, timing, candidate)
+                skipped[key] = skipped.get(key, 0) + 1
+        return 0
+    count = skipped.get((sim.phase, timing, action), 0)
+    skipped.clear()
+    return count
 
 
 def describe(sim, action):
@@ -35,18 +49,22 @@ class Move:
     action: tuple
     phase: int
     timing: tuple
+    skip: int = 0
 
 
 def compile_moves(sim, path):
     """Learn only from a complete, strictly legal winning replay."""
     sim.settle(sim.max_av)
     moves = []
+    skipped = {}
     for raw in path:
         action = tuple(raw)
-        if sim.cleared or sim.wiped or sim.av >= sim.max_av or action not in sim.legal_actions():
+        legal = sim.legal_actions() if not sim.cleared and not sim.wiped and sim.av < sim.max_av else ()
+        if action not in legal:
             raise ValueError(f"Cannot learn from a divergent replay at {action}")
+        count = count_prompt(skipped, sim, action, legal)
         if action != WAIT:
-            moves.append(Move(action, sim.phase, window(sim)))
+            moves.append(Move(action, sim.phase, window(sim), count))
         sim.step(action)
         sim.settle(sim.max_av)
     if not sim.cleared or sim.wiped:
@@ -55,7 +73,7 @@ def compile_moves(sim, path):
 
 
 def play(sim, moves):
-    """Apply the first legal matching opportunity. Return all inputs, including passes.
+    """Apply the recorded occurrence of a legal window. Include all passes.
 
     Keep phase, ordering, actor, exact target, and Ult context. A normal action
     has to be legal on the requested character. A newly offered Ultimate prompt
@@ -64,16 +82,19 @@ def play(sim, moves):
     """
     path = []
     sim.settle(sim.max_av)
-    i = 0
+    i = skipped = 0
     while not sim.cleared and not sim.wiped and sim.av < sim.max_av and i < len(moves):
         move = moves[i]
         available = sim.legal_actions()
-        if (move.phase == sim.phase and move.action in available and
-                (move.action[0] != "ult" or window(sim) == move.timing)):
+        matches = (move.phase == sim.phase and move.action in available and
+                   (move.action[0] != "ult" or window(sim) == move.timing))
+        if matches and skipped == move.skip:
             action = move.action
             i += 1
+            skipped = 0
         elif WAIT in available and move.phase >= sim.phase:
             action = WAIT
+            skipped += int(matches)
         else:
             break
         path.append(action)

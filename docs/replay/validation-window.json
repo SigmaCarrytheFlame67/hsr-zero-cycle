@@ -1,0 +1,111 @@
+{
+  "policy": "match windows",
+  "planning": 21,
+  "first": 3533,
+  "last": 13532,
+  "results": [
+    {
+      "opening": "unforced",
+      "planning_attempt": "0 AV",
+      "count": 10000,
+      "successes": 131,
+      "first_success": 3829,
+      "counts": {
+        "after 3 · time needed": 7487,
+        "after 15 · time needed": 1144,
+        "after 5 · time needed": 814,
+        "after 17 · time needed": 298,
+        "0 AV": 131,
+        "after 6 · time needed": 63,
+        "input 9 · Yao Guang ult unavailable": 63
+      },
+      "targets": {
+        "Evanescia": {
+          "trials": 2477,
+          "wins": 0
+        },
+        "Yao Guang": {
+          "trials": 2513,
+          "wins": 131
+        },
+        "Aeon ★ Aha": {
+          "trials": 2508,
+          "wins": 0
+        },
+        "Pearl": {
+          "trials": 2502,
+          "wins": 0
+        }
+      }
+    },
+    {
+      "opening": "Evanescia",
+      "planning_attempt": "after 3 · time needed",
+      "count": 10000,
+      "successes": 0,
+      "first_success": null,
+      "counts": {
+        "after 3 · time needed": 10000
+      },
+      "targets": {
+        "Evanescia": {
+          "trials": 10000,
+          "wins": 0
+        }
+      }
+    },
+    {
+      "opening": "Yao Guang",
+      "planning_attempt": "0 AV",
+      "count": 10000,
+      "successes": 520,
+      "first_success": 3565,
+      "counts": {
+        "after 15 · time needed": 4541,
+        "after 5 · time needed": 3311,
+        "after 17 · time needed": 1214,
+        "0 AV": 520,
+        "after 6 · time needed": 242,
+        "input 9 · Yao Guang ult unavailable": 172
+      },
+      "targets": {
+        "Yao Guang": {
+          "trials": 10000,
+          "wins": 520
+        }
+      }
+    },
+    {
+      "opening": "Aeon ★ Aha",
+      "planning_attempt": "after 3 · time needed",
+      "count": 10000,
+      "successes": 0,
+      "first_success": null,
+      "counts": {
+        "after 3 · time needed": 10000
+      },
+      "targets": {
+        "Aeon ★ Aha": {
+          "trials": 10000,
+          "wins": 0
+        }
+      }
+    },
+    {
+      "opening": "Pearl",
+      "planning_attempt": "after 3 · time needed",
+      "count": 10000,
+      "successes": 0,
+      "first_success": null,
+      "counts": {
+        "after 3 · time needed": 10000
+      },
+      "targets": {
+        "Pearl": {
+          "trials": 10000,
+          "wins": 0
+        }
+      }
+    }
+  ]
+}

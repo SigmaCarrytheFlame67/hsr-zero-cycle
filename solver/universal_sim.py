@@ -17,7 +17,7 @@ from random import Random
 from typing import Callable
 
 from action_priority import ABILITY_KEYS, ABILITY_PRIORITY, SUMMON_ORDER, InsertQueue, cast_order, shares_cb
-from input_windows import describe
+from input_windows import describe, count_prompt
 from rangers import Add, spawn as spawn_rangers
 from pommy import (BOSS_HP, BOSS_TOUGH, ANTIBAC_STACKS, ANTIBAC_DR, enhanced_basic,
                    skill_toughness, toughness_multiplier, reduce_toughness)
@@ -420,6 +420,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.hit_log: list[tuple] = []
         self.timeline: list[str] = []
         self.hit_seq: list[int] = []        # ally slot of each single-target boss/add hit, in order (RNG)
+        self.first_odds = ()
         # forced_hits[k] = ally slot the k-th single-target boss/add hit must land on (None = random).
         # The RNG draw still happens, so every other random roll stays as it would be.
         self.forced_hits = list(forced_hits or [])
@@ -516,7 +517,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         cp = object.__new__(type(self))
         cp.__dict__.update(self.__dict__)
         # Re-create mutable RNG with exact internal state
-        r = Random()
+        r = Random(0)
         r.setstate(self.rng.getstate())
         cp.rng = r
         # Shallow-copy mutable lists (only 1-2 levels deep where needed)
@@ -2178,7 +2179,7 @@ def _code_version() -> str:
     kit_files = sorted(os.path.join("kits", name) for name in os.listdir(os.path.join(_HERE, "kits"))
                        if name.endswith(".py"))
     for name in ("universal_sim.py", "action_priority.py", "pommy.py", "rangers.py", "zero_search.py",
-                 "input_windows.py", "roster.py", "light_cones.py", "relic_builds.py", "skill_data.py",
+                 "input_windows.py", "verify_batch.py", "roster.py", "light_cones.py", "relic_builds.py", "skill_data.py",
                  "data/relic_params.json", "data/kit_params.json", *kit_files):
         try:
             with open(os.path.join(_HERE, name), "rb") as f:
@@ -2512,12 +2513,13 @@ def verify_universal_mc(
     stats always cover all seeds."""
     vkey = _verify_key(units, path, as_buff, tech_starter, use_tech, active_dim_slot, max_av, forced_hits)
     recs = CACHE["verify"].get(vkey, [])
+    recs = list(recs)
     for s in range(len(recs) + 1, seeds + 1):       # only seeds not run before
         if wait is not None:
             wait()
-        recs = recs + [_run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, max_av, forced_hits)]
-        if s % 10 == 0 or s == seeds:
-            CACHE["verify"][vkey] = recs
+        recs.append(_run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, max_av, forced_hits))
+        if s % 20 == 0 and s > len(CACHE["verify"].get(vkey, [])):
+            CACHE["verify"][vkey] = recs.copy()
     if len(recs) > len(CACHE["verify"].get(vkey, [])):
         CACHE["verify"][vkey] = recs
     return _mc_from_records(recs[:seeds], forced_hits)
@@ -2532,6 +2534,7 @@ def replay_steps(sim: UniversalSim, path: list[tuple], max_av: float) -> int:
     """
     sim.settle(max_av)
     idx = 0
+    skipped = {}
     while not sim.cleared and not sim.wiped and sim.av < max_av:
         legal = sim.legal_actions()
         if idx >= len(path):
@@ -2542,7 +2545,9 @@ def replay_steps(sim: UniversalSim, path: list[tuple], max_av: float) -> int:
             sim._log(f"[DIVERGENCE] Input {idx + 1} {act} unavailable, choices={legal}")
             break
         if sim.record:
-            sim._log(f"[INPUT {idx + 1:02d}] P{sim.phase} · {describe(sim, act)} ({sim.ult_window})")
+            count = count_prompt(skipped, sim, act, legal)
+            occurrence = f" · prompt {count + 1}" if count else ""
+            sim._log(f"[INPUT {idx + 1:02d}] P{sim.phase} · {describe(sim, act)} ({sim.ult_window}{occurrence})")
         sim.step(act)
         sim.settle(max_av)
         idx += 1
@@ -2562,6 +2567,11 @@ def _run_seed(units, path, as_buff, tech_starter, use_tech, active_dim_slot, s, 
         forced_hits=forced_hits,
     )
     replay_steps(sim, path, max_av)
+    return seed_record(sim)
+
+
+def seed_record(sim):
+    """The record shared by scalar replays and prefix-sharing verification."""
     rem = (2000.0 - sim.av) if (sim.cleared and not sim.wiped) else -1.0
     return (rem, bool(sim.wiped), tuple(sim.hit_seq[:HIT_FILTER_DEPTH]), len(sim.hit_seq))
 
@@ -2580,14 +2590,24 @@ def _mc_from_records(recs: list[tuple], forced_hits=None, *, first_seed=1) -> di
     rate10 = sum(1 for x in rems if x >= av10 - 1e-6) / seeds if av10 > 0 else 0.0
     clear_rate = sum(1 for x in rems if x > 0) / seeds
     sample_seed = max(rems_with_seed, key=lambda pair: pair[0])[1]
+    opening = {}
+    for rem, _, hits, _ in recs:
+        if not hits:
+            continue
+        row = opening.setdefault(hits[0], {"trials": 0, "clears": 0, "zero": 0})
+        row["trials"] += 1
+        row["clears"] += int(rem > 0.)
+        row["zero"] += int(rem == 2000.)
     return {
+        "opening": opening,
+        "zero_seeds": [n for r, n in rems_with_seed if r == 2000.][:100],
         # Test the raw record. A rounded display of 2000.0 is insufficient.
         "zero_clears": sum(1 for r in rems if r == 2000.),
         "av10": round(av10, 1),
         "rate10": round(rate10 * 100.0, 1),
         "median": round(rems[seeds // 2], 1),
         "best": round(rems[0], 1),
-        "clear_rate": round(clear_rate * 100.0, 1),
+        "clear_rate": round(clear_rate * 100.0, 3),
         "wipe_rate": round((wiped_cnt / seeds) * 100.0, 1),
         "sample_seed": sample_seed,
         "first_seed": first_seed, "clears": sum(1 for x in rems if x > 0),
@@ -2602,25 +2622,40 @@ def _mc_from_records(recs: list[tuple], forced_hits=None, *, first_seed=1) -> di
 def route_score(mc):
     """Keep an actual zero-time clear ahead of safer, slower rotations."""
     zero = mc.get("zero_clears", 0)
-    return (bool(zero), zero, mc["av10"], mc["rate10"], mc["median"], mc["best"])
+    return (bool(zero or mc.get("example_zero")), zero / max(1, len(mc.get("seed_rems", ()))), mc["av10"], mc["rate10"], mc["median"], mc["best"])
+
+
+def _zero_win(mc):
+    return bool(mc.get("zero_clears") or mc.get("example_zero"))
+
+
+def _preserve_example(mc, units, path, buff, dim, ts, ut, mx, forced_hits, seed):
+    """Replay an out-of-sample 0 AV candidate without treating it as an observation."""
+    if seed is None or _zero_win(mc):
+        return
+    first = mc["first_seed"]
+    if first <= seed < first + len(mc["seed_rems"]):
+        return
+    if _run_seed(units, path, buff, ts, ut, dim, seed, mx, forced_hits)[0] == 2000.:
+        mc.update(example_zero=True, sample_seed=seed)
 
 
 def _probe_zero(units, buff, dim, ts, ut, width, seeds, forced_hits, stop, say):
     """Use the zero-time frontier before pruning on reliability in a general beam.
 
-    Each planning seed is in the displayed general beam sample. The dedicated
-    first-clear mode remains separate and verifies on held-out seeds.
+    Probe all 32 planning seeds even when the requested verification sample
+    is smaller. Keep an outside-sample win separate from the measured rate.
     """
     import zero_search
 
-    for seed in range(1, 1 + min(32, seeds)):
+    for seed in range(1, 33):
         if stop():
             return
         key = _beam_key(units, buff, ts, ut, dim, seed, width, zero_search.HORIZON, 1, forced_hits)
         key = ("zero_frontier", *key)
         if key not in CACHE["beam"]:
             if seed == 1 or seed % 4 == 0:
-                say(f"Looking for 0 AV · {buff} · seed {seed}/{min(32, seeds)}")
+                say(f"Looking for 0 AV · {buff} · seed {seed}/32")
             result = zero_search.search(units, seed=seed, as_buff=buff, width=width,
                                         tech_starter=ts, use_tech=ut, active_dim_slot=dim,
                                         forced_hits=forced_hits, should_stop=stop)
@@ -2705,6 +2740,7 @@ def replay_rotation(store: dict, pool_idx: int, seed: int, forced_hits: list[int
 
 
 _POOL = None
+WORKERS = max(1, min(6, (os.cpu_count() or 2) - 2))
 MAX_DRY = 5   # RNG Hit Filter search: give up after this many rounds in a row with no new clear
 
 
@@ -2713,32 +2749,40 @@ def _proc_pool():
     global _POOL
     if _POOL is None:
         import concurrent.futures, os
-        _POOL = concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(16, (os.cpu_count() or 2) - 2)))
+        _POOL = concurrent.futures.ProcessPoolExecutor(max_workers=WORKERS)
     return _POOL
 
 
-def _forced_verify_one(args):
-    """Worker process: returns the per-seed records (the parent caches them and derives the stats)."""
-    units, path, buff, dim, tech_starter, use_tech, max_av, seeds, forced, start = args
-    return [_run_seed(units, path, buff, tech_starter, use_tech, dim, s, max_av, forced) for s in range(start + 1, seeds + 1)]
-
-
-def _cached_or_dispatch_verify(items, ts, ut, mx, seeds, forced, stop):
-    """Stats for each (units, path, buff, dim); only seeds not already cached run, in the worker processes."""
+def _cached_or_dispatch_verify(items, ts, ut, mx, seeds, forced, stop, *, keep_hits=False, tick=None):
+    """Score replays sharing prefixes. Keep raw records ordered even across cache extensions."""
+    from verify_batch import jobs_for, run_chunk
     keys = [_verify_key(u, p, b, ts, ut, d, mx, forced) for u, p, b, d in items]
-    have = [CACHE["verify"].get(k, []) for k in keys]
-    todo = [i for i, h in enumerate(have) if len(h) < seeds]
+    have = [list(CACHE["verify"].get(k, ())) for k in keys]
+    todo = list(jobs_for(items, keys, have, ts, ut, mx, seeds, forced))
     if todo:
-        res = _pmap(_forced_verify_one, [(*items[i], ts, ut, mx, seeds, forced, len(have[i])) for i in todo], stop)
-        if res is None:
+        total = sum((job[-1] - job[-2]) * len(idxs) for idxs, job in todo)
+        done = 0
+
+        def accept(j, new):
+            nonlocal done
+            indices, job = todo[j]
+            for i, column in zip(indices, new, strict=True):
+                if len(have[i]) != job[-2] - 1 or len(column) != job[-1] - job[-2]:
+                    raise RuntimeError("Out of order replay records")
+                have[i].extend(column)
+                done += len(column)
+                if len(have[i]) > len(CACHE["verify"].get(keys[i], ())):
+                    CACHE["verify"][keys[i]] = have[i].copy()
+            if tick:
+                tick(done, total)
+
+        if _pmap(run_chunk, [job for _, job in todo], stop, accept=accept) is None:
             return None
-        for i, new in zip(todo, res):
-            have[i] = have[i] + new
-            CACHE["verify"][keys[i]] = have[i]
     out = []
     for h in have:
         mc = _mc_from_records(h[:seeds], forced)
-        mc.pop("seed_hits", None)
+        if not keep_hits:
+            mc.pop("seed_hits", None)
         out.append(mc)
     return out
 
@@ -2750,18 +2794,41 @@ def _forced_beam_one(args):
                              forced_hits=forced)
 
 
-def _pmap(fn, items: list, stop: Callable[[], bool]) -> list | None:
-    """Run fn over items in the worker processes, in order. None if stopped (queued work is dropped)."""
+def _pmap(fn, items: list, stop: Callable[[], bool], *, accept=None) -> list | None:
+    """Ordered results with a bounded queue and resumable cache updates.
+
+    Spawn requires an importable __main__. REPLs and stdin use the same
+    algorithm on the calling thread.
+    """
+    import __main__
     import concurrent.futures
-    futs = [_proc_pool().submit(fn, it) for it in items]
-    pending = set(futs)
-    while pending:
-        _done, pending = concurrent.futures.wait(pending, timeout=0.2)
-        if stop():
-            for f in pending:
-                f.cancel()
-            return None
-    return [f.result() for f in futs]
+    main = getattr(__main__, "__file__", "")
+    serial = len(items) <= 1 or WORKERS <= 1 or not main or main.startswith("<")
+    results = []
+    pending = {}
+    nxt = 0
+    try:
+        for i, item in enumerate(items):
+            if stop():
+                return None
+            if serial:
+                result = fn(item)
+            else:
+                while nxt < min(len(items), i + 2 * WORKERS):
+                    pending[nxt] = _proc_pool().submit(fn, items[nxt])
+                    nxt += 1
+                while not concurrent.futures.wait([pending[i]], timeout=0.15).done:
+                    if stop():
+                        return None
+                result = pending.pop(i).result()
+            if accept:
+                accept(i, result)
+            else:
+                results.append(result)
+    finally:
+        for fut in pending.values():
+            fut.cancel()
+    return results
 
 
 def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, need: int = 0,
@@ -2799,7 +2866,10 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
         res = _cached_or_dispatch_verify([_unpack(pool[i]) for i in todo], ts, ut, mx, seeds, forced_hits, stop)
         if res is None:
             return False
-        c["stats"].update(zip(todo, res))
+        for i, row in zip(todo, res):
+            _preserve_example(row, *pool[i], ts, ut, mx, forced_hits,
+                              store.get("examples", {}).get(i))
+            c["stats"][i] = row
         return True
 
     def result(stopped=False, exhausted=False):
@@ -2811,7 +2881,7 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
     if not score_missing():
         return result(stopped=True)
     if (store.get("probe_zero") and not c.get("zero_checked") and
-            not any(m["zero_clears"] for m in c["stats"].values())):
+            not any(_zero_win(m) for m in c["stats"].values())):
         # A large pool of slower clears must not suppress the zero-time search.
         for units, buff, dim in store["probe_zero"]:
             probe = _probe_zero(units, buff, dim, ts, ut, store["width"], seeds, forced_hits, stop, say)
@@ -2821,15 +2891,17 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
                 seed, path = probe
                 mc = verify_universal_mc(units, path, as_buff=buff, tech_starter=ts, use_tech=ut,
                                          active_dim_slot=dim, seeds=seeds, max_av=mx, forced_hits=forced_hits)
-                if mc["zero_clears"]:
+                _preserve_example(mc, units, path, buff, dim, ts, ut, mx, forced_hits, seed)
+                if _zero_win(mc):
                     say(f"Found a pinned 0 AV route on seed {seed}.")
                     pool.append((units, path, buff, dim))
+                    store.setdefault("examples", {})[len(pool) - 1] = seed
                     c["stats"][len(pool) - 1] = mc
                     c["new"].append(len(pool) - 1)
                     break
         c["zero_checked"] = True
-    n_clear = sum(1 for m in c["stats"].values() if m["best"] > 0)
-    known = {(b, d, tuple(round(x.panel_spd, 1) for x in u), tuple(p)) for u, p, b, d in pool}
+    n_clear = sum(1 for m in c["stats"].values() if m["best"] > 0 or _zero_win(m))
+    known = {(b, d, _units_key(u), tuple(p)) for u, p, b, d in pool}
     base_w = store.get("width", 32)
     while n_clear < need:
         if c["dry"] >= MAX_DRY:
@@ -2839,7 +2911,7 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
         configs, seen_cfg = [], set()
         for i in order:
             u, _, b, d = pool[i]
-            key = (b, d, tuple(round(x.panel_spd, 1) for x in u))
+            key = (b, d, _units_key(u))
             if key not in seen_cfg:
                 seen_cfg.add(key)
                 configs.append((key, u, b, d))
@@ -2859,27 +2931,45 @@ def verify_forced_hits(store: dict, forced_hits: list[int | None], seeds: int, n
             return result(stopped=True)
         for j, f in zip(todo, found):
             CACHE["beam"][j[0]] = [(r, tuple(p)) for r, p in f]
+        # Keep unscored paths in the cached beam. If a later request needs
+        # more paths, the same round resumes without another planning pass.
         cand = []
         for bk, ck, u, b, d, ps in jobs:
-            for _rem, path in CACHE["beam"][bk]:
+            for rem, path in CACHE["beam"][bk]:
                 key = (*ck, tuple(path))
                 if key not in known:
                     known.add(key)
-                    cand.append((u, list(path), b, d))
+                    cand.append((rem, ps, (u, list(path), b, d)))
+        cand.sort(key=lambda entry: -entry[0])
         added = 0
-        if cand:
-            say(f"Round {rnd + 1}: scoring {len(cand)} new clear(s) on the pinned seeds...")
-            cstats = _cached_or_dispatch_verify(cand, ts, ut, mx, seeds, forced_hits, stop)
+        start = 0
+        while start < len(cand):
+            size = max(8, min(64, 2 * (need - n_clear)))
+            end = min(len(cand), start + size)
+            # Never discard a possible zero-time record for the quota.
+            while end < len(cand) and cand[end][0] == 2000.:
+                end += 1
+            batch = cand[start:end]
+            say(f"Round {rnd + 1} · verifying pinned routes {start + 1}–{end} of {len(cand)}")
+            cstats = _cached_or_dispatch_verify([cd for _, _, cd in batch], ts, ut, mx, seeds,
+                                               forced_hits, stop)
             if cstats is None:
-                return result(stopped=True)     # finished beams stay cached; their clears get scored next time
-            for cd, m in sorted(zip(cand, cstats), key=lambda x: route_score(x[1]), reverse=True):
-                if m["best"] <= 0:
+                return result(stopped=True)
+            for (rem, ps, cd), m in sorted(zip(batch, cstats), key=lambda x: route_score(x[1]), reverse=True):
+                if rem == 2000.:
+                    _preserve_example(m, *cd, ts, ut, mx, forced_hits, ps)
+                if m["best"] <= 0 and not _zero_win(m):
                     continue
                 pool.append(cd)
                 c["stats"][len(pool) - 1] = m
+                if _zero_win(m):
+                    store.setdefault("examples", {})[len(pool) - 1] = m["sample_seed"]
                 c["new"].append(len(pool) - 1)
                 n_clear += 1
                 added += 1
+            start = end
+            if n_clear >= need and start < len(cand):
+                return result()
         c["dry"] = 0 if added else c["dry"] + 1
         c["rnd"] = rnd + 1
     return result()
@@ -2963,7 +3053,7 @@ def run_bilevel_job(
     buffs = ["magic", "banana", "empire"] if as_buff_req == "auto" else [as_buff_req]
     opt_speeds = any(u.auto_spd for u in units)
     width = max(8, min(64, int(payload.get("beam_width", 20))))
-    verify_seeds = max(20, min(2500 if payload.get("search_mode") == "zero" else 300, int(payload.get("verify_seeds", 100))))
+    verify_seeds = max(20, min(10000 if payload.get("search_mode") == "zero" else 300, int(payload.get("verify_seeds", 100))))
     raw_top_k = int(payload.get("top_k", 5))
     search_mode = payload.get("search_mode", "beam")
     proof_seeds = max(1, min(50, int(payload.get("proof_seeds", 4))))
@@ -3037,14 +3127,11 @@ def run_bilevel_job(
     def _record_clear(mc: dict, cand_units: list[UnitSpec], buff: str, path: list[tuple], dim_slot: int):
         # Keep any rotation that clears on at least one seed, not only those whose 10th-best seed clears:
         # one that is weak overall can still be the best on a given boss-hit order (RNG Hit Filter).
-        if mc["best"] <= 0:
+        if mc["best"] <= 0 and not _zero_win(mc):
             return
-        spds = tuple(u.panel_spd for u in cand_units)
-        # Deduplicate by structural rotation signature (first 14 core decisions)
-        # so Top-K tabs display genuinely different strategies instead of clones!
         # Distinct = a different action sequence (the old key, the first 14 core decisions, merged most
         # clears into a handful, so "All Found" / Top-K could not fill up).
-        key = (buff, dim_slot, spds, tuple(path))
+        key = (buff, dim_slot, _units_key(cand_units), tuple(path))
         prev = clear_pool.get(key)
         if prev is None or route_score(mc) > route_score(prev[0]):
             clear_pool[key] = (mc, copy.deepcopy(cand_units), buff, list(path), dim_slot)
@@ -3063,12 +3150,14 @@ def run_bilevel_job(
                 mc = verify_universal_mc(cand_units, path, as_buff=buff, tech_starter=tech_starter,
                                          use_tech=use_tech, active_dim_slot=dim_slot, seeds=verify_seeds,
                                          max_av=max_av, wait=wait_if_paused, forced_hits=forced_hits)
-                if mc["zero_clears"]:
+                _preserve_example(mc, cand_units, path, buff, dim_slot, tech_starter,
+                                  use_tech, max_av, forced_hits, plan_seed)
+                if _zero_win(mc):
                     seen_paths.add(tuple(path))
                     _record_clear(mc, cand_units, buff, path, dim_slot)
                     best_local = mc, path
                     emit({"type": "status", "msg": f"0 AV confirmed on seed {plan_seed}. "
-                          f"{mc['zero_clears']}/{verify_seeds} at 0 AV, planning seeds included."})
+                          f"{mc['zero_clears']}/{verify_seeds} at 0 AV in verification."})
                     _emit_live_leaderboard()
                     if collect_k == 1 and not opt_speeds:
                         return best_local
@@ -3102,32 +3191,27 @@ def run_bilevel_job(
                 width=width,
                 max_av=max_av,
                 top_k=collect_k,
-                should_stop=is_cancelled,
+                forced_hits=forced_hits, should_stop=is_cancelled,
                 on_progress=beam_progress(f"{buff.upper()} SPD={[round(u.panel_spd, 1) for u in cand_units]} seed {ps}"),
             )
             tag = f"{buff.upper()} SPD={[round(u.panel_spd, 1) for u in cand_units]} seed {ps}"
             best_rem = f"{found_list[0][0]:.1f}" if found_list else "none"
             emit({"type": "status", "msg": f"[{time.time() - t0:.1f}s] {tag}: beam found {len(found_list)} clear(s), "
                   f"best remaining AV {best_rem}" + (f"; scoring each over {score_seeds} seeds" if found_list else "")})
-            for n_done, (_, path) in enumerate(found_list):
-                if is_cancelled():
-                    break
-                pk = tuple(path)
-                if pk in seen_paths:
-                    continue
-                seen_paths.add(pk)
-                now = time.time()
-                if now - last_tick[0] >= 0.4:
-                    last_tick[0] = now
-                    emit({"type": "tick", "msg": f"{tag}: scoring clear {n_done + 1}/{len(found_list)}",
-                          "elapsed": round(now - t0, 1)})
-                if n_done and n_done % 10 == 0:
-                    _emit_live_leaderboard()
-                mc = verify_universal_mc(
-                    cand_units, path, as_buff=buff, tech_starter=tech_starter,
-                    use_tech=use_tech, active_dim_slot=dim_slot, seeds=score_seeds, max_av=max_av,
-                    wait=wait_if_paused, forced_hits=forced_hits,
-                )
+            items = []
+            for _, path in found_list:
+                if tuple(path) not in seen_paths:
+                    seen_paths.add(tuple(path))
+                    items.append((cand_units, path, buff, dim_slot))
+            if not items or is_cancelled():
+                continue
+            rows = _cached_or_dispatch_verify(items, tech_starter, use_tech, max_av,
+                                              score_seeds, forced_hits, is_cancelled, keep_hits=True)
+            if rows is None:
+                break
+            for (_, path, _, _), mc in zip(items, rows):
+                _preserve_example(mc, cand_units, path, buff, dim_slot, tech_starter,
+                                  use_tech, max_av, forced_hits, ps)
                 _record_clear(mc, cand_units, buff, path, dim_slot)
                 if best_local is None or route_score(mc) > route_score(best_local[0]):
                     best_local = (mc, path)
@@ -3190,7 +3274,7 @@ def run_bilevel_job(
                                     "elapsed": round(time.time() - t0, 1),
                                 })
                                 r2 = eval_build(cand, buff, dim_slot, score_seeds=30, collect_k=1)
-                                if r2 and (r2[0]["av10"], r2[0]["median"]) > (cur_mc["av10"] + 0.05, cur_mc["median"]):
+                                if r2 and route_score(r2[0]) > route_score(cur_mc):
                                     cur_units, cur_mc, cur_path = cand, r2[0], r2[1]
                                     improved = True
                                     emit({
@@ -3212,6 +3296,10 @@ def run_bilevel_job(
 
     proofs: list[dict] = []
     proof_paths: dict[tuple, dict] = {}
+
+    def proof_key(team, buff, dim, path):
+        return buff, dim, _units_key(team), tuple(path)
+
     if search_mode == "exhaustive" and best_overall is not None and not _stopped():
         # Exhaustive proof on the best build the beam found: for each proof seed, every action sequence is
         # tried (or provably cut), so the result is the best possible on that seed for this build and buff.
@@ -3223,9 +3311,15 @@ def run_bilevel_job(
         for ps in range(1, proof_seeds + 1):
             if _stopped():
                 break
-            inc = beam_search_top_k(p_units, as_buff=p_buff, tech_starter=tech_starter, use_tech=use_tech,
-                                    active_dim_slot=p_dim, seed=ps, width=width, max_av=max_av, top_k=1,
-                                    forced_hits=forced_hits, should_stop=is_cancelled)
+            # Reuse a replayed zero witness. A later plan may have different
+            # equipment or a different buff even if its button presses match.
+            inc = [(2000., path) for stats, team, buff, path, dim in clear_pool.values()
+                   if _zero_win(stats) and stats["sample_seed"] == ps
+                   and (p_buff, p_dim, _units_key(p_units)) == (buff, dim, _units_key(team))]
+            if not inc:
+                inc = beam_search_top_k(p_units, as_buff=p_buff, tech_starter=tech_starter, use_tech=use_tech,
+                                        active_dim_slot=p_dim, seed=ps, width=width, max_av=max_av, top_k=1,
+                                        forced_hits=forced_hits, should_stop=is_cancelled)
             pr = exhaustive.exhaustive_parallel(
                 p_units, as_buff=p_buff, seed=ps, tech_starter=tech_starter, use_tech=use_tech,
                 active_dim_slot=p_dim, max_av=max_av, forced_hits=forced_hits, time_limit=proof_time,
@@ -3245,11 +3339,13 @@ def run_bilevel_job(
             pr = {k: v for k, v in pr.items() if k != "path"} | {"beam_best": beam_best, "path": pr["path"]}
             proofs.append({k: v for k, v in pr.items() if k != "path"})
             if pr["path"]:
-                proof_paths.setdefault(tuple(pr["path"]), pr)
+                key = proof_key(p_units, p_buff, p_dim, pr["path"])
+                proof_paths.setdefault(key, pr)
                 mc = verify_universal_mc(p_units, pr["path"], as_buff=p_buff, tech_starter=tech_starter,
                                          use_tech=use_tech, active_dim_slot=p_dim, seeds=30, max_av=max_av,
                                          forced_hits=forced_hits, wait=wait_if_paused)
-                key = (p_buff, p_dim, tuple(round(u.panel_spd, 1) for u in p_units), tuple(pr["path"]))
+                _preserve_example(mc, p_units, pr["path"], p_buff, p_dim, tech_starter, use_tech,
+                                  max_av, forced_hits, ps)
                 clear_pool.setdefault(key, (mc, copy.deepcopy(p_units), p_buff, list(pr["path"]), p_dim))
 
     if best_overall is None or not clear_pool:
@@ -3260,7 +3356,7 @@ def run_bilevel_job(
         lambda item: route_score(item[0]),
     )
     # Proven routes first, so they are always listed and verified.
-    ranked_pool.sort(key=lambda item: (not item[0]["zero_clears"], tuple(item[3]) not in proof_paths))
+    ranked_pool.sort(key=lambda item: (not _zero_win(item[0]), proof_key(item[1], item[2], item[4], item[3]) not in proof_paths))
     # Verify more than are shown, so the RNG Hit Filter can still fill the list from clears that rank lower
     # overall but better on the filtered hit order.
     display_k = len(ranked_pool) if raw_top_k <= 0 else top_k
@@ -3269,13 +3365,26 @@ def run_bilevel_job(
     emit({"type": "status", "msg": f"Verifying {len(ranked_pool)} distinct clear(s) across {verify_seeds} seeds "
           f"(showing top {min(display_k, len(ranked_pool))}; the rest back up the RNG Hit Filter)..."})
     rotations = []
-    for v_idx, (_, r_units, r_buff, r_path, r_dim) in enumerate(ranked_pool):
-        emit({"type": "tick", "msg": f"Verifying clear {v_idx + 1}/{len(ranked_pool)}", "elapsed": round(time.time() - t0, 1)})
-        v_mc = verify_universal_mc(
-            r_units, r_path, as_buff=r_buff, tech_starter=tech_starter,
-            use_tech=use_tech, active_dim_slot=r_dim, seeds=verify_seeds, max_av=max_av,
-            wait=wait_if_paused, forced_hits=forced_hits,
-        )
+
+    def verify_tick(done, total):
+        now = time.time()
+        if now - last_tick[0] >= 0.4 or done == total:
+            last_tick[0] = now
+            emit({"type": "tick", "msg": f"Checking {done:,}/{total:,} remaining replays",
+                  "elapsed": round(now - t0, 1)})
+
+    items = [(u, p, b, d) for _, u, b, p, d in ranked_pool]
+    verified = _cached_or_dispatch_verify(items, tech_starter, use_tech, max_av, verify_seeds,
+                                           forced_hits, is_cancelled, keep_hits=True, tick=verify_tick)
+    if verified is None:
+        # Retain the previously measured sample and report its actual size.
+        # Do not call an interrupted sample a completed verification.
+        verified = [row[0] for row in ranked_pool]
+    for v_idx, (initial, r_units, r_buff, r_path, r_dim) in enumerate(ranked_pool):
+        v_mc = verified[v_idx]
+        if _zero_win(initial):
+            _preserve_example(v_mc, r_units, r_path, r_buff, r_dim, tech_starter, use_tech,
+                              max_av, forced_hits, initial["sample_seed"])
         v_tl = replay_timeline(
             r_units,
             r_path,
@@ -3287,6 +3396,7 @@ def run_bilevel_job(
             max_av=max_av,
         )
         u_names = [u.name for u in r_units]
+        proof = proof_paths.get(proof_key(r_units, r_buff, r_dim, r_path))
         rotations.append({
             "as_buff": r_buff,
             "dim_name": r_units[r_dim].name if r_dim >= 0 else "",
@@ -3295,27 +3405,27 @@ def run_bilevel_job(
             "mc": v_mc,
             "steps": v_tl,
             "pool_idx": v_idx,
-            "proof": ({k: v for k, v in proof_paths[tuple(r_path)].items() if k != "path"}
-                      if tuple(r_path) in proof_paths else None),
+            "proof": ({k: v for k, v in proof.items() if k != "path"} if proof else None),
         })
     if replay_store is not None:
         replay_store.update({
             "pool": [(r_units, r_path, r_buff, r_dim) for _, r_units, r_buff, r_path, r_dim in ranked_pool],
             "tech_starter": tech_starter, "use_tech": use_tech, "max_av": max_av, "verify_seeds": verify_seeds,
             "width": width, "base_n": len(ranked_pool),
+            "examples": {r["pool_idx"]: r["mc"]["sample_seed"] for r in rotations if _zero_win(r["mc"])},
             "probe_zero": [(units, b, d) for d in dim_worlds for b in buffs],
         })
     rotations = diverse_order(
         rotations, lambda r: ranked_pool[r["pool_idx"]][3],
         lambda r: route_score(r["mc"]),
     )
-    rotations.sort(key=lambda r: (not r["mc"]["zero_clears"], r["proof"] is None))
+    rotations.sort(key=lambda r: (not _zero_win(r["mc"]), r["proof"] is None))
     for idx, rot in enumerate(rotations, 1):
         rot["rank"] = idx
 
     top1 = rotations[0]
     result = {
-        "cleared": any(r["mc"]["best"] > 0 or r["proof"] is not None for r in rotations),
+        "cleared": any(_zero_win(r["mc"]) or r["mc"]["best"] > 0 or r["proof"] is not None for r in rotations),
         "encounter": payload.get("encounter", "as_pompom_iv"),
         "as_buff": top1["as_buff"],
         "speeds": top1["speeds"],
@@ -3329,7 +3439,7 @@ def run_bilevel_job(
         "top_k": top_k,
         "display_k": display_k,
         "proofs": proofs,
-        "verify_seeds": verify_seeds,
+        "verify_seeds": len(top1["mc"]["seed_rems"]),
         "elapsed": round(time.time() - t0, 1),
     }
     if result["cleared"]:

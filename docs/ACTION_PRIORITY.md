@@ -33,6 +33,8 @@ The exact Pearl interruption is a [requested A/B test](HELP_WANTED.md). The [neg
 
 ## Reproduce
 
+The [10,000-seed audit](SEARCH_CHECKS.md) explains both the double Skill and the second Pommy input window. The [stage check](../tools/stage_check.py) verifies the target selector and mark replacement against the same release snapshot.
+
 Run from the repository root with Python 3.12. The first two commands use the pinned public data. Pass `--offline PATH` to either with a previously downloaded snapshot.
 
 ```bash

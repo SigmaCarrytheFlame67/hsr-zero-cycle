@@ -95,12 +95,19 @@ These are physical ceilings. Your useful-roll budget and other desired stats can
 
 **Run search** starts the job. **Pause** stops at a checkpoint. **Resume** continues it. **Stop** ends further search and keeps available candidates where possible. The filter has a separate Stop button. Live results can change during final verification.
 
+### Testing record attempts
+
+In **First 0 AV clear**, both planning and verification can use up to 10,000 seeds. Start small. Increase **Seeds to search** to look for a route. Increase **Verify Seeds** to measure how often the discovered inputs work on new rolls. These can take much longer than the default settings.
+
+For an independent one-in-1,000 event, zero wins in 500 tries is about 61% likely. It takes 2,995 tries for a 95% chance of seeing it at least once. The formula is `1 − (1 − p)ⁿ`. This illustrates sampling noise. It does not establish the true odds of any particular route. A search can also miss possible actions because of pruning. Keep the planning replay even if verification has zero wins.
+
 ## Read the result
 
 - **Best remaining AV** shows the best replay or the demonstrated planning clear. The larger the remaining AV, the faster the clear.
 - **Clear rate** counts successful trials in the stated sample. Read the separate **at 0 AV** count to see how often the fastest outcome occurred.
 - **Median remaining AV** includes unsuccessful trials. A route can have a 0 AV example and no median clear.
 - **Stage buff**, **Panel SPD** and the expandable equipment details belong to the selected rotation.
+- **Opening hit and 0 AV replays** compares opening targets and successful clears. In First 0 AV mode, base odds come from the planning opener. Choose one of the first 100 fresh winners to watch its timeline, or return to the planning seed. The move list stays compact. **Prompt 2** means to let the earlier matching window pass.
 - **Ranked buttons** switch between rotations. Rank numbers refer to the displayed order, including after a filter. The replay header identifies the seed.
 - The default replay shows actions in the order they resolve, including follow-ups, boss moves and breaks. **Inputs only** shows what to press and when. A queued Ultimate can resolve after an automatic action.
 - **Debug** shows all decisions, skipped Ultimate prompts, queue events and rolls. **DIVERGENCE** marks the first input the simulator could not reproduce on that roll. A planning win with zero fresh wins is a rare or unconfirmed candidate.

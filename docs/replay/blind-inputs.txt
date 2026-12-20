@@ -21,7 +21,7 @@ Repeated on 13/500 seeds from 33 through 532 · exact inputs
 [AV 2000.0] [ULT] Aeon ★ Aha (before Evanescia acts)
 [AV 2000.0] [ULT] Evanescia (before Evanescia acts)
 [AV 2000.0] [TURN] Evanescia SKILL -> King Pom-Pom (after Pommy)
-[AV 2000.0] [ULT] Evanescia (queue before Pommy)
+[AV 2000.0] [ULT] Evanescia (queue before Pommy · prompt 2)
 [AV 2000.0] [ULT] Evanescia (after Pommy)
 [AV 2000.0] [ULT] Evanescia (after Evanescia E1)
 

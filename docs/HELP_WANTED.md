@@ -21,7 +21,7 @@ Please include the patch, mode, difficulty, buff, team order, Eidolons, Light Co
 | --- | --- | --- |
 | One character | Check a skill's actual hit splits, target selection or an E4/E6 exception in [the kit list](../CHARACTER_TODO.txt). | A minimal reproduction at the Eidolon before and after the change. Verify the attack count as well as packet damage. |
 | One boss | Document a move sequence or stage-specific enemy override. [Encounter checklist](../CONTRIBUTING.md#model-a-boss-or-stage) | Reproduce the opening at two different target rolls. Explain the first change to Energy, turn order or damage. |
-| Search speed | Share identical replay prefixes between candidate rotations without sharing mutable battle state after a branch. | Compare every success, failure, target and seed with independent replay. Include elapsed time, CPU, sample size and cache state. |
+| Search speed | Profile planning after [the shared replay change](SEARCH_CHECKS.md#where-the-time-goes). Check the cost of cloning kits and expanding Ultimate choices. | Compare every success, failure, target and seed with independent replay. Include elapsed time, CPU, sample size and cache state. |
 | Reliability | Find a timing rule that changes the outcome. [Current model](ACTION_PRIORITY.md) | Save the failing seed and shortened inputs. A failed branch must stay failed if an invalid input would otherwise be skipped. |
 
 Keep record potential and reliability separate. **One legal 0 AV replay is enough to retain a candidate.** Publish the example seed, any forced hits, the fresh sample size and its successes. A small sample with zero successes cannot rule out a rare clear. Simulated frequency is conditional on the model and input policy.

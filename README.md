@@ -24,6 +24,8 @@ The example uses Evanescia, Yao Guang, Aeon ★ Aha and Pearl against **4.7 Apoc
 
 ## Check a result
 
+The [opening hit experiment](docs/SEARCH_CHECKS.md) tests the same candidate on 10,000 more seeds under two input policies. It explains Yao Guang's Energy threshold, Aha's two Skills and the second Pommy prompt.
+
 ```bash
 python -m unittest discover -s solver
 python solver/zero_search.py --preset 1 --width 48 --seeds 32 --verify 500 --out ../search.json
