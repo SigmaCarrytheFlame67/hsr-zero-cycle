@@ -1,0 +1,5 @@
+{"op":"search","stage":"lance-of-fury","team":"party","seed":1,"width":12,"units":[{"char_id":"1504"},{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1306"}],"verify":100}
+{"op":"search","stage":"lance-of-fury","team":"party","seed":3,"width":20,"units":[{"char_id":"1015","eidolon":2},{"char_id":"1508","eidolon":2},{"char_id":"1306","eidolon":2},{"char_id":"1308","eidolon":1}],"verify":100}
+{"op":"search","stage":"pompom","team":"party","seed":1,"width":15,"units":[{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1504"},{"char_id":"1217"}],"max_av":500,"verify":100}
+{"op":"search","stage":"pompom","team":"party","seed":2,"width":15,"units":[{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1308"},{"char_id":"1217"}],"max_av":800,"verify":100}
+{"op":"search","stage":"lance-of-fury","team":"party","seed":2,"width":10,"units":[{"char_id":"1308","eidolon":6},{"char_id":"1504","eidolon":6},{"char_id":"1403","eidolon":6},{"char_id":"1306","eidolon":6}],"verify":100}

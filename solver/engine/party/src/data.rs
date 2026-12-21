@@ -90,7 +90,7 @@ macro_rules! cone_fields{
 cone_fields! {
     team_dmg,team_cd,team_cr,team_def_ignore,ult_aa_team,team_start_energy,ult_sp,
     dmg_bonus,skill_dmg,ult_dmg,start_energy,cr_bonus,cd_bonus,def_ignore,attack_energy,hit_energy,
-    turn_energy,basic_aa_self,ult_energy
+    turn_energy,basic_aa_self,ult_energy,mirage,mirage_ult,umbra_turns,umbra_atk,umbra_count,umbra_vuln
 }
 
 pub(super) struct Unit {
@@ -264,6 +264,7 @@ pub(super) struct Config {
     pub tech: [bool; 4],
     pub starter: usize,
     pub dimension: Option<usize>,
+    pub all_targets: bool,
     pub max_av: f64,
     pub buff: Buff,
     pub forced: Vec<Option<usize>>,
@@ -360,7 +361,7 @@ impl Config {
         let lushaka = actors[0].base_atk
             * 0.12
             * actors[1..].iter().filter(|a| a.planar == 317).count() as f64;
-        // Penacony buffs other characters of the same combat type. All eight
+        // Penacony buffs other characters of the same combat type. The registered
         // kits here use ordinary damage. A future Elation calculation must
         // keep this percentage out of its independent multiplier.
         for i in SLOTS {
@@ -373,7 +374,7 @@ impl Config {
         let fleet = actors.iter().any(|u| u.planar == 302);
         let timed_gear = actors
             .iter()
-            .any(|u| matches!(u.cavern, 114 | 121 | 122 | 131));
+            .any(|u| matches!(u.cavern, 114 | 121 | 122 | 131) || u.cone.umbra_count > 0.);
         let izumo = std::array::from_fn(|i| {
             actors[i].planar == 314 && (0..4).any(|j| i != j && actors[j].path == actors[i].path)
         });
@@ -387,6 +388,7 @@ impl Config {
             tech,
             starter,
             dimension,
+            all_targets: parse(req, "all_targets", false)?,
             max_av,
             buff,
             forced,

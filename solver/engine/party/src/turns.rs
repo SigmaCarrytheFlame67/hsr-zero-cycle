@@ -134,11 +134,14 @@ impl State {
                 target,
                 !buffered,
             );
+            if self.role(i) == Role::Acheron {
+                self.record_rain(i);
+            }
             self.window = format!("After {} Ultimate", self.u(i).name);
         }
     }
     pub(super) fn step(&mut self, a: Act) {
-        if self.events.is_some() && self.moc.is_some() && a.2 <= -10 {
+        if self.events.is_some() && self.moc.is_some() && (-41..=-10).contains(&a.2) {
             self.moc_select((-10 - a.2) as usize);
         }
         if a == WAIT {

@@ -314,12 +314,21 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.dahlia_slot = self._find("1321")
         # Resolve modeled Light Cone effects for each slot.
         self.lc_effs = [light_cones.get_lc_effect(u.cone_id, u.superimposition) for u in units]
+        # Along the Passing Shore. Ability23024 separates the one-turn mark
+        # from the temporary, per-attack target lock. The CRIT DMG is on panel.
+        self._mirage = tuple(
+            tuple(roster.light_cone_by_id(u.cone_id)["params_by_s"][u.superimposition - 1][1:3])
+            if u.cone_id == "23024" else None for u in units)
+        self._mirage_seen = [0] * len(units)
+        self._umbra = {
+            i: tuple(roster.light_cone_by_id(u.cone_id)["params_by_s"][u.superimposition - 1][1:])
+            for i, u in enumerate(units) if u.cone_id == "23056"}
         self.lc_team_dmg = sum(e.team_dmg for e in self.lc_effs)
         self.lc_team_cd = sum(e.team_cd for e in self.lc_effs)
         self.lc_team_cr = sum(e.team_cr for e in self.lc_effs)
         self.lc_team_el = sum(e.team_elation for e in self.lc_effs)
         self.lc_team_ign = sum(e.team_def_ignore for e in self.lc_effs)
-        self.lc_team_vuln = sum(e.team_vuln for e in self.lc_effs)
+        self.lc_team_vuln = sum(e.team_vuln for i, e in enumerate(self.lc_effs) if i not in self._umbra)
 
         self._init_globals()
         self._setup_revels()
@@ -455,6 +464,47 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.all_targets = False
         self._spawn_phase(1)
         self._init_kits()
+        for i, (_, turns, _, _) in self._umbra.items():
+            self._gear["umbra", i] = turns
+        self._sync_umbra()
+
+    def _sync_umbra(self):
+        """A halo affects all enemies but is not a separate attack."""
+        if not self._umbra:
+            return
+        active = any(self._gear.get(("umbra", i)) for i in self._umbra)
+        for t in range(len(self.adds) + 1):
+            key = (-10 - t, "Umbra Devourer")
+            if active:
+                self.debuffs[key] = 10**9
+            else:
+                self.debuffs.pop(key, None)
+
+    def _umbra_attack(self, i):
+        # Ability23056 refreshes before each fourth Insert attack. Packets
+        # within the same attack have one shared counter increment.
+        if self._gear.get(("umbra_attack", i)):
+            return
+        self._gear["umbra_attack", i] = True
+        threshold, turns, _, _ = self._umbra[i]
+        count = (self._gear.get(("umbra_count", i), 0) + 1) % threshold
+        self._gear["umbra_count", i] = count
+        if count == 0:
+            self._gear["umbra", i] = turns + (self.normal_owner == i)
+            self._sync_umbra()
+
+    def modifiers(self, actor, target, tag):
+        m = super().modifiers(actor, target, tag)
+        if self._umbra and not self._setting_up:
+            vuln = 0.
+            for i, (_, _, atk, amp) in self._umbra.items():
+                if self._gear.get(("umbra", i)):
+                    if actor == i:
+                        m["atk"] = m.get("atk", 0.) + atk
+                    vuln = max(vuln, amp)
+            if target is not None:
+                m["vuln"] = m.get("vuln", 0.) + vuln
+        return m
 
     def _grant_party_shield(self, amt: float, cap_mult: float = 1.2):
         for k in range(4):
@@ -535,6 +585,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         # Shallow-copy mutable lists (only 1-2 levels deep where needed)
         cp.gauge = self.gauge.copy()
         cp.energy = self.energy.copy()
+        cp._mirage_seen = self._mirage_seen.copy()
         cp.item_weights = self.item_weights.copy()
         cp.cb_layers = [[[a, d] for a, d in layers] for layers in self.cb_layers]
         cp.respen = self.respen.copy()
@@ -631,6 +682,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         if self.dahlia_slot >= 0:
             self.kits[self.dahlia_slot].opening_end(self)
         self.adds = spawn_rangers(1)
+        self._sync_umbra()
         self._aeon_debt_adds()
         # Apply combat-start Energy / SP triggers.
         for k, eff in enumerate(self.lc_effs):
@@ -684,6 +736,8 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             # Defer Phase 2 double opening until any carried-over Phase 1 E1 Elation Skill resolves!
             self.p2_opening_pending = 1
             self.debuffs.clear()
+            self._sync_umbra()
+            self._mirage_seen[:] = [0] * len(self.units)
             self.pearl_ink = ()
             self.enemy_buffs.clear()
             self.emit("phase", phase=phase)
@@ -960,6 +1014,8 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         el = self.units[unit].element if elem is None else elem
         tag = tag or ("ult" if is_ult else "skill" if is_skill else self._current_tag or
                       ("elation" if kind == "elation" else "fua"))
+        if unit in self._umbra and unit == su and tag == "fua":
+            self._umbra_attack(unit)
         if self.robin_slot >= 0:
             mods = self._songbird_attack_start(unit, tag, mods)
 
@@ -993,6 +1049,15 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             + (0.20 if (su == self.eva_slot and u.eidolon >= 1) else 0.0)
             + (self.kits[su].rank(6) if su == self.himeko_slot and u.eidolon >= 6 and el == "Fire" else 0.)
         )
+        mirage = self._mirage[su]
+        marked = False
+        if mirage and unit == su:
+            code = self.enemy_code(target)
+            bit = 1 << (-10 - code)
+            key = f"Mirage Fizzle:{su}"
+            if not self._mirage_seen[su] & bit and self.apply_debuff(su, target, key, 1, float("inf")):
+                self._mirage_seen[su] |= bit
+            marked = self.debuffs.get((code, key), 0) > 0
         m = self.modifiers(su, target, tag) if self.listeners else {}
         if mods:
             for key, val in mods.items():
@@ -1066,7 +1131,8 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
                 + eff_su.dmg_bonus
                 + self.lc_team_dmg
                 + (eff_su.skill_dmg if is_skill else 0.0)
-                + (eff_su.ult_dmg if is_ult else 0.0)
+                + ((mirage[0] + (mirage[1] if is_ult else 0.)) if marked else 0.)
+                + (eff_su.ult_dmg if is_ult and not mirage else 0.0)
                 + (0.50 if (self.as_buff == "banana" and (is_skill or is_ult)) else 0.0)
                 + self.generic_team_dmg
             )
@@ -1249,6 +1315,10 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
                       elation=elation_atk, is_summon=is_summon,
                       tag=tag or (self._current_tag if unit == self._currently_acting else "") or
                       ("elation" if elation_atk else "fua"))
+        if 0 <= unit < len(self._mirage_seen):
+            self._mirage_seen[unit] = 0
+            if unit in self._umbra:
+                self._gear.pop(("umbra_attack", unit), None)
         if self._kill_credits or self._refills_pending:
             self._settle_kills()
 
@@ -1629,6 +1699,10 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.refresh_stats()
 
     def _end_turn(self, i: int, extra: bool = False, kind: str = "", *, followups=False):
+        if not extra and i in self._umbra and self._gear.get(("umbra", i)):
+            self._gear["umbra", i] -= 1
+            if not self._gear["umbra", i]:
+                self._sync_umbra()
         self.emit("turn_end", actor=i, extra=extra, kind=kind)
         if extra:
             self._observe("extra_end", i)

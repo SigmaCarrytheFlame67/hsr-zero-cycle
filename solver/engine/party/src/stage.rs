@@ -295,7 +295,7 @@ impl State {
             }
         }
         for i in SLOTS {
-            self.energy(i, 0., (self.u(i).energy_cap - self.energy[i]).max(0.));
+            self.role(i).refill(self, i);
         }
     }
     pub(super) fn settle_kills(&mut self) {

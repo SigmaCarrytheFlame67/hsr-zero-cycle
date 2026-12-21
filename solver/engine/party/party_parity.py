@@ -26,7 +26,9 @@ from universal_sim import UniversalSim, units_from_payload
 
 CATALOG = json.loads((HERE / "catalog.json").read_text(encoding="utf8"))
 PANELS = {p["char_id"]: p for p in CATALOG["units"]}
-DEBUFFS = ("Figment", "Preemptive Strike", "Exposed", "Full Analysis", "Horror-Struck", "Archer: Quantum Weakness", "An Gal Ta Ki Gal Šè", "Thanatoplum Rebloom", "Gravity imprisonment", "Synthetic Black Hole", "Edge of the Void", "Weightless", "Butterfly Flurry")
+DEBUFFS = ("Figment", "Preemptive Strike", "Exposed", "Full Analysis", "Horror-Struck", "Archer: Quantum Weakness", "An Gal Ta Ki Gal Šè", "Thanatoplum Rebloom", "Gravity imprisonment", "Synthetic Black Hole", "Edge of the Void", "Weightless", "Butterfly Flurry",
+           "Shrined Fire for Mirrored Soul", "Ashveil: Bait DEF Down", "Ashveil: Beware", "Ashveil: All-Type RES Down",
+           *(f"Mirage Fizzle:{i}" for i in range(4)), "Umbra Devourer")
 
 
 class Packets(list):
@@ -60,6 +62,7 @@ def simulate(req, record=True):
     sim = UniversalSim(units, seed=req.get("seed", 1), max_av=math.nextafter(req.get("max_av", 300), math.inf),
                        as_buff=req.get("buff", "banana"), use_tech=tech,
                        tech_starter=req.get("tech_starter", 0), active_dim_slot=dimension, forced_hits=req.get("forced"))
+    sim.all_targets = req.get("all_targets", False)
     sim.record = record
     if record:
         sim.hit_log = Packets(sim)
@@ -115,12 +118,21 @@ def resources(k):
         return dict(amp=k.amp, haste=k.haste, haste_turns=k.haste_turns, nightshade=k.nightshade, night_turns=k.night_turns,
                     ready=k.auto_ready, pending=k.auto_pending, bonus=k.in_bonus, active=k._skill_active, ult_hit=k._ult_hit,
                     marks=[k.marks.get(-10-j) for j in range(5)])
+    if k.cid == "1308":
+        return dict(knots=[k.knots.get(-10-j, 0) for j in range(5)], reserve=k.reserve, thunder=k.thunder,
+                    turns=k.thunder_turns, abyss=k.abyss, in_ult=k.in_ult, target=k._proc_target,
+                    new=k._proc_new, done=k._proc_done)
+    if k.cid == "1504":
+        return dict(bait=k.bait, charges=k.charges, gluttony=k.gluttony, gained=k.gained, turns=k.atk_turns,
+                    pending=k.pending, attacker=k._bait_attacker)
     raise ValueError(k.cid)
 
 
 def equipment(s):
     g = s._gear
-    return dict(navigator=[g.get(("navigator", j), 0) for j in range(4)],
+    return dict(umbra=[g.get(("umbra", j), 0) for j in range(4)],
+                insert=[g.get(("umbra_count", j), 0) for j in range(4)],
+                navigator=[g.get(("navigator", j), 0) for j in range(4)],
                 scholar=[g.get(("scholar", j), False) for j in range(4)],
                 messenger=[g.get(("messenger", j), 0) for j in range(4)],
                 sacred=[[g.get(("sacerdos", j, k), (0, 0)) for k in range(4)] for j in range(4)])
@@ -328,6 +340,41 @@ def examples(modes, first, count):
         check(cmd, traces)
 
 
+def strikers(modes):
+    """Check explicit Rainblade targets, both conditional cones, and independent search."""
+    for ids in (("1308", "1504", "1004", "1217"), ("1308", "1015", "1508", "1306"),
+                ("1504", "1412", "1403", "1509")):
+        orders = list(permutations(ids))
+        trials = []
+        for rank in range(7):
+            for n, req in enumerate(requests(count=24, orders=orders, max_av=420, seed=10011 + rank * 24)):
+                for slot in req["units"]:
+                    slot.update(eidolon=rank)
+                req["all_targets"] = n % 2 == 0
+                trials.append(trace(req))
+        for mode in modes:
+            check(runner(mode), trials)
+
+    cases = (HERE / "examples/strikers.jsonl").read_text(encoding="utf8").splitlines()
+    reqs = [json.loads(line) for line in cases]
+    assert all("path" not in q and "forced" not in q for q in reqs)
+    for mode in modes:
+        cmd = runner(mode)
+        results = batch(cmd, reqs)
+        assert all(r.get("status") == "clear" for r in results)
+        replays = batch(cmd, [dict(q, op="replay", path=r["path"], verify=0)
+                              for q, r in zip(reqs, results)])
+        traces = []
+        for q, result, replay in zip(reqs, results, replays):
+            assert replay["status"] == "clear"
+            compare(result["events"], replay["events"])
+            if q["stage"] == "pompom":
+                traces.append(trace(q, result["path"]))
+            elif any(u["char_id"] == "1308" for u in q["units"]):
+                assert any(event.get("rainblades") for event in replay["events"])
+        check(cmd, traces)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=120, help="Random paths, 0 to skip.")
@@ -337,11 +384,14 @@ def main():
     parser.add_argument("--varied", action="store_true")
     parser.add_argument("--all-teams", action="store_true", help="One slot order per quartet, overriding --count.")
     parser.add_argument("--runner", choices=["native", "wasm", "both"], default="wasm")
+    parser.add_argument("--strikers", action="store_true", help="Check all striker examples, orders and ranks.")
     parser.add_argument("--examples", action="store_true", help="Run searches and verify found paths.")
     parser.add_argument("--first", type=int, default=1001)
     parser.add_argument("--verify", type=int, default=8, help="Held-out trials for each example.")
     args = parser.parse_args()
     modes = ["native", "wasm"] if args.runner == "both" else [args.runner]
+    if args.strikers:
+        strikers(modes)
     if args.examples:
         examples(modes, args.first, args.verify)
     orders = team_orders() if args.all_teams else None

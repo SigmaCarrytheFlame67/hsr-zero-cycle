@@ -568,3 +568,141 @@ fn quantum_force_field_checks_element_before_true_damage() {
     );
     assert_eq!(s.enemy_hp(t), before - 42.);
 }
+
+const STRIKERS: [&str; 4] = ["1308", "1504", "1509", "1217"];
+fn strikers(e: u8, record: bool) -> State {
+    let mut req = request(STRIKERS);
+    req["units"][0]["eidolon"] = json!(e);
+    req["use_tech"] = json!([false, false, false, false]);
+    req["all_targets"] = json!(true);
+    State::new(Config::new(&req).unwrap(), 7, record)
+}
+
+#[test]
+fn dream_rejects_energy_relocates_once_and_skips_gilgamesh_refund() {
+    let mut s = strikers(4, false);
+    assert_eq!(s.energy[0], 5.);
+    assert!(s.has(0, Debuff::ShrinedFire));
+    s.energy(0, 50., 30.);
+    assert_eq!(s.energy[0], 5.);
+    s.emit(Event::TurnStart {
+        actor: 0,
+        extra: false,
+    });
+    assert_eq!(s.energy[0], 6.);
+    s.emit(Event::BeforeAction(Act("skill", 1, -11)));
+    for target in [1, 0, 2] {
+        assert!(s.debuff(1, target, Debuff::Bait, 2, f64::INFINITY));
+    }
+    assert_eq!(s.energy[0], 7.);
+    assert_eq!(numbers(&s, 0)["knots"], json!([7, 0, 0, 0, 0]));
+    s.energy[2] = 0.;
+    let interest = numbers(&s, 2)["interest"].as_u64().unwrap();
+    s.emit(Event::BeforeUltimate(Act("ult", 0, -10)));
+    assert_eq!(s.energy[2], 0.);
+    assert!(numbers(&s, 2)["interest"].as_u64().unwrap() > interest);
+}
+
+#[test]
+fn mirage_is_a_before_hit_mark_once_per_attack_and_target() {
+    let mut s = strikers(0, false);
+    assert_eq!(s.energy[0], 5.);
+    for t in [0, 0, 1, 2, 1] {
+        s.hit(0, t, Hit::new("skill", 0., 0.));
+        assert!(s.has(t, Debuff::Mirage0));
+    }
+    assert_eq!(s.mirage_seen[0], 0b111);
+    assert_eq!(s.energy[0], 6.);
+    s.finish(0, &[0, 1, 2], "skill", true);
+    assert_eq!(s.mirage_seen[0], 0);
+    assert!(s.has(0, Debuff::Mirage0));
+    s.hit(0, 0, Hit::new("skill", 0., 0.));
+    assert_eq!(s.energy[0], 7.);
+    s.enemy_end(0);
+    assert!(!s.has(0, Debuff::Mirage0));
+    assert!(s.has(1, Debuff::Mirage0));
+}
+
+#[test]
+fn rainblades_resolve_explicit_aims_and_defer_mid_ult_break_refill() {
+    let mut s = strikers(0, true);
+    s.role(0).refill(&mut s, 0);
+    let targets = s.role(0).ult_targets(&s, 0);
+    assert_eq!(targets.len(), 27);
+    assert!(targets.contains(&-1102));
+    s.boss.tough = 1.;
+    s.boss.steam = false;
+    for a in &mut s.adds {
+        a.field = false;
+    }
+    s.step(Act("ult", 0, -1102));
+    let row = s
+        .events
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|r| r["action"] == "Ultimate" && r["actor"] == "Acheron")
+        .unwrap();
+    assert_eq!(row["rainblades"], json!([-11, -10, -12]));
+    assert!(s.boss.broken);
+    assert_eq!(s.energy[0], 9.);
+    assert_eq!(numbers(&s, 0)["knots"][0], 9);
+    assert_eq!(numbers(&s, 0)["reserve"], 0);
+}
+
+#[test]
+fn e6_acheron_converts_skill_to_ultimate_and_ignores_weakness() {
+    for e in [5, 6] {
+        let s = strikers(e, false);
+        let q = Query {
+            actor: 0,
+            target: Some(0),
+            tag: "skill",
+            ..Query::panel(0)
+        };
+        let m = s.mods(q);
+        assert_eq!(m.is_ult, e == 6);
+        assert_eq!(m.ignore_weakness, e == 6);
+    }
+}
+
+#[test]
+fn bait_refunds_sp_and_fixed_energy_then_rancor_consumes_a_charge() {
+    let mut s = strikers(0, false);
+    let sp = s.sp;
+    assert_eq!(numbers(&s, 1)["bait"], -10);
+    s.role(1).act(&mut s, 1, Act("skill", 1, -10));
+    assert_eq!(s.sp, sp);
+    assert!(numbers(&s, 1)["gluttony"].as_u64().unwrap() > 0);
+    let charges = numbers(&s, 1)["charges"].as_u64().unwrap();
+    s.energy[1] = 0.;
+    s.finish(0, &[0], "skill", true);
+    assert_eq!(s.energy[1], s.p(1, 4, 6));
+    assert_eq!(numbers(&s, 1)["pending"], true);
+    s.role(1).resolve(&mut s, 1, "rancor", -1);
+    assert_eq!(numbers(&s, 1)["charges"], charges - 1);
+    assert_eq!(numbers(&s, 1)["pending"], false);
+}
+
+#[test]
+fn umbra_expires_and_refreshes_before_the_fourth_follow_up() {
+    let mut s = strikers(0, false);
+    let before = s.mods(Query::panel(1)).atk;
+    assert!(s.has(2, Debuff::Umbra));
+    for _ in 0..3 {
+        s.emit(Event::TurnEnd {
+            actor: 1,
+            extra: false,
+        });
+    }
+    assert!(!s.has(2, Debuff::Umbra));
+    assert!((before - s.mods(Query::panel(1)).atk - 0.40).abs() < 1e-9);
+    for j in 1..=4 {
+        for _ in 0..10 {
+            s.hit(1, 0, Hit::new("fua", 0., 0.));
+            assert_eq!(s.has(0, Debuff::Umbra), j == 4);
+        }
+        s.finish(1, &[0], "fua", false);
+    }
+    assert_eq!(s.mods(Query::panel(1)).atk, before);
+}

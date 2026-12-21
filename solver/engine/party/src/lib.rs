@@ -139,6 +139,7 @@ struct State {
     clocks: [usize; 4],
     sp_cap: i32,
     debuffs: Vec<[u16; Debuff::COUNT]>,
+    mirage_seen: [u32; 4],
     repeating: bool,
     next_segment: Option<&'static str>,
     depth: u8,
@@ -212,6 +213,7 @@ impl State {
             clocks: [NO_ACTOR; 4],
             sp_cap: 5,
             debuffs: vec![[0; Debuff::COUNT]; 5],
+            mirage_seen: [0; 4],
             repeating: false,
             next_segment: None,
             depth: 0,
@@ -240,6 +242,7 @@ impl State {
         s.refresh();
         if s.moc.is_none() {
             s.spawn_adds();
+            s.sync_umbra();
         }
         for i in SLOTS {
             let lc = s.u(i).cone;
@@ -334,7 +337,7 @@ impl State {
         self.with_err(i, base, fixed, extra);
     }
     fn with_err(&mut self, i: usize, base: f64, fixed: f64, extra: f64) {
-        if self.repeating {
+        if self.repeating || !self.role(i).accepts_energy() {
             return;
         }
         let prev = self.energy[i];
@@ -381,6 +384,9 @@ impl State {
         }
     }
     fn label(&self, t: i32) -> String {
+        if t <= -1000 {
+            return self.packed_label(t);
+        }
         if t <= -10 && self.moc.is_some() {
             return self.moc_label((-10 - t) as usize);
         }

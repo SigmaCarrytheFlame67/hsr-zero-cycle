@@ -24,6 +24,7 @@ impl State {
         let typ = hit.elem.unwrap_or(self.u(actor).elem);
         let element = typ.moc_element();
         let tag = hit.tag;
+        let marked = self.apply_mirage(actor, target);
         let mut m = self.mods(Query {
             actor,
             target: Some(target),
@@ -50,12 +51,17 @@ impl State {
         let b = self.board().unwrap();
         let e = &b.enemies()[target];
         let u = self.u(actor);
+        let ult = tag == "ult" || m.is_ult;
         let bonus = match tag {
             "basic" => b.basic_bonus(),
             "skill" => u.cone.skill_dmg,
-            "ult" => u.cone.ult_dmg,
             _ => 0.,
-        };
+        } + if ult { u.cone.ult_dmg } else { 0. }
+            + if marked {
+                u.cone.mirage + if ult { u.cone.mirage_ult } else { 0. }
+            } else {
+                0.
+            };
         let boost = if tag == "break" {
             0.
         } else {

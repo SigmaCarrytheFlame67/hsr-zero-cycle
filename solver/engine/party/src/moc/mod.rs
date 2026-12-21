@@ -199,7 +199,21 @@ impl State {
             if self.debuffs.iter().any(|row| row[aura] != 0) {
                 status[aura] = u16::MAX;
             }
+            // Entering summons inherit persistent enemy-wide debuffs.
+            // These are passive applications, not extra debuffing actions.
+            for key in [
+                Debuff::ShrinedFire,
+                Debuff::Bait,
+                Debuff::Beware,
+                Debuff::AshRes,
+            ] {
+                let j = key as usize;
+                if self.debuffs.iter().any(|row| row[j] != 0) {
+                    status[j] = 999;
+                }
+            }
             self.debuffs.resize(count, status);
+            self.sync_umbra();
         }
     }
     pub(super) fn finish_board(&mut self) {

@@ -5,6 +5,9 @@ use super::*;
 
 #[derive(Clone, Default)]
 pub(super) struct Relics {
+    umbra: [u8; 4],
+    insert: [u8; 4],
+    counted: [bool; 4],
     navigator: [u8; 4],
     scholar: [bool; 4],
     messenger: [u8; 4],
@@ -14,6 +17,7 @@ pub(super) struct Relics {
 impl State {
     pub(super) fn gear_entry(&mut self) {
         for i in SLOTS {
+            self.gear.umbra[i] = self.u(i).cone.umbra_turns as u8;
             match self.u(i).cavern {
                 101 => {
                     self.spend(i, 1, false);
@@ -22,10 +26,35 @@ impl State {
                 _ => {}
             }
         }
+        self.sync_umbra();
+    }
+
+    pub(super) fn sync_umbra(&mut self) {
+        let active = self.gear.umbra.iter().any(|&n| n > 0);
+        for t in 0..self.enemy_count() {
+            self.debuffs[t][Debuff::Umbra as usize] = if active { u16::MAX } else { 0 };
+        }
+    }
+
+    // Equip41 / Ability23056 counts attacks, not individual hits.
+    pub(super) fn umbra_attack(&mut self, i: usize) {
+        if self.gear.counted[i] {
+            return;
+        }
+        self.gear.counted[i] = true;
+        self.gear.insert[i] += 1;
+        let lc = self.u(i).cone;
+        if self.gear.insert[i] >= lc.umbra_count as u8 {
+            self.gear.insert[i] = 0;
+            self.gear.umbra[i] = lc.umbra_turns as u8 + u8::from(self.normal_owner == i);
+            self.sync_umbra();
+        }
     }
 
     pub(super) fn gear_event(&mut self, e: &Event<'_>) {
         match *e {
+            Event::Phase => self.sync_umbra(),
+            Event::Attack { actor, .. } => self.gear.counted[actor] = false,
             Event::TurnStart {
                 actor: i,
                 extra: false,
@@ -36,6 +65,12 @@ impl State {
                 actor: i,
                 extra: false,
             } => {
+                if self.gear.umbra[i] > 0 {
+                    self.gear.umbra[i] -= 1;
+                    if self.gear.umbra[i] == 0 {
+                        self.sync_umbra();
+                    }
+                }
                 self.gear.messenger[i] = self.gear.messenger[i].saturating_sub(1);
                 for (stacks, ttl) in &mut self.gear.sacred[i] {
                     *ttl = ttl.saturating_sub(1);
@@ -92,6 +127,15 @@ impl State {
         let u = self.u(i);
         let speed = self.spd[i];
         if self.cfg.timed_gear {
+            if self.gear.umbra[i] > 0 {
+                m.atk += u.cone.umbra_atk;
+            }
+            if q.target.is_some() {
+                m.vuln += SLOTS
+                    .filter(|&j| self.gear.umbra[j] > 0)
+                    .map(|j| self.u(j).cone.umbra_vuln)
+                    .fold(0., f64::max);
+            }
             if self.gear.messenger[i] > 0 {
                 m.spd += 0.12;
             }
@@ -171,6 +215,6 @@ impl State {
 #[cfg(feature = "parity")]
 impl Relics {
     pub(super) fn snapshot(&self) -> Value {
-        json!({"navigator":self.navigator,"scholar":self.scholar,"messenger":self.messenger,"sacred":self.sacred})
+        json!({"umbra":self.umbra,"insert":self.insert,"navigator":self.navigator,"scholar":self.scholar,"messenger":self.messenger,"sacred":self.sacred})
     }
 }

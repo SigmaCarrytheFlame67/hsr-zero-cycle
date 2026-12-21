@@ -85,8 +85,10 @@ impl Kit for Gilgamesh {
                         (Self::get(s, i).golden + 1).min(s.u(i).rank(6, 2) as u8);
                 }
                 Self::interest(s, i, s.u(i).trace(101, 0));
-                // All registered actors spend their normal full Energy bar.
-                s.energy(i, 0., s.u(i).trace(101, 1) * s.u(a.slot()).energy_cap);
+                // Special gauges grant Interest but spend no normal Energy.
+                if s.role(a.slot()).accepts_energy() {
+                    s.energy(i, 0., s.u(i).trace(101, 1) * s.u(a.slot()).energy_cap);
+                }
             }
             Event::BeforeAction(a) if a.slot() != i && a.0 != "end" => Self::interest(s, i, 1.),
             Event::Attack { actor, tag, .. } if !Self::get(s, i).joint => {

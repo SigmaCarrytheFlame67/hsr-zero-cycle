@@ -3,7 +3,9 @@
 //! service (SP, Energy, hit, heal, etc.) release that borrow so reentrant
 //! effects observe the same branch, including changes made earlier in the hook.
 use super::*;
+mod acheron;
 mod archer;
+mod ashveil;
 mod cerydra;
 mod dhil;
 mod gilgamesh;
@@ -18,7 +20,9 @@ mod tingyun;
 mod tribbie;
 mod welt;
 
+use acheron::Acheron;
 use archer::Archer;
+use ashveil::Ashveil;
 use cerydra::Cerydra;
 use dhil::Dhil;
 use gilgamesh::Gilgamesh;
@@ -50,6 +54,12 @@ trait Kit: Default {
         vec![i as i32]
     }
     fn ult(s: &mut State, i: usize, arg: i32);
+    fn accepts_energy() -> bool {
+        true
+    }
+    fn refill(s: &mut State, i: usize) {
+        s.energy(i, 0., (s.u(i).energy_cap - s.energy[i]).max(0.));
+    }
     fn resolve(_s: &mut State, _i: usize, _key: &str, _arg: i32) {
         unreachable!("unscheduled ability")
     }
@@ -94,6 +104,8 @@ macro_rules! register {
             pub(crate) fn after_entry(self,s:&mut State,i:usize){match self{$(Self::$name=>$name::after_entry(s,i)),+}}
             pub(crate) fn actions(self,s:&State,i:usize,out:&mut Vec<Act>){match self{$(Self::$name=>$name::actions(s,i,out)),+}}
             pub(crate) fn act(self,s:&mut State,i:usize,act:Act){match self{$(Self::$name=>$name::act(s,i,act)),+}}
+            pub(crate) fn accepts_energy(self)->bool{match self{$(Self::$name=>$name::accepts_energy()),+}}
+            pub(crate) fn refill(self,s:&mut State,i:usize){match self{$(Self::$name=>$name::refill(s,i)),+}}
             pub(crate) fn ult_targets(self,s:&State,i:usize)->Vec<i32>{match self{$(Self::$name=>$name::ult_targets(s,i)),+}}
             pub(crate) fn ult(self,s:&mut State,i:usize,arg:i32){match self{$(Self::$name=>$name::ult(s,i,arg)),+}}
             pub(crate) fn resolve(self,s:&mut State,i:usize,key:&str,arg:i32){match self{$(Self::$name=>$name::resolve(s,i,key,arg)),+}}
@@ -130,7 +142,9 @@ register!(
     Saber = "1014",
     Gilgamesh = "1509",
     Cerydra = "1412",
-    Seele = "1102"
+    Seele = "1102",
+    Acheron = "1308",
+    Ashveil = "1504"
 );
 
 /// The enum is the explicit set of event boundaries provided by this host.
@@ -241,6 +255,9 @@ impl State {
             return;
         }
         self.depth += 1;
+        if matches!(ev, Event::Phase) {
+            self.mirage_seen = [0; 4];
+        }
         if self.cfg.timed_gear {
             self.gear_event(&ev);
         }
@@ -277,6 +294,24 @@ impl State {
                 .filter(|&j| self.hp[j] > 0.)
                 .map(|j| Act::new("skill", i, j as i32)),
         );
+    }
+    pub(super) fn rain_label(&self, aims: [Option<usize>; 3]) -> String {
+        aims.into_iter()
+            .flatten()
+            .map(|t| self.label(code(t)))
+            .collect::<Vec<_>>()
+            .join(" → ")
+    }
+    pub(super) fn packed_label(&self, arg: i32) -> String {
+        self.rain_label(Acheron::aims(arg))
+    }
+    pub(super) fn record_rain(&mut self, i: usize) {
+        let aims = Acheron::rain(self, i);
+        let label = self.rain_label(aims);
+        if let Some(row) = self.events.as_mut().and_then(|v| v.last_mut()) {
+            row["rainblades"] = json!(aims.into_iter().flatten().map(code).collect::<Vec<_>>());
+            row["target"] = json!(label);
+        }
     }
     pub(super) fn zone_tech(&self, i: usize) -> bool {
         self.cfg.tech[i] && self.cfg.dimension.is_none_or(|j| j == i)

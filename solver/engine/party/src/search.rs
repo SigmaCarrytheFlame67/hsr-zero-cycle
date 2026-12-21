@@ -235,6 +235,12 @@ fn diagnose(cfg: Rc<Config>, path: &[RawAct], first: u64, count: u64) -> Value {
                     let u = s.u(i);
                     if u.energy_cap <= 0. {
                         "Ultimate unavailable"
+                    } else if !s.role(i).accepts_energy() {
+                        example = format!(
+                            "{} had {:.0} / {:.0} Slashed Dream.",
+                            u.name, s.energy[i], u.energy_cap
+                        );
+                        "Slashed Dream short"
                     } else {
                         example = format!(
                             "{} had {:.3} / {:.0} Energy.",

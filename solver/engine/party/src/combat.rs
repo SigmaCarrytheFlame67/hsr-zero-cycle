@@ -18,9 +18,18 @@ pub(crate) enum Debuff {
     Slow,
     Weightless,
     Butterfly,
+    ShrinedFire,
+    Bait,
+    Beware,
+    AshRes,
+    Mirage0,
+    Mirage1,
+    Mirage2,
+    Mirage3,
+    Umbra,
 }
 impl Debuff {
-    pub const COUNT: usize = 13;
+    pub const COUNT: usize = 22;
 }
 
 #[derive(Default)]
@@ -48,6 +57,7 @@ pub(crate) struct Mods {
     pub energy_regen: f64,
     pub wbe: f64,
     pub ignore_weakness: bool,
+    pub is_ult: bool,
     pub mult: f64,
     pub flat: f64,
     pub force_crit: bool,
@@ -102,6 +112,28 @@ fn def_mult(ignore: f64) -> f64 {
     1000. / (1000. + 1100. * (1. - ignore).max(0.))
 }
 impl State {
+    pub(super) fn debuff_count(&self, t: usize) -> usize {
+        self.debuffs
+            .get(t)
+            .map_or(0, |row| row.iter().filter(|&&v| v > 0).count())
+    }
+    /// Ability23024 applies a one-turn mark before the damage calculation.
+    /// OnAfterAttack clears the per-target lock only, never the mark.
+    pub(super) fn apply_mirage(&mut self, i: usize, t: usize) -> bool {
+        if self.u(i).cone.mirage <= 0. {
+            return false;
+        }
+        let key = [
+            Debuff::Mirage0,
+            Debuff::Mirage1,
+            Debuff::Mirage2,
+            Debuff::Mirage3,
+        ][i];
+        if self.mirage_seen[i] & (1 << t) == 0 && self.debuff(i, t, key, 1, f64::INFINITY) {
+            self.mirage_seen[i] |= 1 << t;
+        }
+        self.has(t, key)
+    }
     pub(super) fn has(&self, t: usize, debuff: Debuff) -> bool {
         self.debuffs
             .get(t)
@@ -277,6 +309,9 @@ impl State {
         if !self.alive(t) {
             return;
         }
+        if h.tag == "fua" && self.u(i).cone.umbra_count > 0. {
+            self.umbra_attack(i);
+        }
         if self.moc.is_some() {
             self.moc_hit(i, t, h);
             return;
@@ -313,6 +348,7 @@ impl State {
                 0.9,
             )
         };
+        let marked = self.apply_mirage(i, t);
         let mut m = self.mods(Query {
             actor: i,
             target: Some(t),
@@ -340,6 +376,7 @@ impl State {
         if h.tag == "skill" {
             vuln += 0.25;
         }
+        let ult = h.tag == "ult" || m.is_ult;
         let mut boost = u.bonus
             + u.cone.dmg_bonus
             + self.cfg.lc_dmg
@@ -348,8 +385,13 @@ impl State {
             } else {
                 0.
             }
-            + if h.tag == "ult" { u.cone.ult_dmg } else { 0. }
-            + if self.cfg.buff == Buff::Banana && matches!(h.tag, "ult" | "skill") {
+            + if ult { u.cone.ult_dmg } else { 0. }
+            + if marked {
+                u.cone.mirage + if ult { u.cone.mirage_ult } else { 0. }
+            } else {
+                0.
+            }
+            + if self.cfg.buff == Buff::Banana && (ult || h.tag == "skill") {
                 0.50
             } else {
                 0.
@@ -422,6 +464,7 @@ impl State {
             tag,
             spent,
         });
+        self.mirage_seen[i] = 0;
         self.settle_kills();
         if self.moc.is_some() {
             self.on_board(|b| b.after_attack(i, targets, tag));
