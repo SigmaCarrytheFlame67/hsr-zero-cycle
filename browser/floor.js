@@ -33,7 +33,11 @@ function openSide(stage, partner=false){
       search(false);return;
     }
     const team=otherPreset(last.job);
-    if(team){setPreset(stage,team);return}
+    if(team){
+      const next=setupFor(db,stage,team);
+      floorSettings(next.job,last.job);
+      config=next;changed();renderForm();search(false);return;
+    }
   }
   setPreset(stage);
 }
@@ -94,7 +98,7 @@ function floorComparison(){
   const summary=report?fmt(count)+" compatible "+(count===1?"pair":"pairs"):"Compare Floor 12 teams";
   const intro=options?"Keep this result and try compatible partners, or search six presets per side.":"Search six preset teams per side.";
   return `<details id="floor-options"><summary>${summary} ${icon("chevron")}</summary>
-    <p>${intro} Each new search uses the preset builds, 32 planning seeds and 2,000 fresh replays for a clear.</p>
+    <p>${intro} New searches keep your off-team passive switches and elite Energy setting. Each preset gets 32 planning seeds and 2,000 fresh replays for a clear.</p>
     ${actions}
     <div id="pair-output" aria-live="polite">${report?pairRows(report):""}</div>
   </details>`;
@@ -135,7 +139,7 @@ function scanFloor(lock){
   const anchor=last.job.stage;
   const other=stages[anchor].other;
   const sides=stages[anchor].label.startsWith("12-1")?[anchor,other]:[other,anchor];
-  const setups=floorSetups(db,anchor,lock?last:null);
+  const setups=floorSetups(db,anchor,lock?last:null,last.job);
   if(!setups.length)return;
   const previous=floorReports.get(last);
   if(previous&&previous.locked===lock&&(!lock||previous.records[0]===last)){

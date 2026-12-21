@@ -1,6 +1,6 @@
 # Reorderable parties on Floor 12
 
-Pick four different characters from the [14-kit party catalog](catalog.json) and choose one side of [4.7 Memory of Chaos](../../../docs/moc/STAGES_47.md). A modeled zero cycle requires **both waves to finish before 150 AV each**. The second wave gets a fresh clock. Clearing a boss HP bar keeps that wave’s clock running.
+Pick four different characters from the [16-kit party catalog](catalog.json) and choose one side of [4.7 Memory of Chaos](../../../docs/moc/STAGES_47.md). A modeled zero cycle requires **both waves to finish before 150 AV each**. The second wave gets a fresh clock. Clearing a boss HP bar keeps that wave’s clock running.
 
 ## Try a search
 
@@ -52,7 +52,7 @@ The [party controls](README.md#controls) apply with the following changes.
 | `elite_energy` | Elite defeat reward of 10 or 15 base Energy. The default is 15. |
 | `trace` | Add live formation IDs, gauges, hit packets and Energy changes to the compact events. A packet can show separate HP loss, shield loss, Break damage and recorded damage. |
 
-The 1036 sides grant 5 Punchline per Ultimate. The two 1037 sides grant 50% Basic ATK damage. The neutral Aha clock is inactive at zero Punchline. None of the 14 kits generates Punchline independently here.
+The 1036 sides grant 5 Punchline per Ultimate. The two 1037 sides grant 50% Basic ATK damage. The neutral Aha clock is inactive at zero Punchline. None of the 16 kits generates Punchline independently here.
 
 **Welt’s Dimension.** When selected, Gravitational Imprisonment rolls separately for each enemy at the start of each wave. Its 100% base chance uses Welt’s Effect Hit Rate and each target’s Effect RES and Imprisonment RES. A successful roll delays the enemy by 20% and lowers its SPD by 10% for one turn. The 30 Energy trace triggers once per battle. A new boss HP bar never restarts the Dimension.
 

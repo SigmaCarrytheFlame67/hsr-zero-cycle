@@ -68,6 +68,7 @@ jobs:
           cargo build --manifest-path solver/engine/party/Cargo.toml --locked --release --target wasm32-unknown-unknown --example party_wasm --features parity
           python -B solver/engine/party/party_parity.py --runner wasm --examples --count 0 --verify 25
           python -B solver/engine/party/party_parity.py --runner wasm --varied --count 100
+          python -B solver/engine/party/party_parity.py --runner wasm --strikers --count 0
       - run: node browser/check.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

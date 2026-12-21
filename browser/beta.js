@@ -52,7 +52,7 @@ function renderForm() {
   $("stage").disabled=as;
   $("team-select").innerHTML=field("team","Team preset",teamOptions(j.stage),j.team);
   if(j.team==="party"){
-    const options=Object.fromEntries(Object.entries(startingTeams).map(([id,[name]])=>[id,name]));
+    const options=Object.fromEntries(Object.entries(startersFor(j.stage)).map(([id,[name]])=>[id,name]));
     $("team-select").insertAdjacentHTML("beforeend",field("party-example","Load a sample lineup",{"":"Choose a lineup…",...options},""));
   }
   renderGear();
@@ -89,21 +89,30 @@ function renderForm() {
     }
     if(j.team==="waveflair")settings+=field("active_dim_slot","Active Dimension",{2:"The Dahlia",3:"Aeon ★ Aha"},j.active_dim_slot);
     settings+=`<h4>Techniques</h4><div class="pair">${names.map((n,i)=>toggle("tech"+i,shortName(n),j.use_tech[i])).join("")}</div>`;
-    settings+='<h4>Global passives</h4>';
-    const hasAha=j.units.some(u=>u.char_id==="1511");
-    const hasSw=j.team==="silver-wolf";
-    settings+=toggle("global_castorice","Castorice",j.global_castorice);
-    if(j.team==="party"&&as)settings+='<p class="hint">Silver Wolf and Aha have no modeled effect with these characters on this stage.</p>';
-    const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team)||!as;
-    if(supportsGlobals)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
-    if(supportsGlobals||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
-    if (!hasAha&&j.global_aha&&supportsGlobals) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
+    if(j.team==="party"&&j.units.some(u=>u.char_id==="1308")){
+      settings+=toggle("all_targets","Explore all Rainblade targets",j.all_targets);
+      settings+='<p class="hint">After the first hit, Acheron normally favors the most Crimson Knots. Trying every three-hit sequence can slow the search.</p>';
+    }
     if(["silver-wolf","nova"].includes(j.team))settings+=toggle("all_targets","Explore more target combinations",j.all_targets);
   }else{
     settings+=toggle("max_traces","Max traces",j.max_traces);
     settings+=toggle("finish_assists","Use remaining assists",j.finish_assists);
     if(j.stage==="hoolay")settings+=toggle("avoid_rage","Avoid Moon Rage",j.avoid_rage);
   }
+  if(j.stage==="hoolay"&&j.team===moa){
+    settings+=toggle("shared_shadow","Roll Imprisonment on Shadow attacks",j.shared_shadow);
+    settings+='<p class="hint">'+(j.shared_shadow?"Uses the common Decaying Shadow model. Control rolls can change later targets.":"Uses the archived Hoolay model. Decaying Shadow does not roll Imprisonment.")+'</p>';
+  }
+  settings+='<h4>Global passives</h4>';
+  const hasAha=j.units.some(u=>u.char_id==="1511");
+  const hasSw=j.team==="silver-wolf";
+  settings+=toggle("global_castorice","Castorice",j.global_castorice);
+  if(j.team==="party"&&as)settings+='<p class="hint">Silver Wolf and Aha have no modeled effect with these characters on this stage.</p>';
+  const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team)||!as;
+  if(supportsGlobals)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
+  if(j.team===moa&&!j.shared_shadow)settings+='<p class="hint">This model has no supported control trigger for Silver Wolf.</p>';
+  if(supportsGlobals||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
+  if (!hasAha&&j.global_aha&&supportsGlobals) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
   $("settings").innerHTML=settings;
 }
 
@@ -169,7 +178,7 @@ function changeSetting(e) {
   else if(id==="buff") j.buff=value;
   else if(el.type==="checkbox"||["max_av","width","tech_starter","nemesis","active_dim_slot","global_aha_base_spd","elite_energy"].includes(id)){
     j[id]=el.type==="checkbox"?value:Number(value);
-    if(id==="global_aha"||id==="max_traces")renderForm();
+    if(["global_aha","max_traces","shared_shadow"].includes(id))renderForm();
   }else return;
   changed();
 }

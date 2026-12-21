@@ -27,7 +27,7 @@ const teams = {
   "silver-wolf":"Silver Wolf LV.999 · Elation",
   nova:"Himeko Nova · March 7th",
   waveflair:"Aventurine · Waveflair",
-  party:"Build a team · 14 characters",
+  party:"Build a team · 16 characters",
 };
 function teamOptions(stage) {
   if(stage==="pompom")return teams;
@@ -68,6 +68,7 @@ function putMember(config,slot,panel) {
     }else if(from<0&&dim===slot)j.active_dim_slot=-1;
   }
   j.units[slot]=panel;
+  if(j.team==="party"&&!j.units.some(u=>u.char_id==="1308"))delete j.all_targets;
 }
 function gearDefaults(){
   return {mode:"fixed",active:[true,true,true,true],max_subs:40,initial_substats:4,substat_tier:1,speed_tier:-1,compare_eagle:false};
@@ -94,7 +95,9 @@ function setupFor(catalog,stage="pompom",team,gear) {
     const units=structuredClone(catalog.moc[gear]);
     units[0].eidolon=preset.eidolon;
     const job={stage,team,units,gear,elite_energy:15,width:preset.width,max_traces:true,
-      finish_assists:true,avoid_rage:true};
+      finish_assists:true,avoid_rage:true,global_castorice:false,
+      global_sw:false,global_aha:false,global_aha_base_spd:94};
+    if(stage==="hoolay")job.shared_shadow=false;
     if(stage==="swarm-nightmare")job.nemesis=0;
     return {job,first:1,attempts:32,trials:2000,goal:"repeat"};
   }
@@ -125,6 +128,8 @@ function setupFor(catalog,stage="pompom",team,gear) {
 const startingTeams={
   archer:["Archer · Rin, Tribbie, Sparkle",["1015","1508","1403","1306"],300],
   boots:["Archer · build four SPD boots",["1015","1508","1403","1306"],300],
+  acheron:["Archer · Rin, Acheron, Huohuo",["1015","1508","1308","1217"],800],
+  ashveil:["Archer · Rin, Ashveil, Huohuo",["1015","1508","1504","1217"],500],
   welt:["Archer · Rin, Tribbie, Welt",["1015","1508","1403","1004"],350],
   ruan:["Archer · Rin, Ruan Mei, Huohuo",["1015","1508","1303","1217"],500],
   cerydra:["Archer · Rin, Cerydra, Huohuo",["1015","1508","1412","1217"],600],
@@ -133,14 +138,28 @@ const startingTeams={
   pela:["Archer · Rin, Pela, Huohuo",["1015","1508","1106","1217"],650],
   tingyun:["Archer · Rin, Tingyun, Huohuo",["1015","1508","1202","1217"],650]
 };
+function startersFor(stage){
+  if(stage!=="lance-of-fury")return startingTeams;
+  return {...startingTeams,
+    acheron:["Archer · Rin, Sparkle, Acheron",["1015","1508","1306","1308"]],
+    ashveil:["Ashveil · Archer, Rin, Sparkle",["1504","1015","1508","1306"]]};
+}
 function starterSetup(db,stage,id){
   const c=setupFor(db,stage,"party");
-  if(!Object.hasOwn(startingTeams,id))return c;
-  const [,ids,limit]=startingTeams[id];
+  const available=startersFor(stage);
+  if(!Object.hasOwn(available,id))return c;
+  const [,ids,limit]=available[id];
   c.job.units=ids.map(key=>partner(db,key));
   if(stage==="pompom"){
     c.job.max_av=limit;
     if(id!=="archer"){c.job.width=12;c.attempts=8;}
+  }
+  if(id==="acheron"||id==="ashveil"){
+    if(stage==="pompom")c.job.width=15;
+    if(stage==="lance-of-fury"){
+      c.job.width=id==="acheron"?20:12;
+      if(id==="acheron")c.job.units.forEach((u,i)=>u.eidolon=[2,2,2,1][i]);
+    }
   }
   if(id==="boots"){
     c.gear.mode="target";
@@ -155,7 +174,17 @@ function starterSetup(db,stage,id){
 }
 // Both sides use the very same planning, selection and reporting blocks.
 // Each team needs just one search even when several partners are compatible.
-function floorSetups(db,stage,anchor=null){
+function floorSettings(job,from){
+  // An on-team character has their own passive automatically. Only carry
+  // account switches a player chose, never infer their other characters.
+  if(from){
+    for(const key of ["global_castorice","global_sw","global_aha","global_aha_base_spd","shared_shadow","elite_energy"]){
+      if(Object.hasOwn(job,key)&&Object.hasOwn(from,key))job[key]=from[key];
+    }
+  }
+  return job;
+}
+function floorSetups(db,stage,anchor=null,settings=anchor?.job){
   const s=stages[stage];
   if(!s?.other)throw new Error("Select a Floor 12 encounter.");
   if(anchor&&anchor.job.stage!==stage)throw new Error("A locked team belongs to the selected side.");
@@ -165,6 +194,7 @@ function floorSetups(db,stage,anchor=null){
     for(const team of Object.keys(teamOptions(key))){
       const c=setupFor(db,key,team);
       if(anchor&&overlap(anchor.job,c.job).length)continue;
+      floorSettings(c.job,settings);
       c.first=1;c.attempts=32;c.goal="repeat";c.trials=2000;
       jobs.push(c);
     }
@@ -192,4 +222,4 @@ function compatiblePairs(stage,records){
   // Fresh replay rates are displayed only. They never choose a pair.
   return results.sort((a,b)=>b.score-a.score||b.sum-a.sum||a.cost-b.cost||a.worst-b.worst);
 }
-if(typeof module==="object")module.exports={setupFor,starterSetup,startingTeams,dimensionSlots,floorSetups,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
+if(typeof module==="object")module.exports={setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};

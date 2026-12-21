@@ -86,9 +86,16 @@ function fightNotes() {
   const tech=setup.use_tech?setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", "):"";
   const entry=setup.use_tech?
     `<p><b>Initiate with ${escapeText(shortName(nameOf(setup.units[setup.tech_starter])))}.</b> Techniques · ${escapeText(tech||"None")}.</p>`:"";
+  const account=[setup.global_castorice?"Castorice":null,
+    setup.team==="silver-wolf"?"Silver Wolf (on team)":setup.global_sw?"Silver Wolf":null,
+    setup.units.some(u=>u.char_id==="1511")?"Aha (on team)":setup.global_aha?"Aha ("+setup.global_aha_base_spd+" base SPD)":null
+  ].filter(Boolean);
+  const shadow=setup.stage==="hoolay"&&setup.team===moa?
+    `<p>Decaying Shadow · ${setup.shared_shadow?"Imprisonment rolls on":"archived attacks without Imprisonment"}</p>`:"";
   const opening=as?"":`<p>Floor 12 · Rotation ${stages[setup.stage].rotation}. Each wave starts with 150 AV. ${escapeText(r.encounter?.turbulence||"")}</p>`;
   return `<details class="panel inspect"><summary>${icon("target")}<b>Setup &amp; model notes</b>${icon("chevron")}</summary>
-  <div class="inner">${opening}${entry}
+  <div class="inner">${opening}${entry}${shadow}
+  <p>Global passives · ${escapeText(account.join(", ")||"None enabled")}</p>
   <p>${setup.units.map(u=>escapeText(shortName(nameOf(u)))+" E"+u.eidolon+"S"+u.superimposition).join(" · ")}</p>
   ${(r.notes||[]).map(n=>`<p>${escapeText(n)}</p>`).join("")}
   <p>${as?"Fixed SPD refers to the displayed panel. Buffs and action advances change the actual turn order.":"Each side is tested independently. A complete floor needs two non-overlapping teams."}</p>
@@ -114,11 +121,28 @@ function detailFor(r,idx,units) {
   if(e.refund)tags.push(`Overflow refund +${fmt(e.refund,2)} Energy`);
   if(e.break)tags.push("Weakness Break");
   if(e.boost)tags.push("Party Trick ready");
+  if(e.firewall?.some(Boolean))tags.push("Firewall · "+units.filter((u,i)=>e.firewall[i]).map(u=>shortName(nameOf(u))).join(", "));
+  e.moon_cocoon?.forEach((left,i)=>{
+    if(left)tags.push(shortName(nameOf(units[i]))+" · Mooncocoon · "+left+" normal turn"+(left>1?"s":"")+" left");
+  });
+  if(e.rainblades?.length)tags.push("Rainblade order · "+e.target);
+  for(const counters of e.resources||[]){
+    if(counters?.knots){
+      const knots=counters.knots.flatMap((v,i)=>v?["#"+(i+1)+" ×"+v]:[]);
+      tags.push("Acheron · Crimson Knot "+(knots.join(", ")||"none")+" · "+counters.reserve+" in reserve · Thunder Core "+counters.thunder);
+    }
+    if(counters?.gluttony!=null){
+      const bait=counters.bait==null?"none":"#"+(-9-counters.bait);
+      tags.push("Ashveil · Bait "+bait+" · "+counters.charges+" Charges · "+counters.gluttony+" Gluttony ("+counters.gained+" gained)"+(counters.pending?" · Rancor queued":""));
+    }
+  }
   return `<div class="step-info">
     <div class="numbers">${numbers}</div>
     ${Array.isArray(e.energy)?`<div class="energies">${units.map((u,i)=>{
-      const resource=u.char_id==="1511"&&e.wish!==undefined?e.wish+" Wish":fmt(e.energy[i],2)+" Energy";
-      return `<div><small>${escapeText(shortName(nameOf(u)))}</small><b>${resource}</b>${e.cb?`<small>${fmt(e.cb[i],2)} CB</small>`:""}</div>`;
+      const resource=u.char_id==="1511"&&e.wish!==undefined?e.wish+" Wish":
+        u.char_id==="1308"?fmt(e.energy[i],2)+" / 9 Dream":fmt(e.energy[i],2)+" Energy";
+      const health=e.party_hp?.[i]??e.health?.[i];
+      return `<div><small>${escapeText(shortName(nameOf(u)))}</small><b>${resource}</b>${Number.isFinite(health)?`<small>${fmt(health,1)} HP</small>`:""}${e.cb?`<small>${fmt(e.cb[i],2)} CB</small>`:""}</div>`;
     }).join("")}</div>`:""}
     ${tags.map(t=>`<p>${escapeText(t)}</p>`).join("")}
     ${eventInspection(r,idx,units)}

@@ -39,7 +39,7 @@ function setupCodec(db,profiles) {
       if(j.stage==="pompom"&&["banana","magic","empire","auto"].includes(j.buff))fresh.job.buff=j.buff;
       if(Array.isArray(j.use_tech)&&j.use_tech.length===4&&j.use_tech.every(v=>typeof v==="boolean"))fresh.job.use_tech=j.use_tech;
       if(j.stage==="pompom"&&Array.isArray(j.forced)&&[0,1,2,3].includes(j.forced[0]))fresh.job.forced=[j.forced[0]];
-      if(["silver-wolf","nova"].includes(j.team)&&j.all_targets===true)fresh.job.all_targets=true;
+      if((["silver-wolf","nova"].includes(j.team)||j.team==="party"&&fresh.job.units.some(u=>u.char_id==="1308"))&&typeof j.all_targets==="boolean")fresh.job.all_targets=j.all_targets;
       const g=saved.gear;
       if(g&&Object.hasOwn(gearModes,g.mode)){
         fresh.gear.mode=g.mode;
@@ -96,9 +96,9 @@ function setupCodec(db,profiles) {
       options(j.elite_energy,[10,15]);
       if(j.stage==="swarm-nightmare")bounded(j.nemesis,0,3);
     }
+    options(j.global_aha_base_spd,[94,106,108,110,112,114]);
     if(j.team!==moa){
       bounded(j.tech_starter,0,3);
-      options(j.global_aha_base_spd,[94,106,108,110,112,114]);
       if(j.team==="waveflair")options(j.active_dim_slot,[2,3]);
       if(j.team==="party")options(j.active_dim_slot,[-1,...dimensionSlots(db,j)]);
       bounded(c.gear.max_subs,0,54);

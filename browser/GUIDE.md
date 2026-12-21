@@ -33,11 +33,13 @@ The second test only adjusts passes after a command is unavailable. It can wait 
 | Run search | Searches again with your edits. An old result is marked when your setup changes. |
 | Stop search | Terminates the worker. It leaves the last finished result available. |
 
-### Build a team from 14 characters
+### Build a team from 16 characters
 
 Open [Build a team](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party) or select it under **Team preset**. It starts with Archer, Rin, Tribbie and Sparkle. Open any slot, pick a character and choose **Apply build**. Choosing a current teammate swaps their positions and builds. Initiator and forced-hit settings refer to positions. Check them again after reordering.
 
 Choose **Load a sample lineup** for a new starting point. The [SPD boots example](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party&example=boots) uses **Build relics**, 40 useful rolls per character, four starting lines and targets of 161, 161, 132 and 175 SPD. Check **Generated builds** for the actual speeds and individual roll tiers. The samples only choose characters, builds and search settings. The worker still starts at battle entry.
+
+Try [Ashveil on Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party&example=ashveil) or [Acheron on Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party&example=acheron). With the sample builds and search budgets, each found a zero cycle that repeated just **once in 2,000 fresh trials**. Expand an input to see Slashed Dream, Crimson Knot, Bait, Charges and Gluttony where applicable. The three Rainblade targets appear in play order. **Explore all Rainblade targets** considers up to 125 combinations against five enemies. This can take much longer. Read the [kit notes](../solver/engine/party/STRIKERS.md) for the targeting rules and remaining assumptions.
 
 Welt and Gilgamesh both have Dimension techniques. Open **Search settings** and use **Active Dimension** to choose one. Auto takes the first enabled Dimension in slot order. Swapping characters moves their technique and relic switches with them.
 
@@ -47,7 +49,7 @@ Long scripted repeats can be very rare. The default Archer opener needs Tribbie 
 
 ### Try both sides of Floor 12
 
-The same 14-character builder works on any side. Try [Lance of Fury with Gilgamesh and Saber](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party). Check the displayed ranks. The custom Yabuli starter uses E6 Archer and E6 Rin and succeeds rarely. The ordinary Yabuli preset uses the Evanescia team.
+The same 16-character builder works on any side. Try [Lance of Fury with Gilgamesh and Saber](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party). Check the displayed ranks. The custom Yabuli starter uses E6 Archer and E6 Rin and succeeds rarely. The ordinary Yabuli preset uses the Evanescia team.
 
 Start on [Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay) or [Swarm Nightmare](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare). Click **Run 12-2** below the result to search the other side of the same rotation. **View 12-1** switches back. Each side keeps its latest run in the tab.
 
@@ -67,6 +69,10 @@ Try [Silver Wolf with Sparxie](https://sigmacarrytheflame67.github.io/hsr-zero-c
 [The Evanescia team](../solver/engine/pompom/MOC.md) deals full Elation damage to Yabuli’s barrier. Ordinary damage is reduced there. The Himeko Nova team can fall short of the second bar. The shield, enemy AI and several action priorities remain experimental. Share copies both setups when there’s a valid pair. On a shared link, press the other side’s Run button to search it too.
 
 ## Builds and relics
+
+For Himeko Nova with Welt, **Roll Imprisonment on Shadow attacks** uses the common Decaying Shadow script on Hoolay. Leave it off to reproduce the archived model. Silver Wolf’s protection begins after the first successful control. The original delay still applies. Castorice can rescue the team once across both waves. Aha’s off-team speed setting changes the neutral clock only when the stage supplies Punchline. See [account passive examples](../solver/engine/hoolay/GLOBALS.md).
+
+**Compare all presets** and **Keep this team** carry over the active result’s off-team switches and elite Energy value to new searches. Characters in a team always supply their own modeled passives. Open **Setup & model notes** to check the switches used for a result.
 
 Click a character to edit eidolons, the equipped Light Cone where available, its rank and exact SPD. Each preset starts with the listed equipment. Himeko Nova with Welt uses one of two equipment sets and supports a max-traces toggle. The other teams use max traces and offer four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
 

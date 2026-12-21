@@ -153,8 +153,8 @@ assert.match(partyAudit.failures[0].example,/Tribbie had 114.131/);
 const partyPreview=plan({task:"preview",job:cfg.job,gear:cfg.gear});
 assert.equal(partyPreview.builds.flatMap(b=>b.pieces).length,24);
 assert.equal(run({op:"search",...cfg.job,units:partyPreview.units,width:2}).error,undefined);
-assert.equal(db.party.units.length,14);
-console.log("14-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
+assert.equal(db.party.units.length,16);
+console.log("16-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
 const {parseShared,serializeSetup}=require("./setups.js")(db,require("./profiles.js"));
 function roundtrip(c) {
   const raw=serializeSetup(c);
@@ -223,6 +223,31 @@ assert.equal(restoreRare.result.av,unusual.av);
 const moreRare=plan({task:"verify",job:restoreRare.job,path:restoreRare.result.path,first:533,count:10000});
 assert.deepEqual(moreRare.wins,[1348,1491,1700,2158,4097,7997,10456]);
 console.log("Investment comparison · 11 rank reductions and 35 useful rolls per character · 7/10000");
+for(const id of ["acheron","ashveil"]){
+  for(const stage of ["pompom","lance-of-fury"]){
+    const config=starterSetup(db,stage,id);
+    roundtrip(config);
+    const {result}=plan({task:"plan",...config});
+    assert.equal(result.status,"clear",stage+" "+id);
+    const report=plan({task:"preview",job:config.job,gear:config.gear});
+    assert.equal(report.builds.flatMap(b=>b.pieces).length,24);
+    if(stage==="lance-of-fury"){
+      assert.equal(result.verification.clears,1);
+      assert.equal(result.verification.count,2000);
+      assert.equal(result.waves.length,2);
+      assert(result.waves.every(av=>av<150));
+    }
+    if(id==="acheron"){
+      assert(result.events.some(e=>e.rainblades?.length===3&&e.target.includes("→")));
+      const i=config.job.units.findIndex(u=>u.char_id==="1308");
+      assert(result.events.every(e=>e.energy[i]<=9));
+      config.job.all_targets=true;roundtrip(config);
+      putMember(config,i,partner(db,"1106"));
+      assert(!Object.hasOwn(config.job,"all_targets"));
+      roundtrip(config);
+    }else assert(result.events.some(e=>e.resources?.some(k=>k?.gluttony>0)));
+  }
+}
 const edits=structuredClone(cfg);
 edits.job.use_tech[3]=false;
 edits.gear.active[3]=false;
@@ -259,6 +284,25 @@ for(const mutate of [x=>x.units[0].char_id=x.units[2].char_id,x=>x.units[0].cone
     assert.equal(activations.length,enabled?1:0);
     if(enabled)assert.equal(activations[0],hit);
   }
+}
+{
+  const c=setupFor(db,"hoolay","nova-moc");
+  Object.assign(c.job,{global_aha:true,global_castorice:true,global_sw:true,
+    global_aha_base_spd:106,shared_shadow:true,width:24});
+  roundtrip(c);
+  const r=run({...c.job,op:"search",seed:16,verify:1000,first:1001});
+  assert.equal(r.status,"clear");
+  assert.equal(r.verification.clears,1);
+  assert(r.events.some(e=>e.action.includes("Castorice saves Welt")));
+  assert.equal(r.globals.instant_spd,106);
+  for(const [disabled,expected] of [["global_aha","Cycle expired"],["global_castorice","Ally defeated"],["global_sw","Both waves cleared"]]){
+    const repeat=run({...c.job,op:"replay",seed:16,path:r.path,[disabled]:false});
+    assert.equal(repeat.stop||repeat.reason,expected);
+  }
+  const control=run({...c.job,op:"search",width:1,seed:2,global_aha:false});
+  const original=control.events.findIndex(e=>e.action.includes("Imprisonment delays Trailblazer"));
+  const protect=control.events.findIndex(e=>e.action.includes("Silver Wolf blocks subsequent control"));
+  assert(original>=0&&protect>original&&control.events[original].av===control.events[protect].av);
 }
 const featured=run({op:"cones",team:"silver-wolf",stage:"pompom"});
 assert.deepEqual(db.supported_cones,featured.supported);
@@ -334,6 +378,11 @@ for(const stage of ["hoolay","swarm-nightmare"]){
   const all=floorSetups(db,stage);
   assert.equal(all.length,12);
   assert(all.every(c=>c.goal==="repeat"&&c.attempts===32&&c.first===1&&c.trials===2000));
+  const account={global_aha:true,global_aha_base_spd:108,global_sw:true,global_castorice:true,elite_energy:10};
+  for(const c of floorSetups(db,stage,null,account)){
+    for(const [k,v] of Object.entries(account))assert.equal(c.job[k],v);
+    roundtrip(c);
+  }
   const combos=compatiblePairs(other,checkedTeams);
   assert(combos.length>1);
   for(const {pair:[a,b]} of combos){
