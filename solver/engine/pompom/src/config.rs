@@ -173,6 +173,11 @@ impl Config {
     pub fn new(req: &Value) -> Result<Self, String> {
         let d = data();
         let raw: [Panel; 4] = read(req, "units", d.units.clone())?;
+        // Legacy fixed panels omitted these stats. In a displayed percentage
+        // panel an explicitly typed zero is a real value, just like a generated zero.
+        let entered = |i: usize, key: &str| {
+            raw[i].generated || (raw[i].percent_points && req["units"][i][key].is_number())
+        };
         let key = req.get("stage").and_then(Value::as_str).unwrap_or("pompom");
         let stage = if key == "pompom" {
             None
@@ -254,7 +259,7 @@ impl Config {
             let c = &d.cones[&r.cone_id][r.superimposition - 1];
             let lc = r.cone_id.parse().unwrap();
             let (base_atk, base_def) = moc::base_stats(i, lc);
-            let res = if r.res == 0. && !r.generated {
+            let res = if r.res == 0. && !entered(i, "res") {
                 // Old fixed panels omitted RES. Include Pearl's trace and
                 // Broken Keel itself, without inventing relic substats.
                 0.10 * f64::from(i == P) + 0.10 * f64::from(r.planar_id == "310")
@@ -302,7 +307,7 @@ impl Config {
                 ehr: r.ehr / 100.,
                 res,
                 dmg: frac(r.dmg_bonus, 2.) + penacony,
-                heal: if r.generated {
+                heal: if entered(i, "healing") {
                     r.healing / 100.
                 } else {
                     k.healing
@@ -350,7 +355,10 @@ impl Config {
             keel: 0.10
                 * raw
                     .iter()
-                    .filter(|r| r.planar_id == "310" && (!r.generated || r.res >= 30. - 1e-6))
+                    .enumerate()
+                    .filter(|(i, r)| {
+                        r.planar_id == "310" && (!entered(*i, "res") || r.res >= 30. - 1e-6)
+                    })
                     .count() as f64,
             starter: number(req, "tech_starter", 0, 0, 3)?,
             castorice: read(req, "global_castorice", false)?,
@@ -358,4 +366,23 @@ impl Config {
             converging: count("326") > 0.,
         })
     }
+}
+
+#[test]
+fn explicit_effect_res_and_healing_on_displayed_panels() {
+    let data: Value = serde_json::from_str(include_str!("data.json")).unwrap();
+    let mut req = json!({"units":data["units"]});
+    req["units"][P]["percent_points"] = json!(true);
+    req["units"][P]["planar_id"] = json!("310");
+    let legacy = Config::new(&req).unwrap();
+    req["units"][P]["res"] = json!(0.);
+    req["units"][P]["healing"] = json!(34.56);
+    let zero = Config::new(&req).unwrap();
+    assert_eq!(zero.u[P].res, 0.);
+    assert!((zero.u[P].heal - 0.3456).abs() < 1e-9);
+    assert!((legacy.keel - zero.keel - 0.1).abs() < 1e-9);
+    req["units"][P]["res"] = json!(29.99);
+    assert_eq!(Config::new(&req).unwrap().keel, zero.keel);
+    req["units"][P]["res"] = json!(30.);
+    assert_eq!(Config::new(&req).unwrap().keel, legacy.keel);
 }

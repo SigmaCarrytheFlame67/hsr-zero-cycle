@@ -39,6 +39,7 @@ function auditReport(d) {
     <div class="audit-count"><span>Exact prompts</span><span>${value(exact)}</span></div>
     <div class="audit-count"><span>Allow prompt changes</span><span>${value(exact+recovered)}</span></div>
     <p class="hint">${recovered?`${fmt(recovered)} extra clear${recovered===1?"":"s"}.`:"No extra clears."} The second test keeps every button and target in order until victory. It can pass an extra prompt or skip a pass when the game already needs the next action.</p>
+    ${exact&&d.first!==last.result.verification.first?`<div class="sample-seeds">Exact replays ${d.exact.slice(0,8).map(seed=>`<button type="button" class="seed" data-seed="${seed}">${seed}</button>`).join("")}</div>`:""}
     ${recovered?`<div class="sample-seeds">Adjusted replays ${d.examples.map(a=>`<button type="button" class="seed" data-adjusted="${a.seed}">${a.seed}</button>`).join("")}</div>`:""}
     ${rows.length?`<h4>First mismatch in exact replays</h4>
       ${rows.slice(0,4).join("")}

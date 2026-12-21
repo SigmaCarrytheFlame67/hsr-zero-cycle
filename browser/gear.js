@@ -57,7 +57,7 @@ function gearReport({builds,units}) {
       <div class="lines">${p.lines.map(l=>`<span class="${l.counted?"useful":"filler"}">${escapeText(l.name)} ${escapeText(l.text)} <small>×${l.count}</small></span>`).join("")}</div>
       </div>`).join("");
     return `<details class="gear-unit">
-      <summary>${portrait(u)}<span><strong>${escapeText(shortName(build.name))}</strong><small>${build.useful} useful / ${build.total} total · ${build.speed_rolls} SPD rolls</small></span>
+      <summary>${portrait(u)}<span><strong>${escapeText(shortName(build.name))}</strong><small>${build.useful} useful / ${build.total} total · ${build.speed_rolls} SPD roll${build.speed_rolls===1?"":"s"}</small></span>
         <b>${fmt(u.spd,3)} SPD</b>${icon("chevron")}</summary>
       <div class="gear-data">
         <p>${escapeText(build.cavern)} · ${escapeText(build.planar)}</p>

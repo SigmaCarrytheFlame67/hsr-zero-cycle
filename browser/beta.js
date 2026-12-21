@@ -30,7 +30,7 @@ function renderTeam() {
   hint.hidden=config.job.team!=="party";
   if(!hint.hidden){
     const high=config.job.units.filter(u=>u.eidolon===6).length;
-    hint.textContent=(high?"This example uses "+high+" E6 character"+(high===1?"":"s")+". ":"")+"Open a slot to change characters. Choosing a teammate swaps their positions.";
+    hint.textContent=(high?"This team uses "+high+" E6 character"+(high===1?"":"s")+". ":"")+"Open a slot to change characters. Choosing a teammate swaps their positions.";
   }
   $("party").innerHTML=config.job.units.map((u,i)=>`
     <button type="button" data-edit="${i}" class="member" title="Edit ${escapeText(nameOf(u))}’s build">
@@ -200,7 +200,11 @@ function edit(i, selected=config.job.units[i]) {
   })),u.char_id):"";
   const lc=cones.length>1?field("cone_id","Light Cone",choices(db.cones,cones),u.cone_id):"";
   fields+=stats.map(k=>numberBox(k,k==="spd"&&auto?"Target SPD":labels[k],u[k],min[k]??1,max[k]??50000)).join("");
-  $("edit-body").innerHTML=body+swap+lc+`<p class="hint" id="cone-note" hidden></p><div class="pair">${fields}</div>${auto?mainStats(u):""}<p class="hint">${auto?"These stats are preferences. The search builds six legal pieces and calculates the actual panel.":as?
+  const optional=as&&!custom?`<details class="extra-panel"${["res","healing","be","ehr"].some(k=>u[k]!=null)?" open":""}>
+    <summary>Additional stats ${icon("chevron")}</summary>
+    <div class="pair">${["res","healing","be","ehr"].map(k=>`<div class="field"><label for="${k}">${labels[k]}</label><input id="${k}" name="${k}" type="number" inputmode="decimal" min="0" max="1000" step="any" placeholder="Auto" value="${u[k]??""}"></div>`).join("")}</div>
+    <p class="hint">Leave blank to use preset assumptions. A fixed Broken Keel panel assumes the bonus unless you enter Effect RES. At least 30% activates it.</p></details>`:"";
+  $("edit-body").innerHTML=body+swap+lc+`<p class="hint" id="cone-note" hidden></p><div class="pair">${fields}</div>${optional}${auto?mainStats(u):""}<p class="hint">${auto?"These stats are preferences. The search builds six legal pieces and calculates the actual panel.":as?
     "Use out-of-combat panel stats, including passive stat bonuses. Changing equipment keeps those numbers fixed. Adjust the panel to match your build, or choose Build relics to recalculate it.":
     "SPD is a fixed panel value. The other stats use this party’s relics. Changing SPD tests turn order without checking every roll."}</p>`;
   $("close-modal").onclick=()=>$("editor").close();
@@ -235,6 +239,7 @@ $("edit-form").onsubmit=e=>{
   e.preventDefault();
   const u=editedPanel;
   for(const [k,v] of new FormData(e.target)){
+    if(v===""){delete u[k];continue}
     if(k.startsWith("main_")){
       u.relic_mains||={};u.relic_mains[k.slice(5)]=v;
     }else u[k]=k.endsWith("_id")?v:Number(v);

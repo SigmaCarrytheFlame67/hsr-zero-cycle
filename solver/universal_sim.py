@@ -94,6 +94,7 @@ class UnitSpec:
     be: float = 0.
     res: float = 0.
     healing: float = 0.
+    explicit_res: bool = False  # Manual percentage-point panels can specify an actual Keel threshold.
     # One immutable account travels with slot 0 through speed variants,
     # cache keys, worker processes, verification and exact replay.
     account: Account = Account()
@@ -207,6 +208,7 @@ class UnitSpec:
                 + (.60 + .15 * (sup - 1) if c["id"] == "1321" and lc["id"] == "23050" else 0.)),
             res=float(raw["res"]) / 100 if "res" in raw else c["trace_stats"].get("StatusResistanceBase", 0.),
             healing=float(raw["healing"]) / 100 if "healing" in raw else c["trace_stats"].get("HealRatioBase", 0.),
+            explicit_res=bool(raw.get("percent_points") and "res" in raw),
             hp_scaling=hp_scaling,
             trace_elation=float(c["trace_stats"].get("ElationDamageAddedRatioBase", 0.0)),
             cone_elation=cone_el,
@@ -397,7 +399,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
                                   if u.planar_id == "325" and self.n_elation)
         self.converging = False
         self.keel_count = sum(1 for u in units if u.planar_name == "Broken Keel"
-                              and (not u.auto_spd or u.res >= .30 - 1e-8))
+                              and (not (u.auto_spd or u.explicit_res) or u.res >= .30 - 1e-8))
         # Only a wearer to the right of the first slot can buff the leader.
         self.lushaka_count = sum(1 for u in units[1:] if u.planar_name == "Lushaka, the Sunken Seas")
         self.penacony = tuple(.10 * sum(

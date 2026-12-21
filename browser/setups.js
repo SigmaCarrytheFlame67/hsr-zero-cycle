@@ -56,7 +56,8 @@ function setupCodec(db,profiles) {
       if(v?.char_id!==u.char_id||v?.cone_id!==u.cone_id&&!cones.includes(v?.cone_id))throw new Error("This link uses a different lineup.");
       if(v.cone_id!==undefined)u.cone_id=v.cone_id;
       for(const k of Object.keys(labels)){
-        if(Object.hasOwn(u,k)&&Number.isFinite(v[k]))u[k]=v[k];
+        const optional=j.team!==moa&&["be","res","ehr","healing"].includes(k);
+        if((optional||Object.hasOwn(u,k))&&Number.isFinite(v[k]))u[k]=v[k];
       }
       if(j.team!==moa){
         if(caverns.includes(v.cavern_id))u.cavern_id=v.cavern_id;

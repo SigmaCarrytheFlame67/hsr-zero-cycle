@@ -491,3 +491,8 @@ dialog .hint{margin:16px 0 0}
  .compare-row small{font-size:.76rem}
  .compare-row .secondary{padding:6px 8px}
 }
+
+.extra-panel{margin:12px 0 0;padding:10px 0;border-block:1px solid var(--line)}
+.extra-panel summary{justify-content:space-between;color:var(--soft);font-size:.89rem}
+.extra-panel summary svg{width:16px;height:16px}
+.extra-panel .pair{margin-top:10px}

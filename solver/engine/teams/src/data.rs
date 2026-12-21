@@ -326,7 +326,9 @@ impl Unit {
             healing: p.healing / 100.,
             res: p.res / 100.,
             ehr: p.ehr / 100.,
-            keel_active: !p.generated || p.res / 100. >= 0.30 - 1e-8,
+            keel_active: !(p.generated
+                || p.percent_points && raw.is_some_and(|u| u["res"].is_number()))
+                || p.res / 100. >= 0.30 - 1e-8,
             bonus: percent(p.dmg_bonus, 2.),
             cr: percent(p.cr, 1.5),
             cd: percent(p.cd, 10.),

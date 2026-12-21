@@ -19,6 +19,17 @@ def squad(cav="mixed", pl="mixed", *, cr=60, spd=135, support="mixed"):
 
 
 class GearTests(unittest.TestCase):
+    def test_manual_keel_res(self):
+        for res, expected in ((None, 1), (0, 0), (29.99, 0), (30, 1)):
+            raw = dict(char_id="1306", cone_id="21018", cavern_id="mixed", planar_id="310",
+                       eidolon=0, spd=135, percent_points=True)
+            if res is not None:
+                raw["res"] = res
+            sims = squad()
+            units = list(sims.units)
+            units[3] = UnitSpec.from_ui(3, raw)
+            self.assertEqual(UniversalSim(units).keel_count, expected)
+
     def test_legal_planner_includes_unconditional_stats_once(self):
         reference = actor(0, "1508", "23061", auto=True)
         wearer = actor(0, "1508", "23061", cav="108", pl="309", auto=True, cr=95)

@@ -270,5 +270,11 @@ mod tests {
         assert!((active.0 - below.0 - 0.1).abs() < 1e-9);
         assert_eq!(active.0, simulate(false, 0., 0.).0);
         assert!(active.1 > below.1);
+        for (res, expected) in [(0., below.0), (29.99, below.0), (30., active.0)] {
+            let cfg = Config::new(&json!({"team":"silver-wolf","units":[{},{},{},
+                {"percent_points":true,"planar_id":"310","res":res}]}))
+            .unwrap();
+            assert_eq!(cfg.keel, expected);
+        }
     }
 }

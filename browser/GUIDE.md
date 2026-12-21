@@ -16,7 +16,7 @@ The page starts a search when you open it. **Inputs** shows the buttons to press
 
 Under **RNG & replay**, **Analyze 500 trials** checks the original sample. Each failed replay appears once at its first mismatch. A row names the next player input and gives an example seed. In the default 500 trials, 221 failed at input 4. Seed 35 had 170.886 of Yao Guang’s required 180 Energy. Another 142 found an extra Ultimate prompt before input 3. Click the seed to see the exact replay.
 
-**Test next 10,000** starts after the original sample. The default plan clears 113 of seeds 533–10,532 using its exact prompts. The second count includes 34 additional wins. Each kept the original 18 player buttons and targets while skipping an unavailable pass. On seed 558, Evanescia already has to act before input 15. Open the adjusted replay to see its actual timeline.
+**Test next 10,000** starts after the original sample. The default plan clears 113 of seeds 533–10,532 using its exact prompts. The second count includes 34 additional wins. Each kept the original 18 player buttons and targets while skipping an unavailable pass. On seed 558, Evanescia already has to act before input 15. Open the adjusted replay to see its actual timeline. Click a seed under **Exact replays** to inspect a win from the additional block.
 
 The second test only adjusts passes after a command is unavailable. It can wait through an extra legal prompt or drop a missing pass. It never substitutes another skill, Ultimate or target. Both counts include an earlier kill that makes remaining commands unnecessary. This measures one policy on the same rolls. The headline keeps the original exact replay rate. Use more seeds to study rare runs and expect the sample rates to move.
 
@@ -65,6 +65,8 @@ Try [Silver Wolf with Sparxie](https://sigmacarrytheflame67.github.io/hsr-zero-c
 ## Builds and relics
 
 Click a character to edit eidolons, the equipped Light Cone where available, its rank and exact SPD. Each preset starts with the listed equipment. Himeko Nova with Welt uses one of two equipment sets and supports a max-traces toggle. The other teams use max traces and offer four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
+
+For a featured squad, expand **Additional stats** for Effect RES, Effect Hit Rate, Healing and Break Effect. Blank fields keep the preset assumptions. Fixed panels assume Broken Keel activates if Effect RES is omitted. Enter 29.99 to test a wearer just below the threshold or 30 for one who meets it. Generated builds always use their actual Effect RES.
 
 | Build mode | How gear is handled |
 | --- | --- |

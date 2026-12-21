@@ -266,6 +266,13 @@ for(const team of ["silver-wolf","nova","waveflair"]){
   assert(!run({...c.job,op:"search",width:1,units:panel.units}).error);
 }
 assert.equal(coneChoices,75);
+for(const team of ["evanescia","silver-wolf","nova","waveflair"]){
+  const c=setupFor(db,"pompom",team);
+  Object.assign(c.job.units[3],{res:29.99,planar_id:"310",ehr:70,healing:34.56,be:60});
+  roundtrip(c);
+  assert(!run({...c.job,op:"search",seed:1,width:1}).error);
+}
+assert(read("beta.js").includes("Exact replays"));
 const yt=setupFor(db);
 for(const u of yt.job.units){
   for(const id of panelOptions(db,yt.job.team,u).cones){
