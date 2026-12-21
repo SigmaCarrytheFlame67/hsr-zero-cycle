@@ -27,7 +27,7 @@ pub(super) fn saved(route: u64) -> Result<Vec<Action>, String> {
 
 /// Replay legal inputs and passes against a fresh state. As in moc_search.follow,
 /// an earlier natural kill ends a trial before any now-superfluous commands.
-pub(super) fn follow(mut b: Battle, path: &[Action]) -> (Battle, Option<Action>) {
+pub(super) fn follow(mut b: Battle<'static>, path: &[Action]) -> (Battle<'static>, Option<Action>) {
     for &action in path {
         if !b.stop.is_empty() {
             break;
@@ -50,7 +50,7 @@ pub(super) fn checked_replay(
     before: &Battle,
     path: &[Action],
     limits: search::Limits,
-) -> Result<Battle, String> {
+) -> Result<Battle<'static>, String> {
     let mut b = Battle::new(before.stage, before.config, before.seed, true);
     for (j, &action) in path.iter().enumerate() {
         if !b.legal().contains(&action) {

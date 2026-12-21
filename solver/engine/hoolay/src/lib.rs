@@ -1,6 +1,8 @@
 //! Deterministic, first-cycle Memory of Chaos battle model.
 #![recursion_limit = "256"]
 mod api;
+mod bridge;
+pub use bridge::*;
 mod clock;
 mod damage;
 mod hoolay;
@@ -182,7 +184,8 @@ struct Log {
 }
 
 #[derive(Clone)]
-pub struct Battle {
+pub struct Battle<'host> {
+    bridge: bridge::Binding<'host>,
     pub stage: &'static dyn Stage,
     pub custom: [f64; 24],
     pub enemies: Vec<Enemy>,

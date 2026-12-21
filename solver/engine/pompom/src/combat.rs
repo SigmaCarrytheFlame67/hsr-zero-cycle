@@ -54,6 +54,9 @@ impl Sim<'_> {
             .map(|k| self.unit(k).cone.values[1]));
     }
     pub(super) fn cones(&mut self, i: usize) {
+        if self.moc.is_some() {
+            self.board_cone(i);
+        }
         let x = self.unit(i);
         if x.lc == 23058 {
             self.flower_vuln = x.cone.values[1];
@@ -65,14 +68,22 @@ impl Sim<'_> {
     }
     fn crit(&self, i: usize) -> (f64, f64) {
         let u = self.unit(i);
-        let (mut cr, mut cd) = (u.cr, u.cd + 0.30);
+        let (mut cr, mut cd) = (u.cr, u.cd + self.c.king(0.30));
         if self.fortune > 0 {
             let f = &self.unit(self.c.fortune).cone.values;
             cr += f[1];
             cd += f[2]
         }
         cd = cd + u.cone.cd + self.c.team_cd;
-        cd += self.c.keel + if self.dream[1][i] > 0 { 0.12 } else { 0. };
+        let keel = if self.moc.is_some() {
+            0.1 * ALL
+                .into_iter()
+                .filter(|&k| self.unit(k).planar == 310 && self.live_res(k) >= 0.30 - 1e-6)
+                .count() as f64
+        } else {
+            self.c.keel
+        };
+        cd += keel + if self.dream[1][i] > 0 { 0.12 } else { 0. };
         if self.aha_cd[i] > 0 {
             cd += self.unit(A).skills.talent[8]
         }
@@ -125,7 +136,7 @@ impl Sim<'_> {
             }
             P => {
                 let t = &x.trace[0];
-                let excess = x.def - t[0];
+                let excess = self.defense(P) - t[0];
                 if excess >= 0. {
                     v += t[1] + (excess.min(t[4]) / t[2]).floor() * t[3]
                 }
@@ -194,11 +205,19 @@ impl Sim<'_> {
         let i = if h.borrow != NONE { h.borrow } else { attacker };
         let u = self.unit(i);
         let element = ELEMENT[attacker];
-        if !h.limbo && !self.alive(t) {
+        if (!h.limbo || self.moc.is_some()) && !self.alive(t) {
             return;
         }
-        let mut vuln = self.vulnerability();
-        let (res, dr, tm) = if t == 0 {
+        let stage = self
+            .moc
+            .is_some()
+            .then(|| self.target_stats(t, attacker, i, h.elation));
+        let mut vuln = stage
+            .as_ref()
+            .map_or_else(|| self.vulnerability(), |s| s.vuln);
+        let (res, dr, tm) = if let Some(s) = &stage {
+            (s.res, s.reduction, s.stance)
+        } else if t == 0 {
             if self.immune(element) {
                 return;
             }
@@ -240,11 +259,12 @@ impl Sim<'_> {
         if self.learn > 0 && p.e >= 6 {
             pen += p.rank[6][0]
         }
-        if self.ink[t] > 0 {
+        if stage.is_none() && self.ink[t] > 0 {
             vuln += p.cone.values[3]
         }
         let (rate, cd) = self.crit(i);
-        let critical = rate >= 1. || self.rng.random() < rate;
+        let critical =
+            stage.as_ref().is_none_or(|s| s.can_crit) && (rate >= 1. || self.rng.random() < rate);
         let cm = if critical { 1. + cd } else { 1. };
         let mut ignore = self.cone_ignore + u.cone.ignore;
         if h.elation {
@@ -264,13 +284,29 @@ impl Sim<'_> {
         if i == E && u.e >= 4 {
             ignore += u.rank[4][0]
         }
-        let defense = 1000. / (1000. + 1100. * (1. - ignore).max(0.));
+        let defense =
+            1000. / (1000. + stage.as_ref().map_or(1100., |s| s.defense) * (1. - ignore).max(0.));
+        let break_mitigation = stage.as_ref().map_or(0., |s| {
+            let mut base = self.cone_ignore + u.cone.ignore;
+            if self.ascend > 0 && matches!(i, E | A) {
+                base += u.faces[1]
+            }
+            if i == E && u.e >= 4 {
+                base += u.rank[4][0]
+            }
+            1000. / (1000. + s.defense * (1. - base).max(0.))
+                * (1. - (res - pen))
+                * (1. + vuln)
+                * (1. - dr)
+        });
         let dmg = if h.elation {
             let mut merry = h.merry;
             if p.e >= 2 {
                 merry += p.rank[2][0]
             }
-            vuln += 0.15 + self.mushy_bonus;
+            vuln += stage
+                .as_ref()
+                .map_or(0.15 + self.mushy_bonus, |s| s.elation_vuln);
             if aha.e >= 1 {
                 merry += 0.15
             }
@@ -308,15 +344,20 @@ impl Sim<'_> {
                 * tm
         } else {
             if h.skill {
-                vuln += 0.25
+                vuln += self.c.king(0.25)
             }
             let boost = u.dmg
                 + if self.c.buff == Buff::Banana && (h.skill || h.ult) {
                     0.50
                 } else {
                     0.
-                };
-            let stat = if i == P { u.def } else { u.atk };
+                }
+                + stage.as_ref().map_or(0., |s| s.dmg_bonus);
+            let stat = if i == P {
+                self.defense(i)
+            } else {
+                u.atk + stage.as_ref().map_or(0., |s| s.atk_bonus * u.base_atk)
+            };
             stat * h.coef
                 * h.mult
                 * cm
@@ -328,15 +369,16 @@ impl Sim<'_> {
                 * tm
         };
         if self.rec.as_ref().is_some_and(|r| r.trace) {
-            let target = if t == 0 {
-                "King"
-            } else {
-                self.add_name(t).split_once(' ').unwrap().0
-            };
+            let target = self.packet_target(t);
             let kind = if h.elation { "elation" } else { "ordinary" };
+            let tough = stage.as_ref().map_or(self.tough, |s| s.tough);
             self.rec.as_mut().unwrap().packets.push(json!([
-                attacker, target, kind, h.coef, critical, dmg, self.tough
+                attacker, target, kind, h.coef, critical, dmg, tough
             ]));
+        }
+        if stage.is_some() {
+            self.board_damage(attacker, t, dmg, h.tough, h.elation, break_mitigation);
+            return;
         }
         if let Some(amount) = self.instant_damage.as_mut() {
             *amount += dmg
@@ -350,15 +392,13 @@ impl Sim<'_> {
             self.pearl_proc[i] = false;
             let p = self.unit(P);
             let coef = p.skills.elation[3] * if p.e >= 4 { 1. + p.rank[4][0] } else { 1. };
-            let mut seen = 0u8;
-            for &t in targets {
-                if !self.alive(t) || seen & (1 << t) != 0 {
+            for (k, &t) in targets.iter().enumerate() {
+                if !self.alive(t) || targets[..k].contains(&t) {
                     continue;
                 }
-                seen |= 1 << t;
+                elation = true;
                 self.hit(i, t, Hit::el(coef, 0.).points(self.cb(i)));
             }
-            elation |= seen != 0;
         }
         let mut riders = 0u8;
         let yc = self.cb(Y);
@@ -369,19 +409,32 @@ impl Sim<'_> {
                 1.
             };
             for _ in 0..if spent { 2 } else { 1 } {
-                let mut pool = [0; 5];
-                let mut n = 0;
-                for &t in targets {
-                    if self.alive(t) {
-                        pool[n] = t;
-                        n += 1
+                let t = if self.moc.is_some() {
+                    let pool = targets
+                        .iter()
+                        .copied()
+                        .filter(|&t| self.alive(t))
+                        .collect::<Vec<_>>();
+                    if pool.is_empty() {
+                        break;
                     }
-                }
-                if n == 0 {
-                    break;
-                }
-                let t = self.rng.choice(&pool[..n]);
-                riders |= 1 << t;
+                    self.rng.choice(&pool)
+                } else {
+                    let mut pool = [0; 5];
+                    let mut n = 0;
+                    for &t in targets {
+                        if self.alive(t) {
+                            pool[n] = t;
+                            n += 1
+                        }
+                    }
+                    if n == 0 {
+                        break;
+                    }
+                    let t = self.rng.choice(&pool[..n]);
+                    riders |= 1 << t;
+                    t
+                };
                 self.hit(
                     i,
                     t,
@@ -392,6 +445,10 @@ impl Sim<'_> {
                     },
                 );
             }
+        }
+        if self.moc.is_some() {
+            self.board_post(i, targets);
+            return;
         }
         let mut due = [0; 4];
         for &t in targets {

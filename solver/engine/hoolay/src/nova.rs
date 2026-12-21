@@ -14,7 +14,7 @@ impl Insert {
         }
     }
 }
-impl Battle {
+impl Battle<'_> {
     pub(super) fn press_assist(&mut self, a: usize) {
         if a != H {
             self.nova.uses -= 1;

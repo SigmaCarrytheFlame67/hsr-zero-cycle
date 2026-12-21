@@ -135,7 +135,7 @@ def beta(cat):
     }
     write("beta.json", json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     write("beta.js", "\n".join((ROOT / f"{name}.js").read_text(encoding="utf-8")
-                               for name in ("beta", "gear", "diagnostics", "results", "session")))
+                               for name in ("profiles", "beta", "gear", "diagnostics", "floor", "results", "session")))
     for name in ("index.html", "beta.css", "engine.js", "planner.js", "planner-worker.js"):
         write(name, (ROOT / name).read_text(encoding="utf-8"))
 

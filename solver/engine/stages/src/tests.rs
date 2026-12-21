@@ -5,7 +5,7 @@ use hsr_hoolay::Element;
 use lance::Lance;
 use yabuli::Yabuli;
 
-fn fixture(stage: &'static dyn Stage, wave: u8) -> Battle {
+fn fixture(stage: &'static dyn Stage, wave: u8) -> Battle<'static> {
     let mut b = Battle::for_stage(stage, 1, wave);
     // Isolate stage effects from entry techniques and incidental overkill.
     for e in &mut b.enemies {

@@ -3,13 +3,15 @@ use super::*;
 impl Sim<'_> {
     pub(super) fn speed(&self, i: usize) -> f64 {
         let x = self.unit(i);
-        x.panel_spd
-            + 12.
-            + if self.zone > 0 && self.unit(Y).e >= 2 {
-                self.unit(Y).rank[2][1] * x.base_spd
-            } else {
-                0.
-            }
+        let haste = if self.zone > 0 && self.unit(Y).e >= 2 {
+            self.unit(Y).rank[2][1] * x.base_spd
+        } else {
+            0.
+        };
+        let stage = self
+            .board()
+            .map_or(0., |b| x.base_spd * b.ally_speed_ratio(i));
+        (x.panel_spd + self.c.king(12.) + haste + stage).max(1.)
     }
 
     pub(super) fn instant_speed(&self) -> f64 {
@@ -133,7 +135,8 @@ impl Sim<'_> {
                 u.cone.values[4]
             } else {
                 0.
-            };
+            }
+            + self.board().map_or(0., |b| b.ally_err_bonus(i));
         let gain = base * err + fixed;
         if i == E && gain > 0. {
             let actual = (u.max_en - self.energy[i]).max(0.).min(gain);
@@ -158,6 +161,9 @@ impl Sim<'_> {
     }
 
     pub(super) fn charge(&mut self, n: i32, at_end: bool) {
+        if self.moc.is_some() {
+            return;
+        }
         self.pommy += n;
         if self.pommy >= 80 && !self.pommy_pending {
             self.pommy_pending = true;
@@ -178,7 +184,11 @@ impl Sim<'_> {
             self.charge(n, false)
         }
         if self.pl >= 40 && !self.threshold && !self.q.abilities.contains(&Ability::Crit) {
-            self.q.request(Ability::Crit)
+            if self.can_act(A) {
+                self.q.request(Ability::Crit)
+            } else if let Some(m) = &mut self.moc {
+                m.crit_retry = true
+            }
         }
     }
     pub(super) fn punchline(&mut self, n: i32) {
@@ -202,7 +212,8 @@ impl Sim<'_> {
                 };
             amount *= 1. + heal;
         }
-        self.health[i] = (self.health[i] + amount).min(self.unit(i).hp);
+        let cap = self.unit(i).hp * self.board().map_or(1., |b| b.ally_hp_limit(i));
+        self.health[i] = (self.health[i] + amount).min(cap);
         if self.health[i] > 1. {
             self.revive[i] = -1
         }
@@ -212,7 +223,14 @@ impl Sim<'_> {
         }
     }
     pub(super) fn pearl_heal(&mut self, ratio: f64, flat: f64, cleanse: bool) {
-        let amount = self.unit(P).def * ratio + flat;
+        if cleanse && self.moc.is_some() {
+            self.on_board(|t| {
+                for i in ALL {
+                    t.cleanse(i);
+                }
+            });
+        }
+        let amount = self.defense(P) * ratio + flat;
         for i in ALL {
             if self.health[i] > 0. {
                 self.heal(i, P, amount)
@@ -230,12 +248,14 @@ impl Sim<'_> {
         }
     }
     pub(super) fn enemy_hit(&mut self, i: usize, raw: f64) {
+        self.receive_damage(i, raw * (1100. / (1100. + self.unit(i).def)))
+    }
+    pub(super) fn receive_damage(&mut self, i: usize, mut dmg: f64) {
         if self.wiped || self.cleared {
             return;
         }
         let p = self.unit(P);
         let b = &p.skills.talent;
-        let mut dmg = raw * (1100. / (1100. + self.unit(i).def));
         if self.health[i] / self.unit(i).hp <= b[0] {
             dmg *= 1. - b[3]
         }
@@ -287,6 +307,10 @@ impl Sim<'_> {
     }
 
     pub(super) fn start_turn(&mut self, i: usize, extra: bool) {
+        if self.moc.is_some() {
+            self.on_board(|t| t.on_player_turn_start(i, extra));
+            self.resolve();
+        }
         if extra {
             let p = self.unit(P);
             self.retained = if self.ascend > 0 {
@@ -339,6 +363,9 @@ impl Sim<'_> {
     }
 
     pub(super) fn end_turn(&mut self, i: usize, extra: bool) {
+        if self.moc.is_some() {
+            self.on_board(|t| t.on_player_turn_end(i, extra));
+        }
         if extra {
             if i == self.temp_unit {
                 let (cb, pl) = self.retained;

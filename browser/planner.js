@@ -64,7 +64,7 @@ function createPlanner(engine, notify = () => {}) {
 
   function explore(job, gear) {
     if (!gear || gear.mode==="fixed") return [{units:job.units}];
-    const {pool, teams} = invoke({op:"variants",stage:job.stage,units:job.units,gear});
+    const {pool, teams} = invoke({op:"variants",stage:job.stage,team:job.team,units:job.units,gear});
     return teams.map(ids => ({
       units:ids.map(id=>pool[id].unit),
       builds:ids.map(id=>pool[id].build),

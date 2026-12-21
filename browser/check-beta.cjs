@@ -125,18 +125,29 @@ function checkJob(job,attempts,mustClear){
   }
   console.log(job.stage,job.team,result.status,result.seed,result.waves,result.verification.clears+"/"+result.verification.count,stats.elapsed.toFixed(1)+" ms");
 }
+const {setupFor,stages,teamOptions,overlap}=require("./profiles.js");
+assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
 for(const team of ["silver-wolf","nova","waveflair"]){
-  checkJob({stage:"pompom",team,units:db.presets[team],buff:"banana",max_av:300,width:48,
-    ...(team==="waveflair"?{active_dim_slot:3}:{})},8,true);
+  const {job,attempts}=setupFor(db,"pompom",team);
+  checkJob(job,attempts,true);
 }
-for(const [stage,gear,eidolon,width] of [
-  ["hoolay","card",0,10], ["swarm-nightmare","card",2,24],
-  ["lance-of-fury","hands",2,10], ["yabuli","card",2,10],
-]){
-  const units=structuredClone(db.moc[gear]);
-  units[0].eidolon=eidolon;
-  checkJob({stage,team:"nova-moc",units,gear,width,elite_energy:15,max_traces:true,
-    finish_assists:true,avoid_rage:true,...(stage==="swarm-nightmare"?{nemesis:0}:{})},32,stage!=="yabuli");
+for (const [stage,s] of Object.entries(stages)) {
+  if(!s.other)continue;
+  const base=setupFor(db,stage);
+  const other=setupFor(db,s.other);
+  assert.equal(stages[s.other].other,stage);
+  assert.deepEqual(overlap(base.job,other.job),[]);
+  assert.equal(overlap(base.job,setupFor(db,s.other,base.job.team).job).length,4);
+  for(const team of Object.keys(teamOptions(stage))){
+    const {job,attempts}=setupFor(db,stage,team);
+    checkJob(job,attempts,stage!=="yabuli"||team==="evanescia");
+    if(team==="evanescia") {
+      const {result,builds}=plan({task:"plan",job,goal:"first",attempts:1,trials:25,gear:{...gear,mode:"target"}});
+      assert.equal(builds.flatMap(b=>b.pieces).length,24);
+      assert.equal(result.status,"clear");
+      assert.equal(result.waves.length,2);
+    }
+  }
 }
 assert.match(run({stage:"moc-11",op:"search"}).error,/stage/);
 assert(run({op:"replay",path:[["ult",99,99]]}).error);

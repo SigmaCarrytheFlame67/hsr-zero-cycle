@@ -23,7 +23,7 @@ Open [the preview](http://127.0.0.1:8912/). The first build downloads Rust depen
 
 - Combat, gear, individual searches and RNG replays live in [the engine](../solver/engine/CONTRACT.md). The [Python solver](../solver/) is the reference for comparisons and supports a wider experimental roster.
 - [planner.js](planner.js) schedules independent searches and splits planning, ranking and fresh trial seeds. [planner-worker.js](planner-worker.js) and [engine.js](engine.js) load the engine. The Stop button terminates the worker.
-- [index.html](index.html), [beta.css](beta.css), [beta.js](beta.js), [gear.js](gear.js), [results.js](results.js), [diagnostics.js](diagnostics.js) and [session.js](session.js) provide the controls and action log. The build combines the scripts and versions static resources.
+- [index.html](index.html), [beta.css](beta.css), [profiles.js](profiles.js), [beta.js](beta.js), [floor.js](floor.js), [gear.js](gear.js), [results.js](results.js), [diagnostics.js](diagnostics.js) and [session.js](session.js) provide the controls and action log. The build combines the scripts and versions static resources.
 - [check-beta.cjs](check-beta.cjs) tests the shipped Rust binary and search planner. [check.cjs](check.cjs) tests the Advanced page's packaged Python, first-hit filter and historical replay. That page uses [solver-worker.js](solver-worker.js) and [browser_runner.py](browser_runner.py).
 
 ## Release

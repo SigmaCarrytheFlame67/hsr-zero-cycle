@@ -4,13 +4,38 @@
 #[rustfmt::skip]
 mod data;
 mod lance;
+mod party_hoolay;
 mod swarm;
 #[cfg(test)]
 mod tests;
 mod yabuli;
 
 use data::*;
-use hsr_hoolay::{run_stage, Battle, Enemy, EnemyDef, Stage, Target, H, MEM, R, T, W};
+pub use hsr_hoolay::{
+    BoardClock, BoardOutcome, BoardTurn, Element, Enemy, HitPacket, HitResult, IncomingHit,
+    PartyHost, PartyView, Stage, StageBoard,
+};
+
+pub fn yabuli_stage() -> &'static dyn Stage {
+    &yabuli::Yabuli
+}
+/// Resolve the same floor-12 table for a party that owns its own clock.
+/// This path never loads the command scripts or Nova-specific entry actions.
+pub fn stage_for_party(slug: &str, nemesis: Option<usize>) -> Result<&'static dyn Stage, String> {
+    if slug != "swarm-nightmare" && nemesis.is_some() {
+        return Err("Nemesis selection is specific to Swarm Nightmare".into());
+    }
+    Ok(match slug {
+        "hoolay" => &party_hoolay::PartyHoolay,
+        "yabuli" => yabuli_stage(),
+        "swarm-nightmare" => SWARMS
+            .get(nemesis.unwrap_or(0))
+            .ok_or("Choose a Nemesis ally from slot 0 to 3")?,
+        "lance-of-fury" => &lance::Lance,
+        _ => return Err(format!("Unknown floor 12 encounter {slug}")),
+    })
+}
+use hsr_hoolay::{run_stage, Battle, EnemyDef, Target, H, MEM, R, T, W};
 use serde_json::{json, Value};
 
 const NAMES: [&str; 4] = ["Himeko Nova", "Welt", "Trailblazer", "Tingyun"];
@@ -43,7 +68,7 @@ fn unit(actor: usize) -> usize {
     }
 }
 
-fn living(b: &Battle, id: u32) -> impl Iterator<Item = usize> + '_ {
+fn living<'a>(b: &'a Battle<'_>, id: u32) -> impl Iterator<Item = usize> + 'a {
     b.enemies
         .iter()
         .enumerate()
@@ -145,24 +170,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     }
     let mut response = run_stage(&settings, stage)?;
     if req["op"] != "verify" && req["op"] != "diagnose" {
-        let boss_hp = if boss.id == YABULI.id {
-            vec![boss.hp, boss.hp * skill(503401005).p[5]]
-        } else {
-            vec![boss.hp; boss.phases as usize]
-        };
-        let shields = if boss.id == YABULI.id {
-            yabuli::capacities().to_vec()
-        } else {
-            vec![0.; boss_hp.len()]
-        };
-        let opening_hp = stage.wave(1).iter().map(|e| e.hp).sum::<f64>();
-        response["encounter"] = json!({
-            "group": group, "stage_id": stage.id(), "floor": 12, "side": side,
-            "title": boss.name, "level": stage.level(), "experimental": true,
-            "opening_hp": opening_hp, "boss_hp": boss_hp, "barriers": shields,
-            "initial_remaining": opening_hp + boss_hp.iter().sum::<f64>() + shields.iter().sum::<f64>(),
-            "turbulence": if group == 1037 { "Basic ATK DMG +50%" } else { "+5 Punchline per Ultimate" },
-        });
+        response["encounter"] = metadata(stage, group, side, boss);
         if let Some(events) = response["events"].as_array_mut() {
             let mut previous_shield = 0.;
             for event in events {
@@ -176,4 +184,40 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         end_note(&mut response, note);
     }
     Ok(response)
+}
+
+fn metadata(stage: &'static dyn Stage, group: u32, side: u8, boss: EnemyDef) -> Value {
+    let boss_hp = if boss.id == YABULI.id {
+        vec![boss.hp, boss.hp * skill(503401005).p[5]]
+    } else {
+        vec![boss.hp; boss.phases as usize]
+    };
+    let shields = if boss.id == YABULI.id {
+        yabuli::capacities().to_vec()
+    } else {
+        vec![0.; boss_hp.len()]
+    };
+    let opening_hp = stage.wave(1).iter().map(|e| e.hp).sum::<f64>();
+    json!({
+        "group": group, "stage_id": stage.id(), "floor": 12, "side": side,
+        "title": if stage.id()==30126121 {"Borisin Warhead: Hoolay"} else {boss.name}, "level": stage.level(), "experimental": true,
+        "opening_hp": opening_hp, "boss_hp": boss_hp, "barriers": shields,
+        "initial_remaining": opening_hp + boss_hp.iter().sum::<f64>() + shields.iter().sum::<f64>(),
+        "turbulence": if group == 1037 { "Basic ATK DMG +50%" } else { "+5 Punchline per Ultimate" },
+    })
+}
+
+/// Encounter summary for a validated external party request.
+pub fn encounter_for_party(slug: &str) -> Value {
+    let Ok(stage) = stage_for_party(slug, None) else {
+        return Value::Null;
+    };
+    let (group, side, boss) = match slug {
+        "hoolay" => (1036, 1, stage.wave(2)[0]),
+        "yabuli" => (1036, 2, YABULI),
+        "swarm-nightmare" => (1037, 1, SWARM),
+        "lance-of-fury" => (1037, 2, LANCE),
+        _ => return Value::Null,
+    };
+    metadata(stage, group, side, boss)
 }

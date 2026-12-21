@@ -1,4 +1,5 @@
-//! Apocalyptic Shadow IV • King Pom-Pom, four Elation characters.
+//! Four Elation characters with a shared queue for Apocalyptic Shadow IV
+//! and Memory of Chaos 12. The selected encounter owns enemy mechanics.
 //! The search operates on a compact, cloneable battle state. The event log
 //! is constructed only when a path is re-run, never copied across the beam.
 use hsr_common::PyRng;
@@ -9,6 +10,7 @@ mod audit;
 mod combat;
 mod config;
 mod encounter;
+mod moc;
 mod resources;
 mod search;
 mod timeline;
@@ -97,7 +99,7 @@ impl Move {
             self.2
         ])
     }
-    fn parse(v: &Value) -> Result<Self, String> {
+    fn parse(v: &Value, moc: bool) -> Result<Self, String> {
         let (kind, i, arg): (String, i32, i32) =
             serde_json::from_value(v.clone()).map_err(|_| "Expected [action, slot, target]")?;
         if kind == "wait" && i == -1 && arg == -1 {
@@ -110,7 +112,8 @@ impl Move {
             "eba" => Eba,
             _ => return Err("Unknown action".into()),
         };
-        if !(0..4).contains(&i) || !(-14..=3).contains(&arg) {
+        let lowest = if moc { -1033 } else { -14 };
+        if !(0..4).contains(&i) || !(lowest..=3).contains(&arg) {
             return Err("Invalid action slot or target".into());
         }
         Ok(Self(m, i as usize, arg))
@@ -217,6 +220,7 @@ struct Sim<'a> {
     c: &'a Config,
     rng: PyRng,
     rec: Option<Box<Recorder>>,
+    moc: Option<Box<moc::Moc>>,
     av: f64,
     done: bool,
     cleared: bool,
@@ -321,6 +325,9 @@ impl<'a> Sim<'a> {
                     ..Default::default()
                 })
             }),
+            moc: c
+                .stage
+                .map(|stage| Box::new(moc::Moc::new(stage, c.elite_energy))),
             av: 0.,
             done: false,
             cleared: false,
@@ -356,7 +363,7 @@ impl<'a> Sim<'a> {
             health: u.map(|x| x.hp),
             bliss: [false; 4],
             gauge: u.map(|x| {
-                if x.planar == 329 || x.planar == 308 && x.panel_spd + 12. >= 120. {
+                if x.planar == 329 || x.planar == 308 && x.panel_spd + c.king(12.) >= 120. {
                     6000.
                 } else {
                     10000.
@@ -427,6 +434,9 @@ impl<'a> Sim<'a> {
             revive_used: false,
             revive_group: false,
         };
+        if s.moc.is_some() {
+            s.start_board()
+        }
         s.enter();
         s.settle();
         s
@@ -435,13 +445,28 @@ impl<'a> Sim<'a> {
         self.c.u[i]
     }
     fn add_name(&self, id: usize) -> &'static str {
+        if let Some(b) = self.board() {
+            return b.enemies()[id].data.name;
+        }
         if id == 0 {
             BOSS
         } else {
             ADD_NAMES[self.adds[id - 1].element]
         }
     }
+    fn packet_target(&self, id: usize) -> &'static str {
+        if self.moc.is_some() {
+            self.add_name(id)
+        } else if id == 0 {
+            "King"
+        } else {
+            self.add_name(id).split_once(' ').unwrap().0
+        }
+    }
     fn alive(&self, id: usize) -> bool {
+        if let Some(b) = self.board() {
+            return b.targetable(id);
+        }
         if id == 0 {
             self.hp > 0.
         } else {
@@ -449,6 +474,9 @@ impl<'a> Sim<'a> {
         }
     }
     fn live(&self) -> Vec<usize> {
+        if let Some(b) = self.board() {
+            return b.live_targets();
+        }
         (0..=self.adds.len()).filter(|&i| self.alive(i)).collect()
     }
     fn max_hp(&self) -> f64 {
@@ -477,7 +505,17 @@ impl<'a> Sim<'a> {
         self.q.after.push(a)
     }
     fn resolve(&mut self) {
-        if self.fox >= 240. && !self.cleared && !self.q.abilities.contains(&Ability::Fox) {
+        if self.moc.as_ref().is_some_and(|m| m.crit_retry) && self.can_act(A) {
+            self.moc.as_mut().unwrap().crit_retry = false;
+            if !self.threshold && !self.q.abilities.contains(&Ability::Crit) {
+                self.q.request(Ability::Crit)
+            }
+        }
+        if self.fox >= 240.
+            && !self.cleared
+            && self.can_act(E)
+            && !self.q.abilities.contains(&Ability::Fox)
+        {
             self.q.request(Ability::Fox);
         }
     }

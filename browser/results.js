@@ -17,7 +17,7 @@ function resultsBanner() {
     (r.waves||[]).map((av,i)=>`W${i+1} · ${fmt(av,3)}`).join(" / ")+" AV";
   const target=r.targets?.[0];
   const onTeam=setup.units.map(u=>shortName(nameOf(u)));
-  const opening=target===undefined||!onTeam[target]?"":`<span>First hit <strong>${escapeText(onTeam[target])}</strong></span>`;
+  const opening=!as||target===undefined||!onTeam[target]?"":`<span>First hit <strong>${escapeText(onTeam[target])}</strong></span>`;
   const buff=as?db.buffs.find(b=>b.id===setup.buff)?.name.split(" (")[0]:null;
   let detail="";
   if(!won){
@@ -83,12 +83,12 @@ function diagnostics(){
 
 function fightNotes() {
   const {as,setup,r}=resultView();
-  const tech=as?setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", "):"";
-  const opening=as?
-    `<p><b>Initiate with ${escapeText(shortName(nameOf(setup.units[setup.tech_starter])))}.</b> Techniques · ${escapeText(tech||"None")}.</p>`:
-    `<p>Floor 12 · Rotation ${stages[setup.stage].rotation}. Each wave starts with 150 AV. ${escapeText(r.encounter?.turbulence||"")}</p>`;
+  const tech=setup.use_tech?setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", "):"";
+  const entry=setup.use_tech?
+    `<p><b>Initiate with ${escapeText(shortName(nameOf(setup.units[setup.tech_starter])))}.</b> Techniques · ${escapeText(tech||"None")}.</p>`:"";
+  const opening=as?"":`<p>Floor 12 · Rotation ${stages[setup.stage].rotation}. Each wave starts with 150 AV. ${escapeText(r.encounter?.turbulence||"")}</p>`;
   return `<details class="panel inspect"><summary>${icon("target")}<b>Setup &amp; model notes</b>${icon("chevron")}</summary>
-  <div class="inner">${opening}
+  <div class="inner">${opening}${entry}
   <p>${setup.units.map(u=>escapeText(shortName(nameOf(u)))+" E"+u.eidolon+"S"+u.superimposition).join(" · ")}</p>
   ${(r.notes||[]).map(n=>`<p>${escapeText(n)}</p>`).join("")}
   <p>${as?"Fixed SPD refers to the displayed panel. Buffs and action advances change the actual turn order.":"Each side is tested independently. A complete floor needs two non-overlapping teams."}</p>
@@ -144,7 +144,7 @@ function stepsHtml() {
     const title=`<span class="cmd"><strong>${escapeText(actor)}</strong>
         <span>${escapeText(e.action)}</span>${e.target?`<span class="target-name"> → ${escapeText(shortName(e.target))}</span>`:""}</span>`;
     const cue=timing(e);
-    const description=[held&&e.input&&(!allEvents)?"Hold "+held+" prompt"+(held>1?"s":""):"",cue].filter(Boolean).join(" · ");
+    const description=[held&&e.input&&(!allEvents)?"Hold "+held+" prompt"+(held>1?"s":""):"",cue,...(allEvents?e.stage_notes||[]:[])].filter(Boolean).join(" · ");
     if(e.input)held=0;
     html+=`<details class="step ${e.input?"":"auto"}" data-event="${idx}"><summary>
       <span class="ordinal">${e.input?String(n).padStart(2,"0"):"·"}</span>
@@ -164,16 +164,16 @@ function copySteps(){
   const {r,as,setup,wave,won,name}=resultView();
   const text=[`HSR 4.7 · ${name} · seed ${r.seed} · ${won?(as?fmt(r.av,3)+" AV":"0 cycles"):"partial replay"}`,
     setup.units.map(u=>`${shortName(nameOf(u))} E${u.eidolon}S${u.superimposition} (${fmt(u.spd,3)})`).join(" / ")];
-  if(as){
-    text.push(`${setup.buff} · initiate with ${nameOf(setup.units[setup.tech_starter])} · techniques ${setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", ")||"none"}`);
-    if(setup.units[r.targets?.[0]])text.push(`First hit → ${nameOf(setup.units[r.targets[0]])}`);
+  if(setup.use_tech){
+    text.push(`${as?setup.buff:"Floor 12"} · initiate with ${nameOf(setup.units[setup.tech_starter])} · techniques ${setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", ")||"none"}`);
+    if(as&&setup.units[r.targets?.[0]])text.push(`First hit → ${nameOf(setup.units[r.targets[0]])}`);
   }
   let phase=0,n=0,held=0;
   for(const e of r.events){
     if(!e.input&&e.action==="Pass")held++;
     if(!e.input&&!allEvents)continue;
     if(phase!==e.wave){phase=e.wave;text.push("",wave+" "+phase)}
-    const desc=[held&&e.input&&!allEvents?"hold "+held:"",timing(e)].filter(Boolean).join(", ");
+    const desc=[held&&e.input&&!allEvents?"hold "+held:"",timing(e),...(allEvents?e.stage_notes||[]:[])].filter(Boolean).join(", ");
     if(e.input)held=0;
     text.push(`${e.input?++n+".":"·"} [${fmt(e.av,3)} AV] ${e.actor} ${e.action}${e.target?" → "+e.target:""}${desc?" ("+desc+")":""}`);
   }
@@ -188,6 +188,7 @@ function renderResults(){
   $("output").innerHTML=`
     ${viewing?`<div class="replay-banner">${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
+    ${floorSummary()}
     ${generatedResults()}
     ${diagnostics()}
     <div class="panel rotation">
@@ -211,6 +212,7 @@ function renderResults(){
   $("rng").open=!!inspecting;
   $("replay-form").onsubmit=e=>{e.preventDefault();replay(Number($("replay-seed").value))};
   if($("test-pin"))$("test-pin").onclick=()=>testPin($("pin").value===""?null:Number($("pin").value));
+  if($("other-side"))$("other-side").onclick=activatePartner;
   $("copy-steps").onclick=copySteps;
   $("share").onclick=share;
   $("download").onclick=download;

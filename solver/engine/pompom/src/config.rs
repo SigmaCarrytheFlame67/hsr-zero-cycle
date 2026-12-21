@@ -24,6 +24,10 @@ pub struct Panel {
     pub res: f64,
     #[serde(default)]
     pub healing: f64,
+    #[serde(default)]
+    pub be: f64,
+    #[serde(default)]
+    pub ehr: f64,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +97,11 @@ pub struct Unit {
     pub dmg: f64,
     pub heal: f64,
     pub el: f64,
+    pub base_atk: f64,
+    pub base_def: f64,
+    pub be: f64,
+    pub ehr: f64,
+    pub res: f64,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -100,6 +109,7 @@ pub enum Buff {
     Banana,
     Empire,
     Magic,
+    None,
 }
 
 pub struct Config {
@@ -118,6 +128,8 @@ pub struct Config {
     pub floor: f64,
     pub max_av: f64,
     pub castorice: bool,
+    pub stage: Option<&'static dyn hsr_stages::Stage>,
+    pub elite_energy: f64,
 }
 
 pub fn data() -> &'static Data {
@@ -148,14 +160,41 @@ pub fn number(
 }
 
 impl Config {
+    pub fn king(&self, bonus: f64) -> f64 {
+        if self.stage.is_none() {
+            bonus
+        } else {
+            0.
+        }
+    }
+
     pub fn new(req: &Value) -> Result<Self, String> {
         let d = data();
         let raw: [Panel; 4] = read(req, "units", d.units.clone())?;
-        let buff = match req.get("buff").and_then(Value::as_str).unwrap_or("banana") {
-            "banana" => Buff::Banana,
-            "magic" => Buff::Magic,
-            "empire" => Buff::Empire,
-            _ => return Err("Unknown Apocalyptic Shadow buff".into()),
+        let key = req.get("stage").and_then(Value::as_str).unwrap_or("pompom");
+        let stage = if key == "pompom" {
+            None
+        } else {
+            let nemesis: Option<usize> = read(req, "nemesis", None)?;
+            Some(hsr_stages::stage_for_party(key, nemesis)?)
+        };
+        let elite_energy = if stage.is_some() {
+            number(req, "elite_energy", 15, 10, 15)?
+        } else {
+            10
+        };
+        if !matches!(elite_energy, 10 | 15) {
+            return Err("Elite Energy must be 10 or 15".into());
+        }
+        let buff = if stage.is_some() {
+            Buff::None
+        } else {
+            match req.get("buff").and_then(Value::as_str).unwrap_or("banana") {
+                "banana" => Buff::Banana,
+                "magic" => Buff::Magic,
+                "empire" => Buff::Empire,
+                _ => return Err("Unknown Apocalyptic Shadow buff".into()),
+            }
         };
         let mut fortune = NONE;
         for (i, r) in raw.iter().enumerate() {
@@ -181,6 +220,9 @@ impl Config {
                 || !(0.0..=1000.0).contains(&r.cd)
                 || !(0.0..=500.0).contains(&r.dmg_bonus)
                 || !(1.0..=300.0).contains(&r.err)
+                || !(0.0..=1000.).contains(&r.be)
+                || !(0.0..=1000.).contains(&r.ehr)
+                || !(0.0..=1000.).contains(&r.res)
                 || [r.hp, r.atk, r.defense]
                     .iter()
                     .any(|n| !(1.0..=50000.0).contains(n))
@@ -199,6 +241,30 @@ impl Config {
             let k = &d.kits[i];
             let c = &d.cones[&r.cone_id][r.superimposition - 1];
             let lc = r.cone_id.parse().unwrap();
+            let (base_atk, base_def) = moc::base_stats(i, lc);
+            let res = if r.res == 0. && !r.generated {
+                // Old fixed panels omitted RES. Include Pearl's trace and
+                // Broken Keel itself, without inventing relic substats.
+                0.10 * f64::from(i == P) + 0.10 * f64::from(r.planar_id == "310")
+            } else {
+                (r.res / 100.).min(1.)
+            };
+            let (hp, atk, def) = if stage.is_some() {
+                let lushaka = if i == E {
+                    raw[1..].iter().filter(|r| r.planar_id == "317").count() as f64
+                        * 0.12
+                        * base_atk
+                } else {
+                    0.
+                };
+                (r.hp, r.atk + lushaka, r.defense)
+            } else {
+                (
+                    r.hp + 600.,
+                    r.atk + 300. + if i == 0 { 110. * count("317") } else { 0. },
+                    r.defense + 240.,
+                )
+            };
             Unit {
                 e: r.eidolon,
                 s: r.superimposition,
@@ -216,9 +282,14 @@ impl Config {
                 err: frac(r.err, 10.),
                 cr: frac(r.cr, 1.5),
                 cd: frac(r.cd, 10.),
-                hp: r.hp + 600.,
-                atk: r.atk + 300. + if i == 0 { 110. * count("317") } else { 0. },
-                def: r.defense + 240.,
+                hp,
+                atk,
+                def,
+                base_atk,
+                base_def,
+                be: r.be / 100.,
+                ehr: r.ehr / 100.,
+                res,
                 dmg: frac(r.dmg_bonus, 2.),
                 heal: if r.generated {
                     r.healing / 100.
@@ -241,11 +312,20 @@ impl Config {
         if forced.len() > 1000 || forced.iter().flatten().any(|&i| i >= 4) {
             return Err("Target pins must be slots 0–3 or null".into());
         }
-        let max_av: f64 = read(req, "max_av", 0.)?;
+        if stage.is_some() && forced.iter().any(Option::is_some) {
+            return Err("MoC uses natural enemy targeting only".into());
+        }
+        let max_av: f64 = if stage.is_some() {
+            150.
+        } else {
+            read(req, "max_av", 0.)?
+        };
         if !(0.0..=2000.0).contains(&max_av) {
             return Err("AV budget must be between 0 and 2000".into());
         }
         Ok(Self {
+            stage,
+            elite_energy: elite_energy as f64,
             data: d,
             u,
             buff,

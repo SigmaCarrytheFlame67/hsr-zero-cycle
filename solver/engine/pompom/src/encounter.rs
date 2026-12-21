@@ -15,6 +15,8 @@ impl Sim<'_> {
             let k = self.c.fortune;
             self.fixed(k, self.unit(k).cone.values[5]);
         }
+        // StageAbility_Elation, OnEnterBattle -90. Applies on the first
+        // wave in both modes, separately from the two technique grants.
         for i in ALL {
             self.credit(i, 20., false, i == E)
         }
@@ -37,13 +39,26 @@ impl Sim<'_> {
             );
         }
         if self.c.starter == E && self.c.tech[E] {
-            self.gain_cb(E, 20.);
-            self.tough -= 20.;
-            self.hit(E, 0, combat::Hit::ordinary(1., 0.));
-            self.post(E, &[0], false, false);
-            self.log(NAMES[E], "Technique", BOSS, false);
+            if self.moc.is_some() {
+                let targets = self.live();
+                let tech = &self.unit(E).skills.tech;
+                for &t in &targets {
+                    self.hit(E, t, combat::Hit::ordinary(tech[0], 20.))
+                }
+                self.gain_cb(E, tech[1]);
+                self.post(E, &targets, false, false);
+                self.log(NAMES[E], "Technique", "All enemies", false);
+            } else {
+                self.gain_cb(E, 20.);
+                self.tough -= 20.;
+                self.hit(E, 0, combat::Hit::ordinary(1., 0.));
+                self.post(E, &[0], false, false);
+                self.log(NAMES[E], "Technique", BOSS, false);
+            }
         }
-        self.spawn();
+        if self.moc.is_none() {
+            self.spawn()
+        }
         self.resolve();
     }
     fn spawn(&mut self) {
@@ -320,6 +335,10 @@ impl Sim<'_> {
     }
     pub(super) fn finish(&mut self) {
         self.revive_group = false;
+        if self.moc.is_some() {
+            self.finish_board();
+            return;
+        }
         self.settle_kills();
         if self.hp <= 0. {
             self.hp = 0.;

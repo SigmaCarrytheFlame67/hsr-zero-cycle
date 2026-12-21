@@ -67,6 +67,7 @@ function search(scroll=true) {
   const copy=clone(config);
   send({task:"plan",...copy},"Searching for a rotation from scratch…",data=>{
     last={...data,config:copy};
+    runs.set(last.job.stage,last);
     viewing=null;allEvents=false;dirty=false;
     $("results").classList.remove("dirty");
     $("activity").hidden=true;
@@ -127,11 +128,15 @@ function serializeSetup(source) {
 }
 function share() {
   const url=new URL("./",location.href);
-  url.hash="setup="+new URLSearchParams({d:serializeSetup(last.config)}).toString().slice(2);
+  const shared=new URLSearchParams({setup:serializeSetup(last.config)});
+  const pair=floorState(last);
+  if(pair?.paired)shared.set("other",serializeSetup(pair.other.config));
+  url.hash=shared.toString();
   copyText(url.href,"Setup link copied");
 }
 function download() {
-  const report={version:1,revision:new URLSearchParams(revision).get("v")||"local",
+  const pair=floorState(last);
+  const report={version:1,pairedSide:pair?.paired?pair.other:undefined,revision:new URLSearchParams(revision).get("v")||"local",
     ...last, replay:viewing||undefined};
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
   const link=document.createElement("a");
@@ -145,8 +150,8 @@ function parseShared(raw) {
   if(raw.length>24000)throw new Error("The shared setup is too long.");
   const saved=JSON.parse(raw);
   const j=saved.job;
-  if(!j||!Object.hasOwn(stages,j.stage)||(j.stage==="pompom"?!Object.hasOwn(teams,j.team):j.team!==moa)) throw new Error("Unknown shared encounter or team.");
-  const fresh=defaults(j.stage,j.team,j.gear==="hands"?"hands":undefined);
+  if(!j||!Object.hasOwn(stages,j.stage)||!Object.hasOwn(teamOptions(j.stage),j.team)) throw new Error("Unknown shared encounter or team.");
+  const fresh=defaults(j.stage,j.team,["card","hands"].includes(j.gear)?j.gear:undefined);
   // Only round-trip editable scalar controls. Never import paths or results.
   for(const key of ["attempts","first","trials"])if(Number.isInteger(saved[key]))fresh[key]=saved[key];
   if(["first","fast","repeat"].includes(saved.goal))fresh.goal=saved.goal;
@@ -156,10 +161,10 @@ function parseShared(raw) {
     if(typeof fresh.job[key]==="boolean"&&typeof v==="boolean")fresh.job[key]=v;
     if(typeof fresh.job[key]==="number"&&Number.isFinite(v))fresh.job[key]=v;
   }
-  if(j.stage==="pompom"){
-    if(["banana","magic","empire","auto"].includes(j.buff))fresh.job.buff=j.buff;
+  if(j.team!==moa){
+    if(j.stage==="pompom"&&["banana","magic","empire","auto"].includes(j.buff))fresh.job.buff=j.buff;
     if(Array.isArray(j.use_tech)&&j.use_tech.length===4&&j.use_tech.every(v=>typeof v==="boolean"))fresh.job.use_tech=j.use_tech;
-    if(Array.isArray(j.forced)&&[0,1,2,3].includes(j.forced[0]))fresh.job.forced=[j.forced[0]];
+    if(j.stage==="pompom"&&Array.isArray(j.forced)&&[0,1,2,3].includes(j.forced[0]))fresh.job.forced=[j.forced[0]];
     if(j.all_targets===true)fresh.job.all_targets=true;
     const g=saved.gear;
     if(g&&Object.hasOwn(gearModes,g.mode)){
@@ -177,7 +182,7 @@ function parseShared(raw) {
     for(const k of Object.keys(labels)){
       if(Object.hasOwn(u,k)&&Number.isFinite(v[k]))u[k]=v[k];
     }
-    if(j.stage==="pompom"){
+    if(j.team!==moa){
       if(["110","129","130","133"].includes(v.cavern_id))u.cavern_id=v.cavern_id;
       if(["308","310","312","317","325","326","329"].includes(v.planar_id))u.planar_id=v.planar_id;
       if(v.relic_mains){
@@ -194,6 +199,10 @@ function parseShared(raw) {
 
 $("setup").onsubmit=e=>{e.preventDefault();search()};
 $("stop").onclick=()=>stop();
+function largeSetup(c){
+  return c.attempts>64||c.trials>2500||c.job.width>64||c.job.all_targets||
+    (c.gear&&c.gear.mode!=="fixed")||c.job.buff==="auto";
+}
 async function init(){
   const response=await fetch("beta.json"+revision);
   if(!response.ok)throw new Error("Could not load the team catalog. Please reload the page.");
@@ -201,17 +210,24 @@ async function init(){
   const qs=new URLSearchParams(location.search);
   const shared=new URLSearchParams(location.hash.slice(1)).get("setup");
   const stage=Object.hasOwn(stages,qs.get("stage"))?qs.get("stage"):"pompom";
-  const team=Object.hasOwn(teams,qs.get("team"))?qs.get("team"):"evanescia";
+  const team=Object.hasOwn(teamOptions(stage),qs.get("team"))?qs.get("team"):undefined;
   config=defaults(stage,team);
   if(shared){
-    try{config=parseShared(shared)}
-    catch(e){showError("The shared setup was invalid. The standard team is loaded instead.");}
+    try{
+      const parsed=parseShared(shared);
+      const next=new URLSearchParams(location.hash.slice(1)).get("other");
+      if(next){
+        const other=parseShared(next);
+        if(stages[parsed.job.stage].other!==other.job.stage||overlap(parsed.job,other.job).length)throw new Error("Invalid pair");
+        otherSetups.set(other.job.stage,other);
+      }
+      config=parsed;
+    }catch(e){showError("The shared setup was invalid. The standard team is loaded instead.");}
   }
   renderForm();
   switchBusy(false);
   // A manually shared large search should never monopolize a visitor's tab.
-  if(shared&&(config.attempts>64||config.trials>2500||config.job.width>64||config.job.all_targets||
-      tuning()||config.job.buff==="auto"||$("error").hidden===false)){
+  if(shared&&(largeSetup(config)||$("error").hidden===false)){
     $("activity").textContent="Review the setup and run the search when ready.";
     $("activity").hidden=false;
   }else search(false);

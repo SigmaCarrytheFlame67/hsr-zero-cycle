@@ -6,7 +6,7 @@ pub(crate) const WEIGHTLESS: usize = 2;
 pub(crate) const HOLIDAY: usize = 3;
 pub(crate) const DELAYS: usize = 4;
 
-impl Battle {
+impl Battle<'_> {
     pub fn interrupt(&mut self, label: &str) {
         self.stop = label.into();
         self.note(label);
@@ -22,9 +22,15 @@ impl Battle {
         self.mem.present
     }
     pub fn base_atk(&self, i: usize) -> f64 {
+        if let Some(view) = &self.bridge.view {
+            return view.base_atk[i];
+        }
         self.config.units[if i == MEM { R } else { i }].base_atk
     }
     pub fn max_energy(&self, i: usize) -> f64 {
+        if let Some(view) = &self.bridge.view {
+            return view.max_energy[i];
+        }
         self.config.units[if i == MEM { R } else { i }].cap
     }
     pub fn party(&self) -> Vec<usize> {
@@ -52,7 +58,12 @@ impl Battle {
         for i in ALL {
             if self.ally_hp[i] > 0. && available.contains(&i) {
                 slots.push(i);
-                weights.push(if i == H { 75. } else { 100. });
+                weights.push(
+                    self.bridge
+                        .view
+                        .as_ref()
+                        .map_or(if i == H { 75. } else { 100. }, |v| v.aggro[i]),
+                );
             }
         }
         if self.mem.present && available.contains(&MEM) {
@@ -64,9 +75,9 @@ impl Battle {
             return H;
         }
         let roll = if weights.iter().all(|&w| w == weights[0]) {
-            self.rng.randbelow(slots.len())
+            self.random_stream().randbelow(slots.len())
         } else {
-            self.rng.weighted_index(&weights)
+            self.random_stream().weighted_index(&weights)
         };
         let slot = self
             .config
@@ -87,6 +98,18 @@ impl Battle {
         slot
     }
     pub fn gain_energy(&mut self, i: usize, base: f64, fixed: f64) -> f64 {
+        if self.is_external() {
+            self.push_party();
+            let before = self.energy[i];
+            let bonus = self.stage.ally_err_bonus(self, i);
+            self.bridge
+                .host
+                .as_mut()
+                .unwrap()
+                .gain_energy(i, base, fixed, bonus);
+            self.pull_party();
+            return self.energy[i] - before;
+        }
         let u = self.config.units[i];
         let before = self.energy[i];
         let change = base * (u.err + self.stage.ally_err_bonus(self, i)) + fixed;
@@ -113,6 +136,12 @@ impl Battle {
         }
     }
     pub fn adv_gauge(&mut self, i: usize, amount: f64) {
+        if self.is_external() {
+            self.push_party();
+            self.bridge.host.as_mut().unwrap().advance_ally(i, amount);
+            self.pull_party();
+            return;
+        }
         if i == MEM {
             self.mem.gauge = (self.mem.gauge - amount).max(0.);
             return;
@@ -128,6 +157,21 @@ impl Battle {
         200. + 10. * f64::from(self.stage.level())
     }
     pub fn receive_single(&mut self, slot: usize, raw: f64, energy: f64) {
+        if self.is_external() {
+            self.push_party();
+            let hit = IncomingHit {
+                slot,
+                raw,
+                energy,
+                err_bonus: self.stage.ally_err_bonus(self, slot),
+                defense_constant: self.defense_constant(),
+                def_ratio: self.stage.ally_def_ratio(self, slot),
+                vulnerability: self.stage.ally_vulnerability(self, slot),
+            };
+            self.bridge.host.as_mut().unwrap().receive(hit);
+            self.pull_party();
+            return;
+        }
         let i = if slot == MEM { R } else { slot };
         self.gain_energy(i, energy, 0.);
         let base = self.defense_constant();
@@ -164,7 +208,7 @@ impl Battle {
         let e = self.enemies[i].data;
         let (center, adjacent) = match target {
             Target::SelfOnly => {
-                if self.record {
+                if self.record || self.is_external() {
                     self.note(format!("{} {key}", e.name));
                 }
                 return;
@@ -188,12 +232,12 @@ impl Battle {
                 _ => ratio,
             };
             self.receive_single(who, e.atk * mult, energy);
-            if self.record {
-                labels.push(short(who));
+            if self.record || self.is_external() {
+                labels.push(self.actor_name(who, short(who)));
             }
         }
         self.stage.after_strike(self, i, key);
-        if self.record {
+        if self.record || self.is_external() {
             self.note(format!("{} {key} -> {}", e.name, labels.join(" ")));
         }
         if self.ally_hp.iter().any(|&hp| hp <= 0.) {
@@ -255,6 +299,10 @@ impl Battle {
         }
     }
     pub fn note(&mut self, label: impl Into<String>) {
+        if let Some(host) = &mut self.bridge.host {
+            host.stage_note(&label.into());
+            return;
+        }
         if !self.record {
             return;
         }

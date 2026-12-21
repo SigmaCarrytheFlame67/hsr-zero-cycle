@@ -120,3 +120,29 @@ fn nemesis_selection_is_part_of_the_replay_settings() {
     let replay = dispatch(&req).unwrap();
     assert_eq!(result["events"], replay["events"]);
 }
+
+#[test]
+fn mem_records_real_damage_on_germs_but_not_yabulis_active_barrier() {
+    let mut req = request("yabuli");
+    req["trace"] = json!(true);
+    let result = dispatch(&req).unwrap();
+    let trace = result["trace"].as_array().unwrap();
+    let mut exposed = false;
+    let mut shielded_with_add = false;
+    for pair in trace.windows(2) {
+        let (prior, e) = (&pair[0], &pair[1]);
+        if e["wave"] != 2 || prior["wave"] != 2 || e["phase"] != prior["phase"] {
+            continue;
+        }
+        let packets = e["packets"].as_array().unwrap();
+        let copied_boss = packets.iter().any(|p| p[1] == 0 && p[2] == "true");
+        let copied_add = packets.iter().any(|p| p[1] != 0 && p[2] == "true");
+        if prior["barrier"].as_f64().unwrap() == 0. {
+            exposed |= copied_boss;
+        } else if e["barrier"].as_f64().unwrap() > 0. {
+            assert!(!copied_boss, "Mem recorded damage absorbed by the barrier");
+            shielded_with_add |= copied_add && packets.iter().any(|p| p[1] == 0);
+        }
+    }
+    assert!(exposed && shielded_with_add);
+}

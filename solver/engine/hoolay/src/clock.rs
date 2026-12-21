@@ -12,7 +12,7 @@ enum Clock {
     Instant,
 }
 
-impl Battle {
+impl Battle<'_> {
     /// Standalone stage fixture for encounter tests. Wave two skips the
     /// preceding fight and does not represent a legal route to that wave.
     pub fn for_stage(stage: &'static dyn Stage, seed: u64, wave: u8) -> Self {
@@ -25,8 +25,29 @@ impl Battle {
         b
     }
     pub(super) fn new(stage: &'static dyn Stage, config: Config, seed: u64, record: bool) -> Self {
+        let mut b = Self::fresh(stage, config, seed, record);
+        b.start_wave(1);
+        b.gain_energy(W, 30., 0.);
+        b.adv_gauge(R, 3000.);
+        b.gain_energy(T, 50., 0.);
+        b.gain_energy(T, 50., 0.);
+        b.dimension();
+        b.note("Team techniques");
+        if config.entry_instant {
+            b.instant(true);
+        }
+        b.inserts.push_back(Insert::Entry);
+        b
+    }
+    pub(super) fn fresh(
+        stage: &'static dyn Stage,
+        config: Config,
+        seed: u64,
+        record: bool,
+    ) -> Self {
         let hp = config.units.map(|u| u.hp);
-        let mut b = Self {
+        Self {
+            bridge: bridge::Binding::default(),
             stage,
             config,
             seed,
@@ -79,21 +100,9 @@ impl Battle {
             hit_seq: vec![],
             wolves: vec![],
             instants: vec![],
-        };
-        b.start_wave(1);
-        b.gain_energy(W, 30., 0.);
-        b.adv_gauge(R, 3000.);
-        b.gain_energy(T, 50., 0.);
-        b.gain_energy(T, 50., 0.);
-        b.dimension();
-        b.note("Team techniques");
-        if config.entry_instant {
-            b.instant(true);
         }
-        b.inserts.push_back(Insert::Entry);
-        b
     }
-    fn start_wave(&mut self, wave: u8) {
+    pub(super) fn start_wave(&mut self, wave: u8) {
         if wave == 2 {
             self.first_av = Some(self.av);
         }
@@ -117,7 +126,7 @@ impl Battle {
             .map(Enemy::new)
             .collect();
         self.stage.wave_start(self);
-        if wave > 1 {
+        if wave > 1 && !self.is_external() {
             self.phase_change();
             self.dimension();
         }
@@ -138,7 +147,7 @@ impl Battle {
             t.clear();
         }
     }
-    fn next_bar(&mut self) {
+    pub(super) fn next_bar(&mut self) {
         self.phase += 1;
         self.change_bar = false;
         let t = &mut self.enemies[0];
@@ -156,7 +165,9 @@ impl Battle {
         t.debuffs.fill(0);
         t.debuffs[WEIGHTLESS] = weightless;
         self.stage.phase_start(self);
-        self.phase_change();
+        if !self.is_external() {
+            self.phase_change();
+        }
         if self.record {
             self.note(format!(
                 "{} phase {}",
@@ -235,7 +246,7 @@ impl Battle {
             }
         }
     }
-    fn enemy_turn(&mut self, i: usize) {
+    pub(super) fn enemy_turn(&mut self, i: usize) {
         let t = &mut self.enemies[i];
         t.gauge = 10000.;
         let enemy = t.data.name;

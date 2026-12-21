@@ -28,7 +28,7 @@ fn display_rng(seed: u64) -> PyRng {
     PyRng::from_words(&words)
 }
 
-impl Battle {
+impl Battle<'_> {
     pub(super) fn draw(&mut self, name: &str, options: &[usize]) -> usize {
         let target = if options.len() == 1 {
             options[0]
@@ -263,7 +263,13 @@ impl Battle {
         let raw = (self.atk(a) * coef) * original * (1. + u.dmg + dmg);
         let mut normal = raw * if crit { 1. + (u.cd + cd) } else { 1. } * mitigation;
         normal *= self.enemies[i].stance_factor();
-        let true_dmg = normal * extra_true;
+        // Mem's UltraBuff reads Result_FinalDamageBase after a hit. A
+        // SingleBlock that absorbs it does not emit a positive amount.
+        let true_dmg = if self.stage.permits_hit_copy(self, i) {
+            normal * extra_true
+        } else {
+            0.
+        };
         self.subtract(i, normal + true_dmg, a as i32);
         let e = &mut self.enemies[i];
         if self.record {

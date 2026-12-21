@@ -8,9 +8,6 @@ const lockable={
   rope:{...commonMains,err:"Energy Regen",be:"Break Effect"},
 };
 
-function gearDefaults(){
-  return {mode:"fixed",active:[true,true,true,true],max_subs:40,initial_substats:4,substat_tier:1,speed_tier:-1,compare_eagle:false};
-}
 function tuning(i){
   return config.gear&&config.gear.mode!=="fixed"&&(i===undefined||config.gear.active[i]);
 }
@@ -21,7 +18,7 @@ function mainStats(u){
 
 function renderGear(){
   const {job,gear:g}=config;
-  if(job.stage==="pompom"){
+  if(job.team!==moa){
     $("build-mode").innerHTML=`<select id="gear-mode" aria-label="Build mode">${list(gearModes,g.mode)}</select>`;
   }else{
     $("build-mode").textContent=job.max_traces?"Max traces":"Recorded traces";

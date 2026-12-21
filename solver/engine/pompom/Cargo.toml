@@ -6,5 +6,10 @@ publish = false
 
 [dependencies]
 hsr_common = { path = "../common" }
+hsr_stages = { path = "../stages" }
 serde = { version = "1", features = ["derive"] }
 serde_json = {version = "1", features = ["float_roundtrip"]}
+
+[[example]]
+name = "moc_party"
+crate-type = ["cdylib"]

@@ -18,6 +18,9 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
             "silver-wolf" | "nova" | "waveflair" => hsr_teams::dispatch(req),
             _ => Err("Unknown King Pom-Pom preset".into()),
         },
+        "hoolay" | "swarm-nightmare" | "lance-of-fury" | "yabuli" if req["team"] == "evanescia" => {
+            hsr_pompom::dispatch(req)
+        }
         "hoolay" => hsr_hoolay::dispatch(req),
         "swarm-nightmare" | "lance-of-fury" | "yabuli" => hsr_stages::dispatch(req),
         _ => Err("Unknown stage".into()),

@@ -2,20 +2,6 @@
 
 const $ = id => document.getElementById(id);
 const revision = new URL(document.currentScript.src).search;
-const stages = {
-  pompom: {name:"King Pom-Pom", label:"King Pom-Pom · Difficulty IV"},
-  "swarm-nightmare": {name:"Swarm Nightmare", label:"12-1 · Swarm Nightmare", rotation:1037, eidolon:2, width:24, gear:"card"},
-  "lance-of-fury": {name:"Lance of Fury", label:"12-2 · Lance of Fury", rotation:1037, eidolon:2, width:10, gear:"hands"},
-  hoolay: {name:"Hoolay", label:"12-1 · Hoolay", rotation:1036, eidolon:0, width:10, gear:"card"},
-  yabuli: {name:"Yabuli", label:"12-2 · Yabuli", rotation:1036, eidolon:2, width:10, gear:"card"},
-};
-const teams = {
-  evanescia:"Evanescia · Elation",
-  "silver-wolf":"Silver Wolf LV.999 · Elation",
-  nova:"Himeko Nova · March 7th",
-  waveflair:"Aventurine · Waveflair",
-};
-const moa = "nova-moc";
 const labels = {
   spd:"SPD", cr:"CRIT Rate %", cd:"CRIT DMG %", err:"Energy Regen %", atk:"ATK", hp:"HP",
   defense:"DEF", dmg_bonus:"DMG bonus %", eidolon:"Eidolon", superimposition:"Superimposition",
@@ -41,25 +27,7 @@ const slotNames = () => config.job.units.map(nameOf);
 let db, config, worker, last, viewing, editorSlot, busy=false, dirty=false, allEvents=false, toastTimeout;
 let lastMoc = "hoolay";
 
-function defaults(stage="pompom", team="evanescia", gear) {
-  const as = stage==="pompom";
-  const preset=stages[stage];
-  if (!as) {
-    gear ||= preset.gear;
-    const units=clone(db.moc[gear]);
-    units[0].eidolon=preset.eidolon;
-    const job={stage,team:moa,units,gear,elite_energy:15,width:preset.width,max_traces:true,
-      finish_assists:true,avoid_rage:true};
-    if(stage==="swarm-nightmare") job.nemesis=0;
-    return {job,first:1,attempts:32,trials:2000,goal:"repeat"};
-  }
-  const zero=team==="evanescia";
-  const job={stage,team,units:clone(db.presets[team]),buff:"banana",max_av:zero?0:300,width:48,
-    tech_starter:0,use_tech:[true,true,true,true],forced:[],global_castorice:false,global_sw:false,
-    global_aha:false,global_aha_base_spd:94};
-  if(team==="waveflair")job.active_dim_slot=3;
-  return {job,gear:gearDefaults(),first:1,attempts:zero?32:8,trials:500,goal:zero?"first":"repeat"};
-}
+const defaults=(stage,team,gear)=>setupFor(db,stage,team,gear);
 
 function renderTeam() {
   $("party").innerHTML=config.job.units.map((u,i)=>`
@@ -80,8 +48,7 @@ function renderForm() {
   $("stage").innerHTML=as?list({pompom:stages.pompom.label},j.stage):
     [1037,1036].map(r=>`<optgroup label="4.7 · Rotation ${r}">${list(Object.fromEntries(Object.entries(stages).filter(([,s])=>s.rotation===r).map(([k,s])=>[k,s.label])),j.stage)}</optgroup>`).join("");
   $("stage").disabled=as;
-  $("team-select").innerHTML=as?field("team","Team preset",teams,j.team):
-    field("gear","Himeko Nova · Welt team", {card:"Showcase relics",hands:"Alternate hands"}, j.gear);
+  $("team-select").innerHTML=field("team","Team preset",teamOptions(j.stage),j.team);
   renderGear();
   renderTeam();
   const asGoals={zero:"Strict 0 AV",fast:"Lowest AV",repeat:"Most repeatable"};
@@ -93,6 +60,7 @@ function renderForm() {
   if(as&&strict) goals.repeat="Repeatable 0 AV";
   let opts=as?field("buff","Stage buff",Object.fromEntries(db.buffs.map(b=>[b.id,b.id==="auto"?"Try all three":b.name.split(" (")[0]])),j.buff):
       (j.stage==="swarm-nightmare"?field("nemesis","Nemesis target",targetList,j.nemesis):"");
+  if(j.team===moa)opts+=field("gear","Relic preset",{card:"Showcase relics",hands:"Alternate hands"},j.gear);
   opts+=field("goal","Search goal",goals,strict&&config.goal==="first"?"zero":config.goal);
   if(as&&(!strict||config.goal==="repeat")) opts+=numberBox("max_av","AV limit",j.max_av,0,2000);
   $("options").innerHTML=`<div class="option-grid">${opts}</div>`;
@@ -102,8 +70,9 @@ function renderForm() {
     ${numberBox("width","Beam width",j.width,1,256,1)}
     ${numberBox("trials","Fresh trials",config.trials,1,10000,1)}
   </div>`;
-  if(as){
-    settings+=field("opening","First enemy hit",pinOptions,j.forced[0]??"");
+  if(!as)settings+=field("elite_energy","Base Energy per elite defeat",{15:"15 Energy",10:"10 Energy"},j.elite_energy);
+  if(j.team!==moa){
+    if(as)settings+=field("opening","First enemy hit",pinOptions,j.forced[0]??"");
     settings+=field("tech_starter","Initiator",targetList,j.tech_starter);
     if(j.team==="waveflair")settings+=field("active_dim_slot","Active Dimension",{2:"The Dahlia",3:"Aeon ★ Aha"},j.active_dim_slot);
     settings+=`<h4>Techniques</h4><div class="pair">${names.map((n,i)=>toggle("tech"+i,shortName(n),j.use_tech[i])).join("")}</div>`;
@@ -111,12 +80,11 @@ function renderForm() {
     const hasAha=j.units.some(u=>u.char_id==="1511");
     const hasSw=j.team==="silver-wolf";
     settings+=toggle("global_castorice","Castorice",j.global_castorice);
-    settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
-    settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
+    if(as)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
+    if(as||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
     if (!hasAha&&j.global_aha) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
     if(["silver-wolf","nova"].includes(j.team))settings+=toggle("all_targets","Explore more target combinations",j.all_targets);
   }else{
-    settings+=field("elite_energy","Base Energy per elite defeat",{15:"15 Energy",10:"10 Energy"},j.elite_energy);
     settings+=toggle("max_traces","Max traces",j.max_traces);
     settings+=toggle("finish_assists","Use remaining assists",j.finish_assists);
     if(j.stage==="hoolay")settings+=toggle("avoid_rage","Avoid Moon Rage",j.avoid_rage);
@@ -149,8 +117,8 @@ function changeSetting(e) {
   const j=config.job;
   if(!el.validity?.valid) return;
   const value=el.type==="checkbox"?el.checked:el.value;
-  if(id==="team")return setPreset("pompom",value);
-  if(id==="stage")return setPreset(value);
+  if(id==="team")return setPreset(j.stage,value);
+  if(id==="stage")return openSide(value);
   if(id==="gear")return setPreset(j.stage,moa,value);
   if(id==="gear-mode") {
     config.gear.mode=value;renderGear();renderTeam();changed();return;
@@ -182,7 +150,7 @@ function changeSetting(e) {
 function edit(i) {
   if(busy)return;
   editorSlot=i;
-  const u=config.job.units[i], as=config.job.stage==="pompom";
+  const u=config.job.units[i], as=config.job.team!==moa;
   const body=`<div class="head">${portrait(u)}<div><h2 id="editor-title">${escapeText(nameOf(u))}</h2><small>${escapeText(u.cone||db.cones[u.cone_id])}</small></div>
     <button type="button" class="icon-button" id="close-modal" aria-label="Close">${icon("x")}</button></div>`;
   const auto=tuning(i);
@@ -219,4 +187,4 @@ $("party").onclick=e=>{const b=e.target.closest("[data-edit]");if(b)edit(Number(
 $("controls").onchange=changeSetting;
 $("controls").oninput=e=>{if(e.target.type==="number")changeSetting(e)};
 $("reset").onclick=()=>setPreset(config.job.stage,config.job.team);
-for (const b of document.querySelectorAll("[data-stage]")) b.onclick=()=>setPreset(b.dataset.stage==="pompom"?"pompom":lastMoc);
+for (const b of document.querySelectorAll("[data-stage]")) b.onclick=()=>openSide(b.dataset.stage==="pompom"?"pompom":lastMoc);

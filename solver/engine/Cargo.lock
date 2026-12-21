@@ -90,6 +90,7 @@ name = "hsr_pompom"
 version = "0.1.0"
 dependencies = [
  "hsr_common",
+ "hsr_stages",
  "serde",
  "serde_json",
 ]
@@ -106,6 +107,7 @@ dependencies = [
 name = "hsr_stages"
 version = "0.1.0"
 dependencies = [
+ "hsr_common",
  "hsr_hoolay",
  "serde_json",
 ]

@@ -26,18 +26,29 @@ The second test only adjusts passes after a command is unavailable. It can wait 
 | --- | --- |
 | Apocalyptic Shadow | King Pom-Pom IV. Select the [Evanescia](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/), [Silver Wolf LV.999](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=silver-wolf), [Himeko Nova](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=nova) or [Waveflair](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair) lineup. |
 | Memory of Chaos | Both 4.7 rotations, floor 12 only. Select a side. Each of its two waves must end before 150 AV. The wave change resets the clock. A boss HP bar change keeps the same clock. |
-| Encounter or team preset | Loads that example's builds and search defaults, then starts a new search. Reset restores the selected preset. |
+| Encounter or team preset | Choosing a new team loads its builds and starts a search. Returning to an encounter restores the latest result in this tab. Reset restores the selected team preset. |
 | Stage buff | Go Banana, Magic Time, Empire of Wealth, or compare all three. The winning buff appears on the result. |
 | Nemesis target | Chooses the ally marked in the Swarm Nightmare fight. |
 | Showcase relics or alternate hands | Loads a complete MoC equipment variant. Check the four E/S labels and SPD before comparing runs. |
 | Run search | Searches again with your edits. An old result is marked when your setup changes. |
 | Stop search | Terminates the worker. It leaves the last finished result available. |
 
-The four [floor 12 encounters](../docs/moc/STAGES_47.md) initially use Himeko Nova, Welt, Remembrance Trailblazer and Tingyun. These are independent tests of each side. A full floor clear requires two legal, non-overlapping parties. The Yabuli demo is a work in progress. Its barrier and remaining HP make it useful for comparing failed attempts.
+### Try both sides of Floor 12
+
+Start on [Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay) or [Swarm Nightmare](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare). Click **Run 12-2** below the result to search the other side of the same rotation. **View 12-1** switches back. Each side keeps its latest run in the tab.
+
+| 4.7 rotation | 12-1 default | 12-2 default |
+| --- | --- | --- |
+| Survival of the Fittest | Hoolay · Himeko Nova, Welt, Remembrance Trailblazer, Tingyun | Yabuli · Evanescia, Yao Guang, Aha, Pearl |
+| Echo of Darkness | Swarm Nightmare · Evanescia, Yao Guang, Aha, Pearl | Lance of Fury · Himeko Nova, Welt, Remembrance Trailblazer, Tingyun |
+
+You can try either lineup against all [four encounters](../docs/moc/STAGES_47.md). **Floor 12 · 0 cycles** appears after both teams clear both waves with eight distinct characters. Each side has its own seed and verification count. We do not have a measured joint probability. Check that you have enough copies of the selected cones and relics to equip both parties.
+
+[The Elation team](../solver/engine/pompom/MOC.md) deals full Elation damage to Yabuli’s barrier. Ordinary damage is reduced there. The Himeko Nova team can fall short of the second bar. The shield, enemy AI and several action priorities remain experimental. Share copies both setups when there’s a valid pair. On a shared link, press the other side’s Run button to search it too.
 
 ## Builds and relics
 
-Click a character to edit eidolons, Light Cone rank and exact SPD. Each preset uses its listed cone and lineup. MoC uses the selected gear and supports a max-traces toggle. King Pom-Pom also offers four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
+Click a character to edit eidolons, Light Cone rank and exact SPD. Each preset uses its listed cone and lineup. Himeko Nova with Welt uses one of two equipment sets and supports a max-traces toggle. The other teams use max traces and offer four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
 
 | Build mode | How gear is handled |
 | --- | --- |

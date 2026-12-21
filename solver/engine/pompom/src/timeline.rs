@@ -2,7 +2,7 @@ use super::*;
 
 impl Sim<'_> {
     fn can_ult(&self, i: usize) -> bool {
-        if self.extra || !self.ready(i) {
+        if self.extra || !self.ready(i) || !self.can_act(i) {
             return false;
         }
         if !self.q.after.is_empty() {
@@ -38,7 +38,7 @@ impl Sim<'_> {
             }
             if i == P {
                 for j in [E, Y, A] {
-                    if self.health[j] > 0. {
+                    if self.health[j] > 0. && self.can_act(j) {
                         v.push(Move(Ult, P, j as i32))
                     }
                 }
@@ -73,7 +73,13 @@ impl Sim<'_> {
             v.push(Move(Eba, i, -1))
         } else {
             // Keep the reference search order for the common targets.
-            let limit = if i == E { 2 } else { 5 };
+            let limit = if self.moc.is_some() {
+                opts.len()
+            } else if i == E {
+                2
+            } else {
+                5
+            };
             v.extend(
                 opts.iter()
                     .take(limit)
@@ -105,6 +111,18 @@ impl Sim<'_> {
             return;
         }
         let target = self.target(i, arg);
+        if self.rec.is_some() && arg <= -10 && self.moc.is_some() {
+            let id = (-10 - arg) as usize;
+            let live = self.live();
+            let duplicates = live.iter().filter(|&&j| self.add_name(j) == target).count();
+            let position = live.iter().position(|&j| j == id).unwrap() + 1;
+            let extra = &mut self.rec.as_mut().unwrap().extra;
+            extra["target_id"] = json!(id);
+            if duplicates > 1 {
+                extra["target"] =
+                    json!(format!("{target} ({position} of {} from left)", live.len()));
+            }
+        }
         if kind == Ult && !self.q.after.is_empty() {
             self.q.actions.push_back(Insert::Buffered(m));
             self.q.eligible &= !(1 << i);
@@ -117,10 +135,10 @@ impl Sim<'_> {
             self.perform(m)
         }
         self.log(NAMES[i], kind.label(), target, true);
-        self.finish();
         if let Some(r) = self.rec.as_mut() {
             r.window = format!("After {}’s {}", NAMES[i], kind.label())
         }
+        self.finish();
     }
 
     fn inserted(&mut self, insert: Insert) {
@@ -188,10 +206,10 @@ impl Sim<'_> {
                 "Emanator follow-up"
             }
         };
-        self.finish();
         if let Some(r) = self.rec.as_mut() {
             r.window = format!("After {name}")
         }
+        self.finish();
     }
 
     // Resolve same-AV work in the simulator's committed order. A newly
@@ -220,6 +238,15 @@ impl Sim<'_> {
                 continue;
             }
             if self.opening != 0 {
+                // Opening techniques and granted Elation Skills resolve as
+                // one sequence before the first player Ultimate window.
+                if self.moc.is_some() {
+                    self.opening = 0;
+                    if let Some(r) = self.rec.as_mut() {
+                        r.window = "After entry techniques".into()
+                    }
+                    continue;
+                }
                 self.opening();
                 self.finish();
                 self.declined = 0;
@@ -250,8 +277,8 @@ impl Sim<'_> {
     }
 
     fn tick(&mut self) {
-        // At a zero gauge the most recent advance wins the tie. Equal
-        // natural arrivals keep lineup, Instant, boss, add ordering.
+        // Match each encounter's existing clock policy for simultaneous
+        // arrivals. The game does not publish the native tiebreak rule.
         let speed = ALL.map(|i| self.speed(i));
         let instant = self.instant_speed();
         let (mut dt, mut tie, mut actor) = (f64::INFINITY, 0u32, 0usize);
@@ -263,24 +290,41 @@ impl Sim<'_> {
             }
         };
         for i in ALL {
-            consider(
-                self.gauge[i] / speed[i],
-                if self.gauge[i] <= 1e-9 {
-                    self.zero_at[i]
-                } else {
-                    0
-                },
-                i,
-            )
+            let order = if self.gauge[i] <= 1e-9 {
+                self.zero_at[i]
+            } else {
+                0
+            };
+            let priority = if self.moc.is_some() && order > 0 {
+                u32::MAX - order
+            } else {
+                order
+            };
+            consider(self.gauge[i] / speed[i], priority, i)
         }
-        consider(self.instant_gauge / instant, 0, 4);
-        consider(self.boss_gauge / BOSS_SPD, 0, 5);
-        for (k, a) in self.adds.iter().enumerate() {
-            if !a.dead {
-                consider(a.gauge / 158., 0, 6 + k)
+        let event = self.board().and_then(|b| b.next_event());
+        if self.moc.is_some() {
+            if let Some(clock) = event {
+                consider(clock.dt, 0, 5)
+            }
+            consider(self.instant_gauge / instant, 0, 4);
+        } else {
+            consider(self.instant_gauge / instant, 0, 4);
+            consider(self.boss_gauge / BOSS_SPD, 0, 5);
+            for (k, a) in self.adds.iter().enumerate() {
+                if !a.dead {
+                    consider(a.gauge / 158., 0, 6 + k)
+                }
             }
         }
-        if self.av + dt > self.c.max_av {
+        if self.moc.is_some() {
+            if self.av + dt >= 150. - 1e-8 {
+                self.done = true;
+                self.av = 150.;
+                return;
+            }
+            self.board_advance(dt);
+        } else if self.av + dt > self.c.max_av {
             self.done = true;
             return;
         }
@@ -289,10 +333,12 @@ impl Sim<'_> {
             self.gauge[i] = (self.gauge[i] - dt * speed[i]).max(0.)
         }
         self.instant_gauge = (self.instant_gauge - dt * instant).max(0.);
-        self.boss_gauge = (self.boss_gauge - dt * BOSS_SPD).max(0.);
-        for a in &mut self.adds {
-            if !a.dead {
-                a.gauge = (a.gauge - dt * 158.).max(0.)
+        if self.moc.is_none() {
+            self.boss_gauge = (self.boss_gauge - dt * BOSS_SPD).max(0.);
+            for a in &mut self.adds {
+                if !a.dead {
+                    a.gauge = (a.gauge - dt * 158.).max(0.)
+                }
             }
         }
         self.declined = 0;
@@ -307,6 +353,8 @@ impl Sim<'_> {
         } else {
             if actor == 4 {
                 self.instant(NONE, 0)
+            } else if let Some(clock) = event {
+                self.board_clock(clock)
             } else {
                 self.enemy_action(actor - 5)
             }
@@ -327,12 +375,38 @@ impl Sim<'_> {
             return;
         }
         let cb = ALL.map(|k| self.cb(k));
+        let encounter = self.board().map(|b| {
+            (
+                b.wave(),
+                b.phase(),
+                b.enemy_hp(),
+                b.barrier(),
+                b.remaining(),
+            )
+        });
         let r = self.rec.as_mut().unwrap();
         let mut event = json!({"wave":self.phase,"av":self.av,"actor":actor,"action":action,
             "target":target,"input":input,"sp":self.sp,"pl":self.pl,"hp":self.hp,"tough":self.tough,
             "energy":self.energy,"wish":self.wish,"cb":cb,"fox":self.fox,"party":self.party,
             "boost":self.boost,"overflow":self.overflow,"pommy":self.pommy,"stacks":self.stacks,
             "damage":self.damage-r.before});
+        if let Some((wave, phase, hp, barrier, remaining)) = encounter {
+            event["wave"] = json!(wave);
+            event["phase"] = json!(phase);
+            event["points"] = json!(self.pl);
+            event["enemy_hp"] = json!(hp);
+            event["hp"] = json!(hp);
+            event["health"] = json!(self.health);
+            event["barrier"] = json!(barrier);
+            event["remaining"] = json!(remaining);
+            let obj = event.as_object_mut().unwrap();
+            obj.remove("pommy");
+            obj.remove("stacks");
+            let notes = std::mem::take(&mut self.moc.as_mut().unwrap().notes);
+            if !notes.is_empty() {
+                event["stage_notes"] = json!(notes);
+            }
+        }
         if input || action == "Pass" {
             event["decision"] = json!(r.next_input);
             event["cue"] = json!(r.window);
@@ -352,13 +426,26 @@ impl Sim<'_> {
             .iter()
             .map(|a| json!([a.hp, a.tally, a.dead, a.field, a.debt, a.suppressed]))
             .collect();
-        let s = json!({
+        let mut s = json!({
             "phase":self.phase,"av":self.av,"hp":self.hp,"tough":self.tough,"debt":self.debt,"stacks":self.stacks,"sp":self.sp,
             "pl":self.pl,"energy":self.energy,"wish":self.wish,"cb":ALL.map(|k|self.cb(k)),"party":self.party,"boost":self.boost,
             "fox":self.fox,"bank":self.overflow,"ascend":self.ascend,"gauge":self.gauge,"instant":self.instant_gauge,
             "pommy":self.pommy,"health":self.health,"adds":adds,"damage":self.damage,
             "legal":self.legal().into_iter().map(Move::value).collect::<Vec<_>>()
         });
+        if let Some(b) = self.board() {
+            let m = self.moc.as_ref().unwrap();
+            let obj = s.as_object_mut().unwrap();
+            for k in ["pommy", "stacks", "adds", "debt"] {
+                obj.remove(k);
+            }
+            s["wave"] = json!(b.wave());
+            s["barrier"] = json!(b.barrier());
+            s["remaining"] = json!(b.remaining());
+            s["enemies"]=Value::Array(b.enemies().iter().enumerate().map(|(i,e)|
+                json!({"id":i,"name":e.data.name,"hp":e.hp,"tough":e.toughness,"locked":e.locked,
+                "debt":m.debt(i),"gauge":e.gauge,"foe_id":e.data.id})).collect());
+        }
         self.rec.as_mut().unwrap().states.push(s)
     }
 }

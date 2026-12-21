@@ -5,6 +5,8 @@ impl Sim<'_> {
     pub(super) fn fox(&mut self) {
         self.fox -= 240.;
         self.fox_vuln = 3;
+        self.tag("fox");
+        self.board_debuff(E, self.fox_vuln);
         let e = self.unit(E);
         let v = self.live();
         if !v.is_empty() {
@@ -24,6 +26,7 @@ impl Sim<'_> {
         self.gain(E, e.skills.talent[3]);
     }
     pub(super) fn e1(&mut self) {
+        self.tag("e1");
         self.cones(E);
         let v = self.live();
         if !v.is_empty() {
@@ -41,6 +44,7 @@ impl Sim<'_> {
         self.gain_cb(E, 15.);
     }
     pub(super) fn emanator(&mut self) {
+        self.tag("emanator");
         let v = self.live();
         let aha = self.unit(A);
         let cb = self.cb(A);
@@ -61,6 +65,12 @@ impl Sim<'_> {
         if fixed == 0 {
             self.pl = 0;
             self.instant_gauge = 10000.
+        }
+        self.tag("aha");
+        // Skill04_01 dispels crowd control before the Elation Skills.
+        if self.moc.is_some() {
+            self.on_board(|t| t.on_aha());
+            self.resolve();
         }
         self.instant_damage = Some(0.);
         self.yao_instant = owner == Y && self.unit(Y).e >= 4;
@@ -84,9 +94,13 @@ impl Sim<'_> {
                         let c = &u.cone.values;
                         self.pearl_heal(c[4], 0., false);
                         self.fixed(P, c[1]);
-                        self.ink = [0; 5];
-                        for &t in &v {
-                            self.ink[t] = c[2] as i32
+                        if self.moc.is_some() {
+                            self.board_debuff(P, c[2] as i32);
+                        } else {
+                            self.ink = [0; 5];
+                            for &t in &v {
+                                self.ink[t] = c[2] as i32
+                            }
                         }
                     }
                     self.pearl_proc = ALL.map(|k| self.health[k] > 0.);
@@ -95,6 +109,7 @@ impl Sim<'_> {
                 Y => {
                     self.diviner = true;
                     self.woe = el[3] as i32;
+                    self.board_debuff(Y, self.woe);
                     if !v.is_empty() {
                         let scale = if u.e >= 6 { 1. + u.rank[6][1] } else { 1. };
                         for &t in &v {
@@ -153,13 +168,19 @@ impl Sim<'_> {
                         let amount = ratio * total / left.len() as f64;
                         self.instant_damage = Some(0.);
                         for t in left {
-                            self.apply(t, amount, 0., A, false, false);
+                            if self.moc.is_some() {
+                                if !self.alive(t) {
+                                    continue;
+                                }
+                                self.on_board(|turn| turn.before_hit(t, A, "true"));
+                                self.tag("true");
+                                self.board_damage(A, t, amount, 0., false, 0.);
+                                self.tag("aha");
+                            } else {
+                                self.apply(t, amount, 0., A, false, false)
+                            }
                             if self.rec.as_ref().is_some_and(|r| r.trace) {
-                                let target = if t == 0 {
-                                    "King"
-                                } else {
-                                    self.add_name(t).split_once(' ').unwrap().0
-                                };
+                                let target = self.packet_target(t);
                                 self.rec.as_mut().unwrap().packets.push(json!([
                                     A, target, "true", ratio, false, amount, self.tough
                                 ]));
@@ -178,6 +199,9 @@ impl Sim<'_> {
         }
         self.yao_instant = false;
         self.instant_damage = None;
+        if self.moc.is_some() {
+            self.on_board(|t| t.after_aha());
+        }
         for i in ALL {
             self.gain_cb(i, n as f64)
         }
@@ -187,6 +211,9 @@ impl Sim<'_> {
                 self.punchline((self.unit(A).faces[0] * n as f64) as i32)
             }
             self.threshold = false;
+            if let Some(m) = &mut self.moc {
+                m.crit_retry = false
+            }
         }
         self.resolve();
         self.log(NAMES[NONE], "CB payout", "Team", false);
@@ -347,6 +374,12 @@ impl Sim<'_> {
     }
     pub(super) fn ult(&mut self, i: usize, t: usize) {
         self.declined = 0;
+        self.tag("ult");
+        if let Some(b) = self.board() {
+            let pl = b.pl_per_ult();
+            self.on_board(|turn| turn.on_ultimate(i));
+            self.punchline(pl);
+        }
         let u = self.unit(i);
         if self.c.buff == Buff::Banana {
             self.punchline(10)

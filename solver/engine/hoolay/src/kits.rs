@@ -11,7 +11,7 @@ fn unique(targets: &mut Vec<usize>, i: usize) {
     }
 }
 
-impl Battle {
+impl Battle<'_> {
     pub(super) fn refresh(&mut self) {
         for i in ALL {
             let u = self.config.units[i];

@@ -14,7 +14,7 @@ Open the [Evanescia preset](https://sigmacarrytheflame67.github.io/hsr-zero-cycl
 | Memory of Chaos · Floor 12 · Survival of the Fittest | [Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay) and [Yabuli](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=yabuli) |
 | Memory of Chaos · Floor 12 · Echo of Darkness | [Swarm Nightmare](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare) and [Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury) |
 
-Each MoC side runs independently with Himeko Nova, Welt, Remembrance Trailblazer and Tingyun. Each wave gets a separate 150 AV window. The default Yabuli search reaches wave two without clearing. [Stage assumptions](docs/moc/STAGES_47.md) include the barrier and enemy AI still under investigation.
+On Floor 12, click **Run 12-2** below the first result. One side defaults to Himeko Nova, Welt, Remembrance Trailblazer and Tingyun. The other uses [Evanescia, Yao Guang, Aha and Pearl](solver/engine/pompom/MOC.md). You can switch either lineup. The floor check requires eight distinct characters and both waves under 150 AV on each side. The two sides use independent searches. [Stage assumptions](docs/moc/STAGES_47.md) include barriers and enemy AI still under investigation.
 
 **Inputs** gives the buttons to press. **All events** adds automatic actions. Select a step for stats. The [original rotation](docs/ORIGINAL_ROTATION.txt) follows [小风-QAQ’s recording](https://www.bilibili.com/video/BV1ThsT6aE5P/). The independent search can find a different route.
 

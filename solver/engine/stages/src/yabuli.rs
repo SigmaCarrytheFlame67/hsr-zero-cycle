@@ -18,6 +18,8 @@ const BUFF_TURNS: usize = 6;
 const STACKS: usize = 7; // four avatar slots
 const LIFE: usize = 11;
 const DIRTY: usize = 15;
+const SLOW: usize = 19;
+const SLOW_LIFE: usize = 1; // boss slots 1..=4 persist across the phase
 const POSITION: usize = 0; // Each Germ's own custom array.
 
 // Wave 1 uses separate state for marks and eagle decision flags.
@@ -173,9 +175,34 @@ impl Stage for Yabuli {
         )
     }
 
-    fn after_attack(&self, b: &mut Battle, actor: usize, targets: &[usize], _: &str) {
+    fn on_packet(&self, b: &mut Battle, i: usize, actor: usize, damage: f64, elation: bool) -> f64 {
+        if b.wave == 2 && i == 0 && elation {
+            route_damage(b, damage, Hit::Elation)
+        } else {
+            self.on_damage(b, i, actor as i32, damage)
+        }
+    }
+
+    fn permits_hit_copy(&self, b: &Battle, i: usize) -> bool {
+        !(b.wave == 2 && i == 0 && b.custom[SHIELD] > 0.)
+    }
+
+    fn on_true_packet(&self, b: &mut Battle, i: usize, actor: usize, damage: f64) -> f64 {
+        if b.wave == 2 && i == 0 {
+            route_damage(b, damage, Hit::True)
+        } else {
+            self.on_damage(b, i, actor as i32, damage)
+        }
+    }
+
+    fn after_attack(&self, b: &mut Battle, actor: usize, targets: &[usize], tag: &str) {
         if b.wave != 2 || b.enemies[0].dead() {
             return;
+        }
+        if b.has_party_host() && !matches!(tag, "ult" | "skill") {
+            // Monster_W5_Witch_00_Corrosion listens to OnAfterSkillUse.
+            // Skills and Ultimates each have their own hook, even without a hit.
+            reduce_decay(b, actor);
         }
         if targets.contains(&0) {
             if actor < 4 {
@@ -217,7 +244,16 @@ impl Stage for Yabuli {
 
     fn on_player_turn_end(&self, b: &mut Battle, actor: usize, extra: bool) {
         if b.wave == 2 && actor < 4 && !extra {
-            reduce_decay(b, actor);
+            if !b.has_party_host() {
+                reduce_decay(b, actor);
+            }
+            let t = &mut b.enemies[0].custom[SLOW_LIFE + actor];
+            if *t > 0. {
+                *t -= 1.;
+                if *t == 0. {
+                    b.custom[SLOW + actor] = 0.;
+                }
+            }
             if b.custom[LIFE + actor] > 0. {
                 b.custom[LIFE + actor] -= 1.;
                 if b.custom[LIFE + actor] == 0. {
@@ -232,6 +268,28 @@ impl Stage for Yabuli {
             b.custom[ORONYX + actor] = 0.;
         } else {
             reduce_decay(b, actor);
+        }
+    }
+
+    fn on_skill(&self, b: &mut Battle, actor: usize) {
+        if b.wave == 2 && b.has_party_host() {
+            reduce_decay(b, actor);
+        }
+    }
+
+    fn ally_speed_ratio(&self, b: &Battle, actor: usize) -> f64 {
+        if b.wave == 2 && actor < 4 {
+            -b.custom[SLOW + actor] * skill(503201001).p[4]
+        } else {
+            0.
+        }
+    }
+
+    fn ally_hp_limit(&self, b: &Battle, actor: usize) -> f64 {
+        if b.wave == 2 && actor < 4 {
+            1. - b.custom[DIRTY + actor]
+        } else {
+            1.
         }
     }
 }
@@ -257,7 +315,8 @@ fn cleanse_mark(b: &mut Battle, actor: usize) {
         .filter(|&i| b.custom[AQUILA + i] > 0.)
         .collect();
     if !marked.is_empty() {
-        b.custom[AQUILA + b.rng.choice(&marked)] = 0.;
+        let choice = b.random_stream().choice(&marked);
+        b.custom[AQUILA + choice] = 0.;
     }
 }
 
@@ -386,7 +445,10 @@ fn opening_turn(b: &mut Battle, i: usize) {
             let slot = b.roll_target();
             b.enemies[i].custom[1] = slot as f64;
             b.enemies[i].flag = 5;
-            b.note(format!("Light the Future locks onto {}", NAMES[unit(slot)]));
+            b.note(format!(
+                "Light the Future locks onto {}",
+                b.actor_name(unit(slot), NAMES[unit(slot)])
+            ));
         }
     } else if id == PEGASUS.id {
         if flag == 3 {
@@ -410,7 +472,7 @@ fn opening_turn(b: &mut Battle, i: usize) {
         }
         if flag == 1 {
             let mut choices = b.party();
-            b.rng.shuffle(&mut choices);
+            b.random_stream().shuffle(&mut choices);
             choices.sort_by_key(|&slot| b.custom[AQUILA + mark_slot(slot)] == 0.);
             if choices.len() < 2 {
                 b.interrupt("Double Waxing Moon needs two targets");
@@ -421,8 +483,8 @@ fn opening_turn(b: &mut Battle, i: usize) {
             b.enemies[i].flag = 3;
             b.note(format!(
                 "Double Waxing Moon locks onto {} and {}",
-                NAMES[unit(choices[0])],
-                NAMES[unit(choices[1])]
+                b.actor_name(unit(choices[0]), NAMES[unit(choices[0])]),
+                b.actor_name(unit(choices[1]), NAMES[unit(choices[1])])
             ));
         } else {
             sweep(b, i, ORONYX);
@@ -481,6 +543,7 @@ pub(super) fn capacities() -> [f64; 2] {
 enum Hit {
     Ordinary,
     Elation,
+    True,
     Germ,
 }
 
@@ -618,6 +681,16 @@ fn reduce_decay(b: &mut Battle, actor: usize) {
     }
 }
 
+fn essence_devour(b: &mut Battle, actor: usize, ratio: f64) {
+    // Monster_W5_Fallen_00_BlackBlood has MaxLayer=5. The status
+    // has no CanDispel in the release data.
+    b.custom[DIRTY + actor] = (b.custom[DIRTY + actor] + ratio).min(5. * ratio);
+    if b.has_party_host() {
+        let cap = b.ally_max_hp[actor] * (1. - b.custom[DIRTY + actor]);
+        b.ally_hp[actor] = b.ally_hp[actor].min(cap);
+    }
+}
+
 fn decay(b: &mut Battle, actor: usize, essence: bool) {
     if actor >= 4 {
         return;
@@ -626,7 +699,10 @@ fn decay(b: &mut Battle, actor: usize, essence: bool) {
     b.custom[STACKS + actor] += 1.;
     b.custom[LIFE + actor] = s.p[2];
     if essence {
-        b.custom[DIRTY + actor] = (b.custom[DIRTY + actor] + skill(503201001).p[5]).min(1.);
+        let p = skill(503201001).p;
+        essence_devour(b, actor, p[5]);
+        b.custom[SLOW + actor] = (b.custom[SLOW + actor] + 1.).min(p[7]);
+        b.enemies[0].custom[SLOW_LIFE + actor] = p[6];
     }
     if b.custom[STACKS + actor] >= s.p[0] {
         // A transformed avatar and its summoned entity leave the turn order.
@@ -657,7 +733,7 @@ fn germ_turn(b: &mut Battle, i: usize) {
             return;
         }
         decay(b, target, true);
-        if b.phase == 1 || b.rng.random() < 0.5 {
+        if b.phase == 1 || b.random_stream().random() < 0.5 {
             b.enemies[i].flag = 1;
         }
     }
@@ -701,7 +777,7 @@ fn boss_turn(b: &mut Battle) {
                     let s = skill(503401002);
                     b.strike(0, "Howl of Hunger", Target::All, s.p[0] * bonus, s.energy);
                 } else {
-                    let selected = b.rng.choice(&germs);
+                    let selected = b.random_stream().choice(&germs);
                     b.enemies[selected].hp = 0.; // Boss order suppresses SpecialPassive.
                     let s = skill(503401003);
                     buff_boss(b, s.p[2], s.p[0], s.p[1], s.p[3]);
@@ -730,7 +806,7 @@ fn boss_turn(b: &mut Battle) {
             s.energy,
         );
         for a in 0..4 {
-            b.custom[DIRTY + a] = (b.custom[DIRTY + a] + s.p[1]).min(1.);
+            essence_devour(b, a, s.p[1]);
         }
         b.custom[EYES] = 0.;
         b.enemies[0].flag = 1;

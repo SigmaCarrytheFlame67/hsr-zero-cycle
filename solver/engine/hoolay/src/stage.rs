@@ -169,6 +169,21 @@ pub trait Stage: Sync {
     fn ally_err_bonus(&self, _b: &Battle, _slot: usize) -> f64 {
         0.
     }
+    /// Fraction of max HP which can be restored by healing.
+    fn ally_hp_limit(&self, _b: &Battle, _slot: usize) -> f64 {
+        1.
+    }
+    /// Additive speed adjustment as a fraction of base SPD.
+    fn ally_speed_ratio(&self, _b: &Battle, _slot: usize) -> f64 {
+        0.
+    }
+    fn can_act(&self, _b: &Battle, _slot: usize) -> bool {
+        true
+    }
+    /// Dispel one removable debuff on an avatar if available.
+    fn cleanse(&self, _b: &mut Battle, _slot: usize) -> bool {
+        false
+    }
     fn before_hit(&self, _b: &mut Battle, _i: usize, _actor: usize, _tag: &str) {}
     fn after_strike(&self, _b: &mut Battle, _i: usize, _key: &str) {}
     fn rage_spd(&self, _b: &Battle, _i: usize) -> f64 {
@@ -194,6 +209,25 @@ pub trait Stage: Sync {
     /// Use b.direct_damage for secondary damage to avoid calling this hook recursively.
     fn on_damage(&self, _b: &mut Battle, _i: usize, _actor: i32, damage: f64) -> f64 {
         damage
+    }
+    /// Explicit damage type for attacks attributed to a playable Elation unit.
+    fn on_packet(
+        &self,
+        b: &mut Battle,
+        i: usize,
+        actor: usize,
+        damage: f64,
+        _elation: bool,
+    ) -> f64 {
+        self.on_damage(b, i, actor as i32, damage)
+    }
+    /// True damage recorded from other targets may resolve into a shield,
+    /// even when that same shield would prevent earning a new recording.
+    fn on_true_packet(&self, b: &mut Battle, i: usize, actor: usize, damage: f64) -> f64 {
+        self.on_packet(b, i, actor, damage, false)
+    }
+    fn permits_hit_copy(&self, _b: &Battle, _i: usize) -> bool {
+        true
     }
     fn after_hit(&self, _b: &mut Battle, _i: usize, _actor: usize, _tag: &str, _damage: f64) {}
     fn after_attack(&self, _b: &mut Battle, _actor: usize, _targets: &[usize], _tag: &str) {}

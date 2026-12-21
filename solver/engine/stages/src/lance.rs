@@ -245,7 +245,7 @@ impl Stage for Lance {
             b.direct_damage(0, NIKADOR.hp * ratio, -1);
             b.note(format!(
                 "{}'s spear falls, shared HP decreases by 13.5%",
-                NAMES[owner]
+                b.actor_name(owner, NAMES[owner])
             ));
         }
     }
@@ -282,6 +282,38 @@ impl Stage for Lance {
         } else {
             0.
         }
+    }
+
+    fn ally_hp_limit(&self, b: &Battle, actor: usize) -> f64 {
+        if actor >= 4 {
+            return 1.;
+        }
+        if b.wave == 1 {
+            if b.custom[DEVOUR] == actor as f64 {
+                let eat = skill(502302002);
+                return 1. - eat.p[0] * b.custom[HITS_LEFT] / eat.p[3];
+            }
+        } else {
+            for i in living(b, CONQUEST.id) {
+                let spear = &b.enemies[i];
+                if spear.custom[OWNER] as usize == actor {
+                    return 1. - skill(401402001).p[0] * spear.hp / spear.data.hp;
+                }
+            }
+        }
+        1.
+    }
+    fn cleanse(&self, b: &mut Battle, actor: usize) -> bool {
+        if b.wave == 1 && actor < 4 {
+            // No cleanse can remove Devour, Conquered or Strife-Granted Fear.
+            for i in [REVERB + actor, DEF_LIFE + actor, VULN_LIFE + actor] {
+                if b.custom[i] > 0. {
+                    b.custom[i] = 0.;
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     fn ally_vulnerability(&self, b: &Battle, actor: usize) -> f64 {
@@ -375,7 +407,8 @@ fn release(b: &mut Battle, who: Option<usize>) {
         b.custom[BONUS_ATK] = reward.p[0] * b.custom[STOLEN];
         b.note(format!(
             "Devour ends. {} gains {:.0} ATK",
-            NAMES[actor], b.custom[BONUS_ATK]
+            b.actor_name(actor, NAMES[actor]),
+            b.custom[BONUS_ATK]
         ));
     }
 }
@@ -410,7 +443,7 @@ fn offspring(b: &mut Battle, i: usize) {
     if !b.stop.is_empty() {
         return;
     }
-    if slot < 4 && b.rng.random() < s.p[1] * 1.36 {
+    if slot < 4 && status_roll(b, slot, s.p[1]) {
         b.custom[DEF_LIFE + slot] = s.p[3];
     }
     if b.custom[DEVOUR] >= 0. {
@@ -430,7 +463,8 @@ fn offspring(b: &mut Battle, i: usize) {
         b.ally_hp[target] = b.ally_hp[target].min((1. - eat.p[0]) * b.ally_max_hp[target]);
         b.note(format!(
             "Feast of the Living Offering steals {:.0} ATK from {}",
-            b.custom[STOLEN], NAMES[target]
+            b.custom[STOLEN],
+            b.actor_name(target, NAMES[target])
         ));
     }
 }
@@ -510,13 +544,16 @@ fn warrior(b: &mut Battle, i: usize) {
     }
     if b.enemies[i].custom[ARMOR] == 0. {
         b.enemies[i].custom[UNSTABLE] = 1.;
-    } else if b.rng.random() < s.p[1] * 1.36 {
+    } else if status_roll(b, slot, s.p[1]) {
         let n = REVERB + if slot == MEM { 4 } else { slot };
         if b.custom[n] > 0. {
             b.interrupt("A second Reverberation hit requires an unavailable control turn");
         } else {
             b.custom[n] = s.p[2];
-            b.note(format!("Reverberation applied to {}", NAMES[unit(slot)]));
+            b.note(format!(
+                "Reverberation applied to {}",
+                b.actor_name(unit(slot), NAMES[unit(slot)])
+            ));
         }
     }
 }
@@ -525,6 +562,15 @@ fn stack_glory(b: &mut Battle, actor: usize) {
     if b.wave == 2 && actor < 4 && b.custom[GLORY + actor] > 0. {
         b.custom[GLORY + actor] = (b.custom[GLORY + actor] + 1.).min(skill(401401212).p[1]);
     }
+}
+
+fn status_roll(b: &mut Battle, slot: usize, base: f64) -> bool {
+    let chance = base * 1.36 * (1. - b.effect_res(slot));
+    // The original Nova RNG consumes an enemy roll even on a guaranteed hit.
+    if b.has_party_host() && (chance <= 0. || chance >= 1.) {
+        return chance >= 1.;
+    }
+    b.random_stream().random() < chance
 }
 
 fn ruin(b: &mut Battle) {
@@ -540,7 +586,7 @@ fn ruin(b: &mut Battle) {
         let target = if n == 0 {
             b.roll_target_in(&allowed)
         } else {
-            b.rng.choice(&allowed)
+            b.random_stream().choice(&allowed)
         };
         b.strike(
             0,

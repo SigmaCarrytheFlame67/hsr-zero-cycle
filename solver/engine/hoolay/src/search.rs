@@ -15,7 +15,7 @@ pub(super) struct Limits {
 }
 #[derive(Clone)]
 pub(super) struct Node {
-    pub b: Battle,
+    pub b: Battle<'static>,
     pub path: Vec<Action>,
 }
 pub(super) struct ResultLine {
@@ -32,7 +32,7 @@ fn flag(x: bool) -> f64 {
         0.
     }
 }
-impl Battle {
+impl Battle<'_> {
     fn resources(&self, transition: bool) -> f64 {
         let (h, m, t) = (&self.nova, &self.mem, &self.ting);
         let power = ALL.map(|i| self.energy[i] / self.config.units[i].cap);

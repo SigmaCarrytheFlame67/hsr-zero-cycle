@@ -228,7 +228,7 @@ impl Stage for Hoolay {
         }
     }
 }
-impl Battle {
+impl Battle<'_> {
     pub fn rocking_rebel(&mut self, i: usize) {
         if self.enemies[i].turns > 1 {
             self.interrupt("Rebel's next marked sequence is outside the model");
@@ -254,7 +254,7 @@ impl Battle {
             if self.enemies.iter().filter(|t| !t.dead()).count() >= 5 {
                 break;
             }
-            let rolled = self.rng.choice(&[SABLE.id, ECLIPSE.id]);
+            let rolled = self.random_stream().choice(&[SABLE.id, ECLIPSE.id]);
             let id = self
                 .config
                 .pins
@@ -266,11 +266,11 @@ impl Battle {
             let wolf = if id == SABLE.id { SABLE } else { ECLIPSE };
             let i = self.spawn(wolf);
             self.enemies[i].gauge = 10000. * delay;
-            if self.record {
+            if self.record || self.is_external() {
                 born.push(wolf.name);
             }
         }
-        if self.record {
+        if self.record || self.is_external() {
             self.note(format!("Summon {}", born.join(", ")));
         }
     }

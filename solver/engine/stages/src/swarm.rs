@@ -112,6 +112,15 @@ impl Stage for Swarm {
         }
     }
 
+    fn cleanse(&self, b: &mut Battle, actor: usize) -> bool {
+        if b.wave == 2 && actor == self.0 && b.custom[DOT_TURNS] > 0. {
+            b.custom[DOT_TURNS] = 0.;
+            b.custom[DOT_STACKS] = 0.;
+            return true;
+        }
+        false
+    }
+
     fn on_damage(&self, b: &mut Battle, i: usize, actor: i32, damage: f64) -> f64 {
         if i == 0 && b.wave == 2 && actor >= 0 {
             // Shield.OnHPChange preserves up to 1% of max HP per attack
@@ -171,7 +180,7 @@ impl Stage for Swarm {
     }
 }
 
-fn rebel(b: &mut Battle, i: usize) {
+pub(super) fn rebel(b: &mut Battle, i: usize) {
     if b.enemies[i].turns == 1 {
         b.rocking_rebel(i);
         b.enemies[i].flag = 4;
@@ -203,7 +212,7 @@ fn rebel(b: &mut Battle, i: usize) {
                     let damage = b.enemies[i].data.hp * hyped.p[5];
                     let amount = monster_damage(b, j, damage, Element::Imaginary);
                     b.direct_damage(j, amount, -1);
-                    if b.rng.random() < hyped.p[1] {
+                    if b.random_stream().random() < hyped.p[1] {
                         b.enemies[j].custom[6] = hyped.p[3];
                     }
                 }
@@ -396,7 +405,7 @@ impl Swarm {
         }
         b.note(format!(
             "Gene Duplication summons four Stings. Choose {} for Nemesis (+200% Break Effect)",
-            NAMES[self.0]
+            b.actor_name(self.0, NAMES[self.0])
         ));
     }
 
@@ -406,10 +415,12 @@ impl Swarm {
         if !b.stop.is_empty() {
             return;
         }
-        // 100% base chance, level 95 Effect Hit Rate +36%. The reference
-        // party lacks enough Effect RES to reduce this below certainty.
-        b.custom[DOT_STACKS] = (b.custom[DOT_STACKS] + s.p[1]).min(s.p[4]);
-        b.custom[DOT_TURNS] = s.p[3];
+        // 100% base chance, level 95 Effect Hit Rate +36%.
+        let chance = 1.36 * (1. - b.effect_res(self.0));
+        if chance >= 1. || (chance > 0. && b.random_stream().random() < chance) {
+            b.custom[DOT_STACKS] = (b.custom[DOT_STACKS] + s.p[1]).min(s.p[4]);
+            b.custom[DOT_TURNS] = s.p[3];
+        }
         let limit = skill(302403009).p[1];
         b.custom[INSTINCT] = (b.custom[INSTINCT] + 1.).min(limit);
         if b.custom[INSTINCT] >= limit && !b.enemies[0].dead() {

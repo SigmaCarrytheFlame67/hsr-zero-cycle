@@ -3,6 +3,21 @@ use combat::Hit;
 
 impl Sim<'_> {
     fn blast(&self, center: usize) -> Vec<usize> {
+        if self.moc.is_some() {
+            let formation = self.live();
+            let k = formation
+                .iter()
+                .position(|&i| i == center)
+                .expect("legal target");
+            let mut targets = vec![center];
+            if k > 0 {
+                targets.push(formation[k - 1])
+            }
+            if k + 1 < formation.len() {
+                targets.push(formation[k + 1])
+            }
+            return targets;
+        }
         let middle = self.adds.len() / 2;
         let index = if center == 0 {
             middle
@@ -89,6 +104,10 @@ impl Sim<'_> {
     }
     fn turn(&mut self, m: Move) {
         let Move(kind, i, arg) = m;
+        self.tag(kind.id());
+        if kind == Skill && self.moc.is_some() {
+            self.on_board(|t| t.on_skill(i));
+        }
         let u = self.unit(i);
         let s = u.skills;
         let t = if arg <= -10 { (-10 - arg) as usize } else { 0 };

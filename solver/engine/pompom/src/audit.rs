@@ -7,6 +7,9 @@ impl Sim<'_> {
         if self.wiped {
             return ("An ally fell", String::new());
         }
+        if let Some(b) = self.board().filter(|b| !b.stop().is_empty()) {
+            return ("Encounter ended", b.stop().to_owned());
+        }
         if self.done {
             return (
                 "AV limit reached",

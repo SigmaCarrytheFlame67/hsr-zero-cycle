@@ -428,3 +428,17 @@ dialog .hint{margin:16px 0 0}
   .audit-count span:first-child{width:100%;color:var(--muted)}
   .audit-actions .secondary{flex:1 1 120px;font-size:.8rem;padding:2px 6px}
 }
+
+.floor-check{padding:12px 20px;font-size:.87rem}
+.floor-overview{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.floor-overview b{color:var(--lav);margin-right:12px}
+.floor-overview span{color:var(--soft);line-height:1.55}
+.floor-check small{display:block;margin-top:6px}
+.floor-overview button{flex:none}
+.floor-check.both b{color:var(--mint)}
+.floor-check.both svg{margin-right:5px}
+@media(max-width:780px){
+ .floor-overview b{display:block}
+ .floor-check{padding:12px 14px}
+ .floor-overview button{padding:0 9px;font-size:.82rem}
+}

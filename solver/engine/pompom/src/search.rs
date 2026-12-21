@@ -34,8 +34,9 @@ impl Sim<'_> {
         mask
     }
     fn bucket(&self) -> Bucket {
+        let phase = self.phase + self.board().map_or(0, |b| b.wave() as usize * 2);
         Bucket {
-            phase: self.phase,
+            phase,
             active: self.active,
             extra: self.extra,
             pending: !self.q.after.is_empty(),
@@ -59,6 +60,35 @@ impl Sim<'_> {
         }
     }
     fn score(&self) -> f64 {
+        if let Some(b) = self.board() {
+            let next = sum(ALL.into_iter().map(|i| 1. - self.gauge[i] / 10000.));
+            let reserve = self.energy[E]
+                + self.overflow
+                + 0.32 * self.fox
+                + 0.30 * self.party
+                + if self.boost { 480. } else { 0. };
+            let progress =
+                (b.wave() as f64 - 1.) * 12. + (b.phase() as f64 - 1.) * 1.5 - b.remaining() * 1e-6;
+            let inserts = self
+                .q
+                .iter()
+                .filter(|a| {
+                    matches!(
+                        a,
+                        Insert::Extra(_) | Insert::Instant(..) | Insert::Buffered(_)
+                    )
+                })
+                .count();
+            return progress - 0.025 * self.av
+                + 0.003 * reserve
+                + 0.0025 * (self.energy[Y] + self.energy[P])
+                + 0.012 * self.pl as f64
+                + 0.1 * self.wish as f64
+                + 0.15 * next
+                + 0.18 * self.sp as f64
+                + 0.8 * inserts as f64
+                + if self.ascend > 0 { 0.45 } else { 0. };
+        }
         let rem = (self.hp
             + if self.phase == 1 {
                 self.c.data.boss[1]
@@ -118,7 +148,21 @@ impl Sim<'_> {
             + self.pl as f64 * 0.009
     }
     fn won(&self) -> bool {
-        self.cleared && !self.wiped && self.av <= self.c.max_av
+        self.cleared
+            && !self.wiped
+            && if let Some(b) = self.board() {
+                b.wave() == 2
+                    && self.av < 150. - 1e-8
+                    && b.stop().is_empty()
+                    && self
+                        .moc
+                        .as_ref()
+                        .unwrap()
+                        .first_av
+                        .is_some_and(|a| a < 150. - 1e-8)
+            } else {
+                self.av <= self.c.max_av
+            }
     }
 }
 
@@ -166,7 +210,7 @@ fn plan(c: &Config, seed: u64, width: usize, depth: usize) -> Plan {
                 }
                 let actions = state.legal();
                 let wait = actions.last() == Some(&PASS);
-                if state.active == E && !wait && state.live().len() > 2 {
+                if state.moc.is_none() && state.active == E && !wait && state.live().len() > 2 {
                     stats.limited = true
                 }
                 for m in actions {
@@ -183,7 +227,7 @@ fn plan(c: &Config, seed: u64, width: usize, depth: usize) -> Plan {
                     if sim.won() {
                         let mut path = path.clone();
                         path.push(m);
-                        if sim.av == 0. {
+                        if sim.av == 0. || sim.moc.is_some() {
                             return Plan {
                                 path,
                                 found: true,
@@ -197,6 +241,9 @@ fn plan(c: &Config, seed: u64, width: usize, depth: usize) -> Plan {
                     // A dropped strict-zero branch must never compete with a
                     // legal input. Keep a partial replay for diagnosing misses.
                     let score = sim.score();
+                    if sim.board().is_some_and(|b| !b.stop().is_empty()) {
+                        stats.limited = true
+                    }
                     if score > best_score {
                         best_score = score;
                         best = path.clone();
@@ -221,7 +268,7 @@ fn plan(c: &Config, seed: u64, width: usize, depth: usize) -> Plan {
                 path.push(PASS);
                 stats.waits += 1;
                 if state.won() && state.av < won_at {
-                    if state.av == 0. {
+                    if state.av == 0. || state.moc.is_some() {
                         return Plan {
                             path,
                             found: true,
@@ -316,14 +363,18 @@ fn parse_path(req: &Value) -> Result<Vec<Move>, String> {
     if seq.len() > 1024 {
         return Err("Maximum replay length is 1024 inputs".into());
     }
-    seq.iter().map(Move::parse).collect()
+    let moc = req
+        .get("stage")
+        .and_then(Value::as_str)
+        .is_some_and(|key| key != "pompom");
+    seq.iter().map(|m| Move::parse(m, moc)).collect()
 }
 
 pub fn dispatch(req: &Value) -> Result<Value, String> {
     if !matches!(req.get("team"), None | Some(Value::String(_)))
         || req["team"].as_str().unwrap_or("evanescia") != "evanescia"
     {
-        return Err("Unknown King Pom-Pom preset".into());
+        return Err("Expected the Evanescia team".into());
     }
     let c = Config::new(req)?;
     let op = req["op"].as_str().unwrap_or("search");
@@ -353,7 +404,13 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         }
         "verify" => return Ok(json!({"verification":verify(&c,&parse_path(req)?,first,count)})),
         "search" => {
-            let width = number(req, "width", 48, 1, 256)?;
+            let width = number(
+                req,
+                "width",
+                if c.stage.is_some() { 10 } else { 48 },
+                1,
+                256,
+            )?;
             let depth = number(req, "depth", if c.max_av == 0. { 48 } else { 96 }, 1, 256)?;
             plan(&c, seed as u64, width, depth)
         }
@@ -368,8 +425,26 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if found && (!s.won() || used != path.len()) {
         return Err("Candidate failed its independent replay".into());
     }
-    let (status, reason) = if s.won() {
+    let (status, reason) = if s.won() && s.moc.is_some() {
+        (
+            "clear",
+            format!(
+                "Both waves under 150 AV ({:.3} and {:.3})",
+                s.moc.as_ref().unwrap().first_av.unwrap(),
+                s.av
+            ),
+        )
+    } else if s.won() {
         ("clear", format!("Both phases cleared in {:.3} AV", s.av))
+    } else if let Some(b) = s.board().filter(|b| !b.stop().is_empty()) {
+        (
+            if op == "replay" {
+                "stopped"
+            } else {
+                "incomplete"
+            },
+            b.stop().to_owned(),
+        )
     } else if op == "replay" {
         (
             "stopped",
@@ -404,6 +479,44 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if trace {
         out["states"] = json!(r.states);
         out["packets"] = json!(r.packets)
+    }
+    if let Some(b) = s.board() {
+        let m = s.moc.as_ref().unwrap();
+        out["encounter"] = hsr_stages::encounter_for_party(req["stage"].as_str().unwrap());
+        let mut prev = 0.;
+        for e in out["events"].as_array_mut().unwrap() {
+            let shield = e["barrier"].as_f64().unwrap_or_default();
+            if prev > shield {
+                e["barrier_damage"] = json!(prev - shield)
+            }
+            prev = shield;
+        }
+        out["wave"] = json!(b.wave());
+        out["waves"] = if let Some(a) = m.first_av {
+            json!([a, s.av])
+        } else {
+            json!([s.av])
+        };
+        out["remaining"] = json!(b.remaining());
+        out["barrier"] = json!(b.barrier());
+        out["hp"] = json!(b.enemy_hp());
+        out["enemy_hp"] = json!(b.enemy_hp());
+        let scenario=match req["stage"].as_str().unwrap(){
+            "swarm-nightmare"=>format!("Choose {} for Nemesis. Gene Duplication and Sting timing are estimates.",NAMES[req["nemesis"].as_u64().unwrap_or(0) as usize]),
+            "yabuli"=>"Yabuli's second HP bar is twice the first. The model excludes barrier hits from Aha's True damage tally.".to_string(),
+            "lance-of-fury"=>"Attack Nikador. His Lance follows his turn. War Armor and Conquered timing are estimates.".to_string(),
+            _=>"The model tracks Rebel's Aha interruption and Shadow's Imprisonment. Some Moon Rage branches can stop the search.".to_string()
+        };
+        out["notes"]=json!([
+            "Experimental MoC. Each wave has a strict 150 AV limit.",
+            if b.pl_per_ult()>0{
+                "The party schedules Aha Instants. Memory Turbulence grants 5 Punchlines per Ultimate."
+            }else{
+                "The party schedules Aha Instants. Memory Turbulence grants 50% Basic ATK damage."
+            },
+            scenario,
+            "Timing, damage and enemy targeting are predictions. The search skips unsupported branches."
+        ]);
     }
     Ok(out)
 }

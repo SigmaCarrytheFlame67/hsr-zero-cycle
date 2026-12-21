@@ -40,8 +40,15 @@ fn alternate(pool: &mut Vec<Value>, candidate: Value) -> usize {
 }
 
 pub fn variants(req: &Value) -> Result<Value, String> {
-    if req["stage"] != "pompom" {
-        return Err("Relic construction is available on King Pom-Pom.".into());
+    let moc = matches!(
+        req["stage"].as_str(),
+        Some("hoolay" | "yabuli" | "swarm-nightmare" | "lance-of-fury")
+    );
+    if req["stage"] != "pompom" && !(moc && req["team"] == "evanescia") {
+        return Err(
+            "Relic construction is available on King Pom-Pom and the Floor 12 Evanescia team."
+                .into(),
+        );
     }
     let units = req["units"]
         .as_array()
