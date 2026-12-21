@@ -20,6 +20,18 @@ Under **RNG & replay**, **Analyze 500 trials** checks the original sample. Each 
 
 The second test only adjusts passes after a command is unavailable. It can wait through an extra legal prompt or drop a missing pass. It never substitutes another skill, Ultimate or target. Both counts include an earlier kill that makes remaining commands unnecessary. This measures one policy on the same rolls. The headline keeps the original exact replay rate. Use more seeds to study rare runs and expect the sample rates to move.
 
+## Compare two plans
+
+1. Open the [Auto sets example](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?example=sets). Expand **RNG & replay** and choose **Save as plan A**. The first winner uses seed 14.
+2. Choose **Repeatable 0 AV** in **Search goal** and **Run search**. The seed 17 result becomes B. The optimizer sees the setup and starts again from battle entry. Saving A contributes no commands to the next search.
+3. In **Compare two plans**, review the first different player input. A targets Fire Daybreak with Yao Guang’s Basic at #3. B targets Physical Daybreak. Expand the other differences to see #8, where the two routes queue Evanescia’s Ultimate on opposite sides of E1. These rows align by input number. An extra button can shift all later rows.
+4. Click **Compare 500 seeds**. **Expand to 10,000** keeps the same first 500 and checks the result again. For this example A wins 66 times and B wins 232 times on seeds 60,661–70,660. Only A wins 57 times, only B wins 223 times and both win 9 times.
+5. Pick **View A** or **View B** on the same row. On seed 61046, A finishes at 0 AV. B cannot pass before Yao Guang’s Basic at #15. **Back to both plans** restores the comparison.
+
+You can also change a set, speed, Light Cone, eidolon or team between searches. When you open a successful alternative in **Compare investment**, the original winning result is A unless you already saved a plan. **Panel changes** compares displayed equipment and stats. Compare like-for-like stage settings when isolating one effect. The test holds both exact input streams fixed. Starting on the same seeds does not guarantee identical enemies, aggro or later random rolls. Each result is a simulation.
+
+The tab keeps one saved plan per encounter. **Use current as A** replaces it. **Clear saved plan** drops that reference. Refreshing the page clears saved plans. The main result’s JSON download includes both setups and the tested winning seeds after comparison. **Share** links the active setup.
+
 ## Recover a stopped replay
 
 1. On the [default plan](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/), open **RNG & replay**, type **558** in **Replay seed** and choose **Replay seed**. A pass before input 15 is unavailable.

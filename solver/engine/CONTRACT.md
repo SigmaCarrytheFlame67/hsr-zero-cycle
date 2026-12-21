@@ -44,6 +44,10 @@ Send `op:"diagnose"` with the same `path`, `first`, `verify` and build as verifi
 
 The [alignment rule](common/src/audit.rs) sees the current legal actions only. If the requested command is absent, it skips a missing wait or makes a legal wait until the original input can be used. It stops on a mandatory mismatch. No alternative attack or target is allowed. The planner independently replays each example from its seed and checks its non-wait commands against the original prefix. The exact count remains the search metric.
 
+### Paired replay sample
+
+The browser worker accepts `task:"paired"` with `a` and `b` records, each containing the selected `job`, exact `path` and `next` seed after its original verification. The plans must clear on their own seeds and use the same encounter. The worker uses the Rust replay, verification and diagnostic operations. It never requests a new search. The common range starts at `max(a.next,b.next)+60000` to avoid the earlier trial, diagnostic, opening and recovery blocks for these runs. It returns both winning seed lists and one replay-checked example per nonempty group. Repeating the same comparison is deterministic. An expanded comparison includes the earlier prefix.
+
 ### Inspect a replay
 
 With `team: "evanescia"`, add `"trace":true` to a search or replay request. The response includes `details` in the same order as `events`. Search records only the final replay. Keys can be absent on events without those effects. See [the trace tests](tests/inspection.rs) for examples of reconciling damage and Energy. The planner requests these details for the displayed route and leaves them off during candidate evaluation and fresh trials.

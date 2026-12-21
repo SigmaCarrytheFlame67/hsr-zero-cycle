@@ -50,6 +50,10 @@ function send(payload, message, accept, progress) {
     worker.onmessage=({data:d})=>{
       if(d.type==="progress"){
         $("progress").value=d.now/d.total;
+        if(d.phase==="paired"){
+          $("activity").textContent=`Comparing plans · ${fmt(d.now)} / ${fmt(d.total)} replays`;
+          return;
+        }
         if(d.phase==="targets"){
           $("activity").textContent=`Testing targeting · hit ${d.now} / ${d.total}`;
           return;

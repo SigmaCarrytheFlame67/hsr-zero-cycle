@@ -31,6 +31,48 @@ function createPlanner(engine, notify = () => {}) {
     return sample;
   }
 
+  // Hold both exact decision streams fixed, including waits. Starting with
+  // the same RNG seed does not imply the same target or later draw order.
+  function paired({a,b,count}){
+    if(!a?.job?.stage||a.job.stage!==b?.job?.stage)
+      throw new Error("Choose two plans for the same encounter.");
+    integer(count,"Comparison trials",1,10000);
+    // Beyond both planning, ranking, verification, diagnostic, branching
+    // and recovery samples. A 10k test expands the same 500-seed prefix.
+    const first=Math.max(a.next,b.next)+60000;
+    integer(first,"First comparison seed",0,2147483647);
+    integer(first+count-1,"Final comparison seed",0,2147483647);
+    const load=(record,offset)=>{
+      const {job,path}=record;
+      if(job.roll_change||!Array.isArray(path)||
+        invoke({...job,op:"replay",path,seed:job.seed,verify:0}).status!=="clear")
+        throw new Error("Compare two reproducible winning plans.");
+      const v=verify(job,path,first,count,d=>notify({type:"progress",phase:"paired",now:offset+d.now,total:count*2}));
+      const wins=new Set(v.wins);
+      if(wins.size!==v.clears||v.wins.some(s=>!Number.isInteger(s)||s<first||s>=first+count))
+        throw new Error("Invalid comparison seeds.");
+      return wins;
+    };
+    const left=load(a,0),right=load(b,count);
+    const groups={a:[],b:[],both:[],neither:[]};
+    for(let seed=first;seed<first+count;seed++){
+      const x=left.has(seed),y=right.has(seed);
+      groups[x?(y?"both":"a"):(y?"b":"neither")].push(seed);
+    }
+    // Verify every example offered by the UI against the detailed replay.
+    const rows=Object.entries(groups).map(([key,seeds])=>{
+      const seed=seeds[0];
+      if(seed===undefined)return {key,count:0};
+      const test=({job,path},wins)=>{
+        const r=inspect(job,path,seed);
+        if(wins.has(seed)!==(r.status==="clear"))throw new Error("The example disagrees with the exact replay count.");
+        return r.status==="clear"?{won:true,av:r.av}:{won:false,reason:r.mismatch?.reason||r.reason,example:r.mismatch?.example};
+      };
+      return {key,count:seeds.length,seed,a:test(a,left),b:test(b,right)};
+    });
+    return {first,count,a:[...left],b:[...right],rows};
+  }
+
   function diagnose({job,path,first,count}) {
     integer(first, "First replay seed", 0, 2147483647);
     integer(count, "Diagnostic trials", 1, 10000);
@@ -439,6 +481,7 @@ function createPlanner(engine, notify = () => {}) {
       case "rolls": return invoke({...data.job,op:"rolls",path:data.path,verify:0});
       case "hitTests": return hitTests(data);
       case "diagnose": return diagnose(data);
+      case "paired": return paired(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, notify);
       case "replay": return inspect(data.job,data.path,data.seed);
       default: throw new Error("Unknown worker request.");

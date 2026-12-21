@@ -101,6 +101,7 @@ function diagnostics(){
       ${sample}
       <form id="replay-form" class="inline"><input id="replay-seed" required aria-label="Replay seed" type="number" min="0" max="2147483647" step="1" value="${r.seed}">
         <button class="secondary"${disabled}>Replay seed</button></form>
+      ${tested?pairedControls():""}
       ${pins}
       ${hitControls()}
       ${damageControls()}
@@ -267,6 +268,7 @@ function renderResults(){
   const comparing=$("compare")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
+    ${pairBanner()}
     ${viewing?.recovery?recoveryBanner(r):viewing?.damageTest?damageBanner(r):viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.change?escapeText(changeDescription(viewing.change))+" · ":""}${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
     ${floorSummary()}
@@ -346,4 +348,9 @@ $("output").addEventListener("click",e=>{
   if(button.dataset.build!==undefined)openComparison(Number(button.dataset.build));
   if(button.hasAttribute("data-back-build"))backToComparison();
   if(button.hasAttribute("data-keep-sets"))applySets();
+  if(button.hasAttribute("data-save-plan"))savePlan(false);
+  if(button.hasAttribute("data-clear-plan"))savePlan(true);
+  if(button.dataset.paired)comparePlans(Number(button.dataset.paired));
+  if(button.dataset.sideReplay)pairedReplay(button.dataset.sideReplay,Number(button.dataset.sample));
+  if(button.hasAttribute("data-pair-back"))pairedBack();
 });

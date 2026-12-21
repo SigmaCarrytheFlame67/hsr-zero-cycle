@@ -617,3 +617,23 @@ dialog .hint{margin:16px 0 0}
 .picked-sets span{display:block;color:var(--mint);overflow-wrap:anywhere}
 .picked-sets .secondary{justify-self:start;font-size:.84rem}
 .picked-sets small{color:var(--muted);line-height:1.4}
+
+
+#paired .audit-actions{margin:9px 0 0}
+.pair-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px;margin-bottom:10px}
+.pair-plan,.pair-report{padding:12px;background:#111724;border:1px solid var(--line);border-radius:9px;font-size:.85rem;overflow-wrap:anywhere;line-height:1.48}
+.pair-plan{display:flex;flex-direction:column;gap:5px}
+.pair-plan strong,.pair-report>b{font-size:.98rem;color:var(--mint)}
+.pair-plan small,.pair-row small{display:block;color:var(--muted);font-size:.79rem;line-height:1.45}
+.pair-row{border-top:1px solid var(--line);padding:9px 0 6px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between}
+.pair-row small{width:100%}
+.pair-seed{font-size:.81rem;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+
+
+.pair-changes{font-size:.84rem;line-height:1.48;margin:10px 0;overflow-wrap:anywhere}
+.pair-changes>small,.pair-changes>b{display:block;margin-top:6px}
+.pair-changes>small{color:var(--muted);font-size:.8rem}
+.pair-changes summary{justify-content:space-between;color:var(--lav);font-size:.83rem;padding:5px 0}
+.pair-change{display:grid;gap:4px;padding:7px 0}
+.pair-change+.pair-change{border-top:1px solid var(--line)}
+.pair-change b{color:var(--mint);padding-right:4px}

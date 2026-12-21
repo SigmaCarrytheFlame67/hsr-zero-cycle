@@ -94,6 +94,7 @@ module.exports=function checkSets(run,db){
   assert.deepEqual(auto.job,again.job);
   assert.deepEqual(auto.result.path,again.result.path);
   assert.deepEqual(auto.result.verification,again.result.verification);
+  require("./check-paired.cjs")(run,db,source,auto);
   for(let mask=1;mask<=15;mask++){
     const cfg=setupFor(db,"yabuli");
     cfg.gear.mode="sets";
