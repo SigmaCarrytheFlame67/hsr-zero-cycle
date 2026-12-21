@@ -52,51 +52,69 @@ impl Battle<'_> {
             self.interrupt("Too few allies to sweep");
             return;
         }
-        match self.enemies[i].flag {
-            1 => {
-                self.strike(
-                    i,
-                    "Skill01",
-                    Target::FixedBlast(party[party.len() - 2], 2.8),
-                    2.8,
-                    10.,
-                );
-                if !self.stop.is_empty() {
+        // OneMore is granted at OnPhase1. During Aim the controller is
+        // absent. Confine expires later at ModifierPhase1End, so a retried
+        // Skill042 restores the controller too late for this turn's bonus.
+        let charging = self.enemies[i].flag == 4;
+        let retry = charging && self.enemies[i].custom[ARMED] != 0.;
+        if retry {
+            self.interrupt_rehearsal(i);
+        }
+        let actions = if charging { 1 } else { 2 };
+        for step in 0..actions {
+            let next = match self.enemies[i].flag {
+                1 => {
+                    self.strike(
+                        i,
+                        "Skill01",
+                        Target::FixedBlast(party[party.len() - 2], 2.8),
+                        2.8,
+                        10.,
+                    );
+                    3
+                }
+                // Flag 3 with an unused OneMore sweeps and retains flag 3.
+                // The second decision then charges instead of sweeping.
+                2 | 3 if step == 0 => {
+                    self.strike(
+                        i,
+                        "Sweep the Right!",
+                        Target::FixedBlast(party[1], 2.8),
+                        2.8,
+                        10.,
+                    );
+                    if self.enemies[i].flag == 2 {
+                        5
+                    } else {
+                        3
+                    }
+                }
+                3 => {
+                    self.strike(i, "Skill03", Target::SelfOnly, 0., 0.);
+                    4
+                }
+                4 => {
+                    self.strike(i, "Time to Rock!", Target::All, 5., 20.);
+                    2
+                }
+                5 => {
+                    self.get_hyped(i);
+                    1
+                }
+                _ => {
+                    self.interrupt("Unsupported Rocking Rebel decision");
                     return;
                 }
-                // OneMore expires after the first sweep. Flag 3 now
-                // charges Skill03 and removes OneMorePerTurn until Aim ends.
-                self.strike(i, "Skill03", Target::SelfOnly, 0., 0.);
-                self.enemies[i].flag = 4;
-            }
-            4 if self.enemies[i].custom[ARMED] != 0. => {
-                // The last control removal retries a MonsterBuffSelf insert.
-                // Its order relative to a due natural action is unverified.
-                self.interrupt("Rebel's control recovery overlaps its natural turn");
+            };
+            if !self.stop.is_empty() {
                 return;
             }
-            4 => {
-                self.strike(i, "Time to Rock!", Target::All, 5., 20.);
-                self.cancel_rehearsal(i);
-            }
-            2 => {
-                self.strike(
-                    i,
-                    "Sweep the Right!",
-                    Target::FixedBlast(party[1], 2.8),
-                    2.8,
-                    10.,
-                );
-                if !self.stop.is_empty() {
-                    return;
-                }
-                self.get_hyped(i);
-                self.enemies[i].flag = 1;
-            }
-            _ => self.interrupt("Unsupported Rocking Rebel decision"),
+            self.enemies[i].flag = next;
         }
         let e = &mut self.enemies[i];
-        if e.custom[EXPOSED] > 0. {
+        // Skill042's vulnerability has no LifeStepImmediately. A retry
+        // after turn start misses this turn's duration check.
+        if !retry && e.custom[EXPOSED] > 0. {
             e.custom[EXPOSED] -= 1.;
             if e.custom[EXPOSED] == 0. {
                 e.vulnerability = 0.;
@@ -167,10 +185,6 @@ mod tests {
         assert_eq!(b.enemies[0].flag, 4);
         assert_eq!(b.points, 0);
         assert_eq!(b.enemies[0].vulnerability, 0.);
-        let mut overlap = b.clone();
-        overlap.enemy_turn(0);
-        assert!(overlap.stop.contains("control recovery"));
-        assert_eq!(overlap.points, 0);
         Hoolay.on_break(&mut b, 0, H, Fire);
         Hoolay.on_break(&mut b, 0, H, Fire);
         assert_eq!(b.points, 10);
@@ -178,6 +192,45 @@ mod tests {
         assert_eq!(b.enemies[0].custom[ARMED], 0.);
         assert_eq!(b.enemies[0].vulnerability, 0.4);
         assert_eq!(b.enemies[0].custom[EXPOSED], 2.);
+    }
+
+    #[test]
+    fn expiring_control_retries_once_without_a_retroactive_extra_action() {
+        let mut b = Battle::fresh(&Hoolay, Config::default(), 1, false);
+        b.start_wave(1);
+        b.ally_hp = [50_000.; 4];
+        b.enemy_turn(0);
+        b.enemies[0].debuffs[services::IMPRISON] = 1;
+        Hoolay.on_aha(&mut b);
+        Hoolay.on_aha(&mut b);
+        b.energy.fill(0.);
+        let hp = b.enemies[1].hp;
+        b.enemy_turn(0);
+        assert!(b.stop.is_empty(), "{}", b.stop);
+        assert_eq!(b.points, 10);
+        assert_eq!(b.enemies[0].flag, 5);
+        assert_eq!(b.enemies[0].custom[ARMED], 0.);
+        assert_eq!(b.enemies[0].custom[EXPOSED], 2.);
+        assert_eq!(b.enemies[0].vulnerability, 0.4);
+        assert_eq!(b.enemies[1].hp, hp);
+        assert!(!b.enemies[0].imprisoned());
+        for i in ALL {
+            let expected = if i == T {
+                0.
+            } else {
+                10. * b.config.units[i].err
+            };
+            assert!((b.energy[i] - expected).abs() < 1e-8);
+        }
+        // Next natural turn receives OneMore, so Skill05 and Skill01 run.
+        b.enemy_turn(0);
+        assert_eq!(b.points, 20);
+        assert!(b.enemies[1].hp < hp);
+        assert_eq!(b.enemies[0].flag, 3);
+        assert_eq!(b.enemies[0].custom[EXPOSED], 1.);
+        b.enemy_turn(0);
+        assert_eq!(b.enemies[0].flag, 4);
+        assert_eq!(b.enemies[0].vulnerability, 0.);
     }
 
     #[test]

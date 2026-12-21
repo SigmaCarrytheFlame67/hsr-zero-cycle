@@ -116,8 +116,11 @@ selection. Do not award SPHitBase separately for every animation frame.
 
 The Rebel's first sweep leads into Performance Rehearsal. An Aha Instant
 interrupts it, grants 10 Punchline and increases damage taken by 40% for
-two turns. Weakness Break also cancels the charge. Only the Instant grants
-the bonus. An uninterrupted rehearsal releases Skill04, granting each
+two turns. If Welt’s Imprisonment blocks the interruption, the Instant arms
+a retry. An intervening Break pays the bonus. Otherwise the model puts the
+[retry before the next sweep](moc/STAGES_47.md#hoolay) and defers Get Hyped!
+until the following turn. An ordinary Break cancels the charge without the
+bonus. An uninterrupted rehearsal releases Skill04, granting each
 struck ally 20 Energy. The next sweep leads into Get Hyped! See the
 [shared Rebel script](../solver/engine/hoolay/src/rebel.rs).
 

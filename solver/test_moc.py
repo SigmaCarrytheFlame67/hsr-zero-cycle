@@ -57,6 +57,23 @@ class HoolayTests(unittest.TestCase):
         self.assertFalse(rebel.rehearsal_armed)
         self.assertNotIn("sentinel", s._packet_mods)
 
+    def test_rehearsal_control_recovery_retries_before_one_normal_sweep(self):
+        s = MocSim(self.units)
+        rebel, shadow = s.enemies
+        rebel.flag = 4
+        s.debuffs[s.enemy_code(rebel), s.kits[W].IMPRISON] = 1
+        s._instant(extra=True)
+        before, hp = s.points, shadow.hp
+        self.assertTrue(rebel.rehearsal_armed)
+        s._enemy_turn(rebel)
+        self.assertFalse(s.stop)
+        self.assertEqual((s.points - before, rebel.flag, rebel.exposed), (10, 5, 2))
+        self.assertFalse(rebel.rehearsal_armed)
+        self.assertEqual(shadow.hp, hp)
+        s._enemy_turn(rebel)
+        self.assertEqual((s.points - before, rebel.flag, rebel.exposed), (20, 3, 1))
+        self.assertLess(shadow.hp, hp)
+
     def test_end_card_inverts_the_second_turn(self):
         end = replay(1, condition="example")
         self.assertEqual(end.completed, 12)

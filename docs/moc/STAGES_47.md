@@ -99,7 +99,11 @@ These timings are reconstructed from scripts. In particular, the order of a same
 
 An Instant that occurs while the charging Rebel is Imprisoned arms the interruption. It grants no immediate Punchline or vulnerability. [The Aha listener and abort callback][rebel-block] retain the trigger when control blocks the action. [A subsequent Weakness Break][rebel-break] grants 10 Punchline and 40% vulnerability for two turns, once per charge. Later packets of the breaking attack see the vulnerability. The ordinary Break branch gives neither bonus.
 
-[Welt’s one-turn Imprisonment][rebel-welt] applies [both control flags][rebel-confine]. Removing the last one requests a retry. If it coincides with Rebel’s own scheduled action, the model reports the unresolved ordering. A recording could establish which action comes first.
+[Welt’s one-turn Imprisonment][rebel-welt] drops [both control flags][rebel-confine] at `ModifierPhase1End`. When the last flag expires, [Rebel requests the blocked action again][rebel-block]. The model resolves [Skill042][rebel-retry] in the [pre-action window][pre-action]. That pays the bonus once, [sets AI flag 2][rebel-restore] and leaves the scheduled turn available for Sweep the Right! The sweep hits the first three allies for 10 base Energy each. Time to Rock! never fires in this branch.
+
+The charge removed [OneMorePerTurn][rebel-ai]. Restoring it after `OnPhase1` misses the [extra action grant][rebel-double], so [Get Hyped!][rebel-decisions] waits for the next turn. Skill042’s vulnerability lacks `LifeStepImmediately`. We count its two turns from the next turn start, consistent with [status duration checks][turn-duration]. This ordering is inferred from the scripts. A recording showing the sweep, Punchline and vulnerability on the recovery turn would help confirm it.
+
+To reproduce on Hoolay, use the party catalog defaults for Welt, Archer, Sparkle and Tingyun in that order with seed 1 and width 1. The simulator queues the interruption at 125 AV, resolves it before the sweep at 137.418 AV and reaches the 150 AV deadline.
 
 The five historical Nova plans still replay at their original seeds. In 50,000 additional trials the corrected Rebel interruption changes one former win. Route 181 on seed 10427 clears wave one before the 19th input, so the next Skill cannot be played as recorded. [The parity test](../../tools/hoolay_parity.py) checks that event and the four remaining successes on this route. It also searches all five seeds again without plans. Use width 9 for seed 181 and width 10 for the other four. Seed 181’s new path places Tingyun’s last Ultimate one Wait later.
 
@@ -194,6 +198,12 @@ python tools/hoolay_parity.py --wasm browser/dist/engine.wasm
 [rebel-break]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_02_Ability.json#L3416-L3537
 [rebel-welt]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Advanced/Avatar_Advanced_Welt_00_Ability.json#L1306-L1331
 [rebel-confine]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json#L3334-L3349
+[rebel-retry]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_02_Ability.json#L2394-L2502
+[rebel-restore]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_02_Ability.json#L3303-L3384
+[rebel-double]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json#L682-L750
+[rebel-decisions]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAI/Monster_W4_Claymore_02_AI.json#L154-L345
+[pre-action]: https://wiki.biligame.com/sr/%E6%88%98%E6%96%97%E6%9C%BA%E5%88%B6#%E6%88%98%E6%96%97%E5%9B%9E%E5%90%88
+[turn-duration]: https://game.xiaomi.com/viewpoint/1414251050_1686053246422_253
 [barrier]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W5_Fallen_00_Ability.json#L6810-L7465
 [mem]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Servant/Servant_PlayerBoyServant_30_Ability.json#L2701-L2780
 [aha]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Avatar_Nihilux_10_Ability.json#L12100-L12190

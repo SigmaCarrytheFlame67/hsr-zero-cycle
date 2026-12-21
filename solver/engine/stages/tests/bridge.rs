@@ -479,6 +479,40 @@ fn external_nodes_advertise_consistent_hp_and_strict_nemesis_options() {
 }
 
 #[test]
+fn imprisoned_rebel_retries_before_its_natural_sweep_on_both_sides() {
+    for slug in ["hoolay", "swarm-nightmare"] {
+        let (mut b, mut p) = game(slug, None);
+        assert_eq!(next(&mut b, &mut p), Some(0));
+        let charge_av = b.av();
+        b.set_enemy_effects(0, -0.10, true);
+        b.delay(0, 0.40);
+        b.with_host(&mut p, |turn| turn.on_aha());
+        assert_eq!(p.state.points, 0);
+        close(b.enemies()[0].vulnerability, 0.);
+        for _ in 0..4 {
+            if b.next_event().unwrap().enemy == Some(0) {
+                break;
+            }
+            next(&mut b, &mut p);
+        }
+        p.hits.clear();
+        p.notes.clear();
+        assert_eq!(next(&mut b, &mut p), Some(0));
+        close(b.av(), charge_av + 14_000. / (174.24 * 0.90));
+        assert_eq!(p.state.points, 10);
+        close(b.enemies()[0].vulnerability, 0.4);
+        assert_eq!(p.notes.len(), 2);
+        assert!(p.notes[0].contains("interrupts Performance Rehearsal"));
+        assert!(p.notes[1].contains("Sweep the Right!"));
+        assert_eq!(p.hits.len(), 3);
+        for (i, hit) in p.hits.iter().enumerate() {
+            assert_eq!(hit.slot, i);
+            close(hit.energy, 10.);
+        }
+    }
+}
+
+#[test]
 fn hoolay_host_handles_rebel_shadow_and_initial_wolf_clock() {
     let (mut b, mut p) = game("hoolay", None);
     // An attack-specific veneer must not leak onto Elation or True DMG.

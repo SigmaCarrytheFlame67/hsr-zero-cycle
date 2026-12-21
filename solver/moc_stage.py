@@ -296,28 +296,37 @@ class Stage(MoonRage):
         return center
 
     def _rebel_turn(self, t):
-        # The charge disables OneMorePerTurn until released or interrupted.
-        if t.flag == 1:
-            self._strike(t, "Skill01")
-            if not self.stop:
+        # OneMorePerTurn.OnPhase1 precedes the end-of-phase Imprisonment
+        # retry. Aim removed that controller, so this turn has one action.
+        charging = t.flag == 4
+        retry = charging and t.rehearsal_armed
+        if retry:
+            self._interrupt_rehearsal(t)
+        for step in range(1 if charging else 2):
+            if t.flag == 1:
+                self._strike(t, "Skill01")
+                next_flag = 3
+            elif t.flag == 2 or (t.flag == 3 and not step):
+                self._strike(t, "Skill02")
+                next_flag = 5 if t.flag == 2 else 3
+            elif t.flag == 3:
                 self._strike(t, "Skill03")
-                t.flag = 4
-        elif t.flag == 4 and t.rehearsal_armed:
-            self.stop = "Rebel's control recovery overlaps its natural turn"
-            self._note(self.stop)
-            return
-        elif t.flag == 4:
-            self._strike(t, "Skill04")
-            t.flag = 2
-        elif t.flag == 2:
-            self._strike(t, "Skill02")
-            if not self.stop:
+                next_flag = 4
+            elif t.flag == 4:
+                self._strike(t, "Skill04")
+                next_flag = 2
+            elif t.flag == 5:
                 self._get_hyped(t)
-                t.flag = 1
-        else:
-            self.stop = "Unsupported Rocking Rebel decision"
-            self._note(self.stop)
-        t.exposed = max(0, t.exposed - 1)
+                next_flag = 1
+            else:
+                self.stop = "Unsupported Rocking Rebel decision"
+                self._note(self.stop)
+                return
+            if self.stop:
+                return
+            t.flag = next_flag
+        if not retry:
+            t.exposed = max(0, t.exposed - 1)
 
     def _get_hyped(self, t):
         speed, chance, _, _, _, ratio, _, bonus = t.data.skills["Skill05"].params
