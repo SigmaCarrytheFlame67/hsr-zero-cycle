@@ -145,6 +145,7 @@ assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"u
 require("./check-pace.cjs")(run,db);
 require("./check-branches.cjs")(run,db);
 require("./check-targets.cjs")(run,db,baseline);
+require("./check-damage.cjs")(run,db);
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
 assert.equal(hero.result.status,"clear");

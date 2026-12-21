@@ -68,7 +68,7 @@ function diagnostics(){
   const disabled=dirty?' disabled':'';
   const targeting=last.result.events.find(e=>e.action==="Soulmend Shears")?.targeting;
   const pins=tested&&as&&v.openings?.some(Number)?`<h4>First enemy hit</h4>
-    <p class="hint">${targeting?.pinned?"The target is pinned. Odds show the unforced draw.":"Target odds come from each character’s share of the team’s aggro."} The bar shows clears among trials that hit that target.</p>
+    <p class="hint">${targeting?.pinned?"The target is pinned. Odds show the unforced draw.":"Target odds come from each character’s share of the team’s aggro."} Each rate counts clears among trials that hit that target.</p>
     <div class="rolls">${v.openings.map((n,i)=>{
       const success=v.by_opening[i];
       const rate=n?success/n:0;
@@ -95,6 +95,7 @@ function diagnostics(){
         <button class="secondary"${disabled}>Replay seed</button></form>
       ${pins}
       ${hitControls()}
+      ${damageControls()}
       ${tested?auditControls():""}
       <p class="hint">${tested?"Rates describe this modeled path and sample. ":""}Timings, targeting and damage may differ in game.</p>
     </div></details>`;
@@ -230,6 +231,7 @@ function copySteps(){
   }
   if(viewing?.policy)text.splice(1,0,"Route "+r.policy.letter+" · "+openingName(r.policy.slot)+" · "+(r.policy.single?"fixed":"first-hit choice"));
   if(r.mismatch)text.push("Stopped at "+mismatchText(r));
+  if(viewing?.damageTest)text.splice(1,0,"Damage test · "+viewing.damageTest.title);
   if(viewing?.change)text.splice(1,0,"Target test · "+changeDescription(viewing.change));
   if(viewing?.adjusted)text.splice(1,0,"Replayed with adjusted passes and the original player inputs.");
   copyText(text.join("\n"),"Rotation copied");
@@ -242,7 +244,7 @@ function renderResults(){
   const comparing=$("compare")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
-    ${viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.change?escapeText(changeDescription(viewing.change))+" · ":""}${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
+    ${viewing?.damageTest?damageBanner(r):viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.change?escapeText(changeDescription(viewing.change))+" · ":""}${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
     ${floorSummary()}
     ${generatedResults()}
@@ -279,7 +281,17 @@ function renderResults(){
   $("timeline").addEventListener("toggle",event=>{
     const el=event.target;
     if(el.open&&el.dataset.event&&!el.querySelector(".step-info")){
-      el.insertAdjacentHTML("beforeend",detailFor(r,Number(el.dataset.event),last.job.units));
+      const index=Number(el.dataset.event);
+      el.insertAdjacentHTML("beforeend",detailFor(r,index,last.job.units));
+      if(r.damageTest?.event===index){
+        const roll=last.damageRolls.rows[r.damageTest.id];
+        const packet=el.querySelectorAll(".packet-list .hit")[roll.packet];
+        if(!roll.bounce&&packet){
+          el.querySelector(".packet-list").open=true;
+          packet.open=true;
+          packet.classList.add("changed-roll");
+        }
+      }
     }
   },true);
   if(viewing===null&&oldScroll===0)window.scrollTo(0,0);
@@ -295,6 +307,8 @@ $("output").addEventListener("click",e=>{
   if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
   if(button.dataset.seed)replay(Number(button.dataset.seed));
   if(button.hasAttribute("data-hit-test"))testHits();
+  if(button.hasAttribute("data-damage-test"))testDamage();
+  if(button.dataset.roll!==undefined)showDamage(Number(button.dataset.roll),Number(button.dataset.choice));
   if(button.dataset.hit!==undefined)showTarget(Number(button.dataset.hit),Number(button.dataset.slot),button.hasAttribute("data-passes"));
   if(button.dataset.branches)tryOpenings(Number(button.dataset.branches));
   if(button.dataset.branch!==undefined)showOpening(Number(button.dataset.branch),Number(button.dataset.trial),button.hasAttribute("data-single"));

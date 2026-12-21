@@ -34,6 +34,10 @@ On King Pom-Pom, single-target events include `targeting` with pre-hit `weights`
 
 ## Replay audit
 
+For the Evanescia team, send `op:"rolls"` on a winning path and seed with zero verification trials. The result contains `rows` and a total number of alternative outcomes in `tests`. Each row has a zero-based event index and packet index into that event’s `details.hits` or `details.bounces`. For crits, 0 and 1 represent a non-crit and crit. For bounces the choice is an enemy ID from that particular pool. `chance` describes the original outcome. Only uncertain crits and bounces with alternatives enter the table.
+
+Use the same job, path and seed with `op:"replay"`, `trace:true`, and `roll_change:{id,bounce,original,choice}` for a complete replay of one alternative. The engine consumes the natural draw first. The override must be reached, match the roll type and original outcome, and select another legal result. It cannot be combined with a search or verification batch. Each row may have several alternatives. The remaining timeline follows from the changed outcome, including any later changes to available targets, kills and prompts. A failed replay reports `mismatch`. Inputs and passes stay fixed. Use ordinary verification for natural win rates.
+
 Send `op:"diagnose"` with the same `path`, `first`, `verify` and build as verification. The engine returns `audit.exact` for original wins, `audit.extra` for additional wins and up to six `examples` of recovered paths. `failures` groups every original miss by the first blocked decision, reason and next player input. Decisions include passes. Visible input numbers exclude them.
 
 The [alignment rule](common/src/audit.rs) sees the current legal actions only. If the requested command is absent, it skips a missing wait or makes a legal wait until the original input can be used. It stops on a mandatory mismatch. No alternative attack or target is allowed. The planner independently replays each example from its seed and checks its non-wait commands against the original prefix. The exact count remains the search metric.

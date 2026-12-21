@@ -147,7 +147,7 @@ impl Sim<'_> {
             + if self.emanator != NONE { 1.4 } else { 0. }
             + self.pl as f64 * 0.009
     }
-    fn won(&self) -> bool {
+    pub(super) fn won(&self) -> bool {
         self.cleared
             && !self.wiped
             && if let Some(b) = self.board() {
@@ -323,7 +323,21 @@ fn replay<'a>(
     record: bool,
     trace: bool,
 ) -> (Sim<'a>, usize) {
-    let mut s = Sim::new(c, seed, record, trace);
+    play(Sim::new(c, seed, record, trace), path)
+}
+pub(super) fn tracked_replay<'a>(
+    c: &'a Config,
+    seed: u64,
+    path: &[Move],
+    record: bool,
+    trace: bool,
+    tracker: Option<rolls::Tracker>,
+) -> Result<(Sim<'a>, usize), String> {
+    let (s, used) = play(Sim::with_rolls(c, seed, record, trace, tracker), path);
+    s.check_change()?;
+    Ok((s, used))
+}
+fn play<'a>(mut s: Sim<'a>, path: &[Move]) -> (Sim<'a>, usize) {
     s.snapshot();
     let mut used = 0;
     for &m in path {
@@ -390,6 +404,15 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if first + count > i32::MAX as usize + 1 {
         return Err("Verification range exceeds the seed limit".into());
     }
+    if req.get("roll_change").is_some() && (op != "replay" || count != 0) {
+        return Err("A damage roll can only be changed in a single replay".into());
+    }
+    if op == "rolls" {
+        if count != 0 {
+            return Err("Roll analysis uses one seed".into());
+        }
+        return rolls::analyze(&c, seed as u64, &parse_path(req)?);
+    }
     if op == "openings" {
         return hsr_common::audit::openings(
             first as u64,
@@ -436,7 +459,21 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         },
         _ => return Err("Select search, replay, verify or diagnose".into()),
     };
-    let (mut s, used) = replay(&c, seed as u64, &path, true, trace);
+    let change = req
+        .get("roll_change")
+        .map(|v| {
+            serde_json::from_value::<rolls::Change>(v.clone())
+                .map_err(|e| format!("Invalid roll change: {e}"))
+        })
+        .transpose()?;
+    let (mut s, used) = tracked_replay(
+        &c,
+        seed as u64,
+        &path,
+        true,
+        trace,
+        change.map(rolls::Tracker::replace),
+    )?;
     if found && (!s.won() || used != path.len()) {
         return Err("Candidate failed its independent replay".into());
     }
@@ -491,6 +528,12 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         "events":r.events,"targets":s.hit_seq,"damage":s.damage,"hp":s.hp,
         "notes":["Encounter timing and damage use the current community model. A successful replay is a prediction."],
         "verification":verify(&c,&path,first,if s.won(){count}else{0})});
+    if change.is_some() {
+        out["roll_change"] = req["roll_change"].clone();
+        if !s.won() {
+            out["mismatch"] = s.first_miss(&path, used);
+        }
+    }
     if trace {
         out["states"] = json!(r.states);
         out["details"] = Value::Array(r.details);

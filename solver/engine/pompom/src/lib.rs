@@ -13,6 +13,7 @@ mod encounter;
 mod inspection;
 mod moc;
 mod resources;
+mod rolls;
 mod search;
 mod timeline;
 mod turns;
@@ -223,6 +224,7 @@ struct Sim<'a> {
     c: &'a Config,
     rng: PyRng,
     rec: Option<Box<Recorder>>,
+    rolls: Option<Box<rolls::Tracker>>,
     moc: Option<Box<moc::Moc>>,
     av: f64,
     done: bool,
@@ -310,6 +312,15 @@ struct Sim<'a> {
 }
 impl<'a> Sim<'a> {
     fn new(c: &'a Config, seed: u64, record: bool, trace: bool) -> Self {
+        Self::with_rolls(c, seed, record, trace, None)
+    }
+    fn with_rolls(
+        c: &'a Config,
+        seed: u64,
+        record: bool,
+        trace: bool,
+        tracking: Option<rolls::Tracker>,
+    ) -> Self {
         let u = c.u;
         let fortune = if c.fortune != NONE {
             u[c.fortune].cone.values[3] as i32
@@ -320,6 +331,7 @@ impl<'a> Sim<'a> {
             c,
             punk: hsr_common::planars::Punklorde::new(std::array::from_fn(|i| u[i].planar == 325)),
             rng: PyRng::new(seed),
+            rolls: tracking.map(Box::new),
             rec: record.then(|| {
                 Box::new(Recorder {
                     trace,

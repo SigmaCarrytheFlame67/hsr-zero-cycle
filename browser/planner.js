@@ -144,7 +144,7 @@ function createPlanner(engine, notify = () => {}) {
       if(details.some(Boolean))r.details=details;
       delete r.states;delete r.packets;
     }
-    if(!expected&&path.length&&r.status!=="clear"){
+    if(!expected&&!job.roll_change&&path.length&&r.status!=="clear"){
       const {audit}=invoke({...job,op:"diagnose",path,first:seed,verify:1});
       if(audit?.failures?.length)r.mismatch=audit.failures[0];
     }
@@ -361,6 +361,7 @@ function createPlanner(engine, notify = () => {}) {
       case "compare": return compare(data);
       case "branches": return branches(data);
       case "floor": return floor(data);
+      case "rolls": return invoke({...data.job,op:"rolls",path:data.path,verify:0});
       case "hitTests": return hitTests(data);
       case "diagnose": return diagnose(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, notify);

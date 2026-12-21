@@ -30,7 +30,7 @@ function hitReport(d){
         </div>`;
       }).join("")}</details>`;
   }).join("");
-  return `<p class="target-summary">${required===0?"Every hit has at least one alternative.":`${required} of ${d.rows.length} ${d.rows.length===1?"hit":"hits"} · original target required.`} <span>Exact inputs · seed ${d.seed}</span></p>
+  return `<p class="target-summary">${required===0?"Every hit has at least one alternative.":d.rows.length===1?"Only the original target clears.":required+" of "+d.rows.length+" hits require the original target."} <span>Exact inputs · seed ${d.seed}</span></p>
     ${line}<p class="hint">Each percentage adds up the aggro chances of targets that keep this exact clear. A change can affect later rolls. Don’t multiply these numbers to estimate a run’s success rate.</p>`;
 }
 function testHits(){

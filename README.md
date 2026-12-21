@@ -6,7 +6,7 @@ Choose a team and edit its investment. The optimizer searches for a rotation fro
 
 ## Try the 4.7 beta
 
-Open the [Evanescia preset](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/). It starts at seed 1, finds a 0 AV plan on seed 21 and replays the same decisions on 500 fresh seeds. Expand **RNG & replay** to test Yao Guang taking the opening hit. To try real roll limits, switch **Fixed SPD** to **Tune SPD** and click **Run search**. **Generated builds** shows all 24 pieces.
+Open the [Evanescia preset](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/). It starts at seed 1, finds a 0 AV plan on seed 21 and replays the same decisions on 500 fresh seeds. Expand **RNG & replay**. Choose **Test every hit** to see who needs to take the opener or [**Test damage rolls**](browser/GUIDE.md#change-one-crit-or-bounce) to change a crit or bounce and replay the result. To try real roll limits, switch **Fixed SPD** to **Tune SPD** and click **Run search**. **Generated builds** shows all 24 pieces.
 
 | Encounter | Playable examples |
 | --- | --- |

@@ -199,7 +199,12 @@ impl Sim<'_> {
     pub(super) fn roll(&mut self, initial: &[usize]) -> usize {
         let live = self.live();
         let pool = if live.is_empty() { initial } else { &live };
-        self.rng.choice(pool)
+        let target = self.rng.choice(pool);
+        if self.rolls.is_some() && pool.len() > 1 {
+            self.record_bounce(target, pool)
+        } else {
+            target
+        }
     }
     pub(super) fn hit(&mut self, attacker: usize, t: usize, h: Hit) {
         self.observe_planars();
@@ -266,8 +271,11 @@ impl Sim<'_> {
             vuln += p.cone.values[3]
         }
         let (rate, cd) = self.crit(i);
-        let critical =
-            stage.as_ref().is_none_or(|s| s.can_crit) && (rate >= 1. || self.rng.random() < rate);
+        let allowed = stage.as_ref().is_none_or(|s| s.can_crit);
+        let mut critical = allowed && (rate >= 1. || self.rng.random() < rate);
+        if self.rolls.is_some() && allowed && rate > 0. && rate < 1. {
+            critical = self.record_crit(t, rate, critical);
+        }
         let cm = if critical { 1. + cd } else { 1. };
         let mut ignore = self.cone_ignore + u.cone.ignore;
         if h.elation {

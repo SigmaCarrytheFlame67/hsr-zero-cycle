@@ -30,6 +30,14 @@ Try [Dan Heng PT and Archer](https://sigmacarrytheflame67.github.io/hsr-zero-cyc
 
 The simulation consumes the original random draw before changing a target. Later reactions, kills and prompts can change how many rolls occur. The percentage on a row sums the original target chances that worked for this single change. It is specific to that seed and path. Combining these percentages does not give the run’s odds. Use fresh trials to measure how often the whole plan works.
 
+## Change one crit or bounce
+
+On a winning **Evanescia** plan in any of the five encounters, open **RNG & replay → Test damage rolls**. The simulator replays the original seed and flips each uncertain crit separately. For a bounce it tries each other enemy in the target pool at that moment. Guaranteed crits and single-target bounces have no alternative. The count is per changed outcome. It gives more tests to a bounce with more targets. Use the fresh seed trials for a clear rate.
+
+Expand an action, then click **Win** or **Miss**. The banner links to the changed event and, where available, the first defeat that changed in the two aligned timelines. **View changed roll** opens the damage details. **Back to plan** returns to the comparison. The compact **Inputs** view stays available throughout.
+
+In the default Pom-Pom seed 21 run, 7 of 48 crit flips and 22 of 98 alternate bounce targets stopped the exact clear. To see why a non-crit can matter, open **P1 · Aha Elation Skill**, event 33, and change hit 2 on Physical Daybreak to a crit. The modeled hit goes from 34,714 to 129,573 damage. Physical Daybreak dies on hit 2 of the subsequent Aha Ultimate instead of hit 9. The bounce sequence changes. By phase 2 the pass just before input 15 is unavailable. Individual results describe this seed and the exact prompts. Multiple simultaneous changes can interact.
+
 ## Plan by first hit
 
 1. Open [Waveflair on King Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair). Keep **Natural RNG**.

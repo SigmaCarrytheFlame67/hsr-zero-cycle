@@ -80,9 +80,11 @@ function eventInspection(r,idx,units) {
   }
   for(const [i,target,damage] of d.ticks||[])html+=`<p>${escapeText(who(i))} · Break damage ${fmt(damage,2)} to target ${target+1}</p>`;
   if(d.bounces?.length){
-    const labels=d.bounces.map(b=>{
+    const changed=r.damageTest?.event===idx?last.damageRolls.rows[r.damageTest.id]:null;
+    const labels=d.bounces.map((b,i)=>{
       const blocked=d.immune?.some(h=>h.bounce===b.index)&&!hits.some(h=>h.bounce===b.index);
-      return escapeText(targetTitle(b))+(blocked?" (immune)":"");
+      const label=escapeText(targetTitle(b))+(blocked?" (immune)":"");
+      return changed?.bounce&&i===changed.packet?`<b class="changed-roll">${label}</b>`:label;
     });
     html+=`<p class="bounces"><b>Bounces</b> ${labels.join(" → ")}</p>`;
   }
