@@ -49,11 +49,11 @@ impl Hit {
 }
 
 impl Sim<'_> {
-    pub(super) fn refresh_mushy(&mut self) {
-        self.mushy_bonus = sum(ALL
-            .into_iter()
-            .filter(|&k| self.mushy[k] > 0)
-            .map(|k| self.unit(k).cone.values[1]));
+    pub(super) fn mushy_bonus(&self, target: usize) -> f64 {
+        sum(self
+            .mushy
+            .casters(target)
+            .map(|k| self.unit(k).cone.values[1]))
     }
     pub(super) fn cones(&mut self, i: usize) {
         if self.moc.is_some() {
@@ -66,9 +66,9 @@ impl Sim<'_> {
         if x.lc == 23058 {
             self.flower_vuln = x.cone.values[1];
             self.flowers = x.cone.values[2] as i32;
-        } else if x.lc == 21064 {
-            self.mushy[i] = x.cone.values[2] as i32;
-            self.refresh_mushy()
+        } else if x.lc == 21064 && self.moc.is_none() {
+            let turns = x.cone.values[2] as u8;
+            self.mushy.grant(self.live(), i, turns);
         }
     }
     fn crit(&self, i: usize) -> (f64, f64) {
@@ -311,7 +311,7 @@ impl Sim<'_> {
             }
             vuln += stage
                 .as_ref()
-                .map_or(0.15 + self.mushy_bonus, |s| s.elation_vuln);
+                .map_or_else(|| 0.15 + self.mushy_bonus(t), |s| s.elation_vuln);
             if aha.e >= 1 {
                 merry += 0.15
             }

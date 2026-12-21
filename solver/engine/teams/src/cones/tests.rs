@@ -187,7 +187,7 @@ fn wearer_only_elation_counters_are_separate_from_party_auras() {
     near(s.cone_ignore(SW), 0.08);
     s.elation_cone(PE);
     near(s.cone_ignore(SW), 0.);
-    near(s.mushy_bonus(), 0.06);
+    near(s.mushy_bonus(KING), 0.06);
     for expected in [0.12, 0.24, 0.24] {
         s.elation_cone(YG);
         near(s.cone_elation(YG), expected);

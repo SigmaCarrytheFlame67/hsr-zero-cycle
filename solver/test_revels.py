@@ -183,6 +183,28 @@ class Revels(unittest.TestCase):
         s._spawn_phase(2)
         self.assertEqual(s.mushy_bonus, 0.)
 
+    def test_mushy_expires_on_the_recipient_and_refreshes_by_wearer(self):
+        s = battle(cones={0: ("21064", 1), 1: ("21064", 5)})
+        s.adds = U.spawn_rangers(1)
+        s._elation_cones(0)
+        s._elation_cones(1)
+        s.enemy_end(s.adds[0])
+        s._elation_cones(1)
+        alternate = s.clone()
+        s.enemy_end(s.adds[0])
+        self.assertAlmostEqual(s._mushy_bonus_for(s.adds[0]), .10)
+        self.assertAlmostEqual(s._mushy_bonus_for(s.adds[1]), .16)
+        self.assertAlmostEqual(s._mushy_bonus_for("boss"), .16)
+        self.assertAlmostEqual(alternate._mushy_bonus_for(alternate.adds[0]), .16)
+        s.enemy_end("boss")
+        s.enemy_end("boss")
+        self.assertAlmostEqual(s._mushy_bonus_for("boss"), 0.)
+        self.assertAlmostEqual(s._mushy_bonus_for(s.adds[0]), .10)
+        s.enemy_end(s.adds[0])
+        self.assertAlmostEqual(s._mushy_bonus_for(s.adds[0]), 0.)
+        s._spawn_phase(2)
+        self.assertTrue(all(s._mushy_bonus_for(t) == 0. for t in s.live_targets()))
+
     def test_flowers_vulnerability_scales(self):
         for tier, value in [(1, .15), (5, .30)]:
             s = battle(cones={0: ("23058", tier)})

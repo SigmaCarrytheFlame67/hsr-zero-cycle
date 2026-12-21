@@ -259,7 +259,7 @@ impl State {
             let mut merry = h.merry + m.merry + self.pearl.merry;
             vuln += board
                 .as_ref()
-                .map_or_else(|| 0.15 + self.mushy_bonus(), |e| e.elation_vuln);
+                .map_or_else(|| 0.15 + self.mushy_bonus(t), |e| e.elation_vuln);
             let mut ignore = shared_ignore
                 + if self.sw() && self.eid(YG) >= 1 {
                     0.20

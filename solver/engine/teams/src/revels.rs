@@ -9,7 +9,7 @@ pub(super) struct Revels {
     pub woe: u8,
     pub respen: [u8; 4],
     pub yao_instant: bool,
-    pub mushy: [u8; 4],
+    pub mushy: hsr_common::mushy::KingMushy,
     pub layers: [Vec<(f64, u8)>; 4],
     pub echo: Option<usize>,
     pub temp_cb: f64,
@@ -70,9 +70,10 @@ impl State {
             self.revel.layers[i].retain(|v| v.1 > 0);
         }
     }
-    pub(super) fn mushy_bonus(&self) -> f64 {
-        SLOTS
-            .filter(|&i| self.revel.mushy[i] > 0)
+    pub(super) fn mushy_bonus(&self, target: usize) -> f64 {
+        self.revel
+            .mushy
+            .casters(target)
             .map(|i| self.u(i).cone[1])
             .sum()
     }

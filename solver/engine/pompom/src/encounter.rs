@@ -116,8 +116,7 @@ impl Sim<'_> {
         self.woe = 0;
         self.fox_vuln = 0;
         self.flowers = 0;
-        self.mushy = [0; 4];
-        self.mushy_bonus = 0.;
+        self.mushy = Default::default();
         self.ink = [0; 5];
         self.opening = 2;
         self.spawn();
@@ -181,10 +180,6 @@ impl Sim<'_> {
             self.woe = (self.woe - 1).max(0);
             self.fox_vuln = (self.fox_vuln - 1).max(0);
             self.flowers = (self.flowers - 1).max(0);
-            for t in &mut self.mushy {
-                *t = (*t - 1).max(0)
-            }
-            self.refresh_mushy();
             for i in ALL {
                 self.gain(i, 10.);
                 self.enemy_hit(i, 2400.)
@@ -201,6 +196,7 @@ impl Sim<'_> {
             self.enemy_hit(t, 1500.);
             self.log(self.add_name(id), "Attack", NAMES[t], false);
         }
+        self.mushy.end_turn(id);
         self.ink[id] = (self.ink[id] - 1).max(0);
     }
     pub(super) fn immune(&self, el: usize) -> bool {
@@ -426,5 +422,29 @@ impl Sim<'_> {
         self.pommy_pending = false;
         self.charge(-80, false);
         self.log("Alloy Pommy", "Enhanced Basic", BOSS, false)
+    }
+}
+
+#[cfg(test)]
+mod mushy_tests {
+    use super::*;
+
+    #[test]
+    fn king_and_daybreaks_keep_separate_mushy_debuffs() {
+        let c = Config::new(&json!({"stage":"pompom"})).unwrap();
+        let mut s = Sim::new(&c, 1, false, false);
+        assert_eq!(s.unit(P).lc, 21064);
+        s.mushy = Default::default();
+        s.cones(P);
+        let value = s.unit(P).cone.values[1];
+        assert_eq!(s.mushy_bonus(0), value);
+        s.enemy_action(2);
+        assert_eq!(s.mushy_bonus(2), value);
+        s.enemy_action(2);
+        assert_eq!(s.mushy_bonus(2), 0.);
+        assert_eq!(s.mushy_bonus(1), value);
+        assert_eq!(s.mushy_bonus(0), value);
+        s.phase_two();
+        assert!(s.live().into_iter().all(|t| s.mushy_bonus(t) == 0.));
     }
 }

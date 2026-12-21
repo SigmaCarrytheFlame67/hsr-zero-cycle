@@ -191,7 +191,6 @@ impl State {
                 self.dahlia_bar();
             }
             self.revel.woe = 0;
-            self.revel.mushy = [0; 4];
             self.refresh();
             self.event("Stage", text, "", false);
             if self.events.is_some() {

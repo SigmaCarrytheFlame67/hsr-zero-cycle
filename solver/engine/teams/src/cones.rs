@@ -184,8 +184,12 @@ impl State {
         let u = &self.cfg.actors[i];
         match u.lc {
             21064 => {
-                self.revel.mushy[i] = u.cone[2] as u8;
-                self.mushy_debuff(i, self.revel.mushy[i]);
+                let turns = u.cone[2] as u8;
+                if self.moc.is_some() {
+                    self.mushy_debuff(i, turns);
+                } else {
+                    self.revel.mushy.grant(self.live(), i, turns);
+                }
             }
             21065 => {
                 self.gear.luck[i] = (self.gear.luck[i] + 1).min(u.cone[2] as u8);

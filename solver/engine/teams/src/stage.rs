@@ -405,7 +405,7 @@ impl State {
         self.spawn_adds();
         self.opening = 1;
         self.revel.woe = 0;
-        self.revel.mushy = [0; 4];
+        self.revel.mushy = Default::default();
         self.gear.ink = [0; 5];
         if self.is_nova() {
             self.nova_phase();
@@ -620,9 +620,6 @@ impl State {
         }
         self.boss.prep = false;
         self.revel.woe = self.revel.woe.saturating_sub(1);
-        for t in &mut self.revel.mushy {
-            *t = t.saturating_sub(1);
-        }
         for i in SLOTS {
             self.energy(i, 10., 0.);
             self.enemy_hit(i, 2400.);
@@ -634,6 +631,7 @@ impl State {
         if self.phase == 2 {
             self.pl(2);
         }
+        self.revel.mushy.end_turn(KING);
         self.event(
             "King Pom-Pom",
             if recovery {
@@ -649,6 +647,7 @@ impl State {
         self.gear.ink[t] = self.gear.ink[t].saturating_sub(1);
         self.adds[t - 1].gauge = 10000.;
         let slot = self.single(1500.);
+        self.revel.mushy.end_turn(t);
         if self.wave() {
             self.summer_enemy_end(t);
         }
@@ -666,6 +665,26 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn daybreaks_tick_mushy_without_shortening_other_targets() {
+        let cfg = Config::new(&json!({"team":"silver-wolf","units":[{},{},{},
+            {"cone_id":"21064","superimposition":1}]}))
+        .unwrap();
+        let mut s = State::new(cfg, 1, false);
+        s.revel.mushy = Default::default();
+        s.elation_cone(PE);
+        assert_eq!(s.mushy_bonus(KING), 0.06);
+        s.ranger_turn(1);
+        assert_eq!(s.mushy_bonus(1), 0.06);
+        s.ranger_turn(1);
+        assert_eq!(s.mushy_bonus(1), 0.);
+        assert_eq!(s.mushy_bonus(2), 0.06);
+        assert_eq!(s.mushy_bonus(KING), 0.06);
+        s.boss.hp = 0.;
+        s.finish_action();
+        assert!(s.live().into_iter().all(|t| s.mushy_bonus(t) == 0.));
+    }
+
     #[test]
     fn voracity_defers_then_locks() {
         let mut fire = Add::new(Elem::Fire, 1);

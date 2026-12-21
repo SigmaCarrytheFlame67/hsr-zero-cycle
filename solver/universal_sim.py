@@ -1023,7 +1023,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         res_pen += eff_su.res_pen
         if kind == "elation":
             merry += self.pearl_merry
-            vuln += 0.15 + self.mushy_bonus
+            vuln += 0.15 + self._mushy_bonus_for(target)
             ign = self.aha_cone_def_ign + eff_su.def_ignore + self.lc_team_ign
             if self.yg_slot >= 0 and self.units[self.yg_slot].eidolon >= 1:
                 ign += 0.20
@@ -1815,9 +1815,6 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
                 self.woe = max(0, self.woe - 1)
                 self.fox_vuln = max(0, self.fox_vuln - 1)
                 self.eva_cone_vuln = max(0, self.eva_cone_vuln - 1)
-                if self.mushy_timer > 0:
-                    self._update_mushy(tuple((slot, value, t - 1)
-                                             for slot, value, t in self.mushy_layers if t > 1))
                 for k in range(4):
                     self.gain_energy(k, 10.0)
                     self._enemy_hit(k, 2400.0)

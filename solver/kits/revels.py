@@ -108,14 +108,37 @@ class RevelsEngine:
             self.eva_cone_vuln = int(duration)
         elif u.cone_id == "21064" and u.path == "Elation":
             _, value, turns = cone_values(u)
-            self._update_mushy(tuple(layer for layer in self.mushy_layers if layer[0] != i)
-                               + ((i, value, int(turns)),))
+            # Equip40 MEquip_21064_Sub is placed on each enemy. A recast
+            # refreshes only this wearer's modifier on the living targets.
+            others = tuple(row for row in self.mushy_layers if row[1] != i)
+            targets = tuple((self.enemy_code(t), i, value, int(turns))
+                            for t in self.live_targets())
+            self._update_mushy(others + targets)
 
     def _update_mushy(self, layers):
+        # Immutable tuples can be shared by sibling search branches.
         self.mushy_layers = layers
-        self.mushy_bonus = sum(x[1] for x in layers)
-        self.mushy_stacks = len(layers)
-        self.mushy_timer = max((x[2] for x in layers), default=0)
+        # Keep the original King diagnostics available to replay consumers.
+        king = tuple(row for row in layers if row[0] == -10)
+        self.mushy_bonus = sum(row[2] for row in king)
+        self.mushy_stacks = len(king)
+        self.mushy_timer = max((row[3] for row in king), default=0)
+
+    def _mushy_bonus_for(self, target):
+        if not self.mushy_layers or target == "boss":
+            return self.mushy_bonus
+        code = self.enemy_code(target)
+        return sum(value for c, _, value, _ in self.mushy_layers if c == code)
+
+    def enemy_end(self, target):
+        super().enemy_end(target)
+        if self.mushy_layers:
+            code = self.enemy_code(target)
+            self._update_mushy(tuple(
+                (c, owner, bonus, turns - (c == code))
+                for c, owner, bonus, turns in self.mushy_layers
+                if c != code or turns > 1
+            ))
 
     def _expire_echo(self):
         # A queued Ultimate can still use the outgoing turn's last layers.

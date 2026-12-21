@@ -3,6 +3,7 @@
 use std::sync::Arc;
 pub mod audit;
 pub mod dreamlit;
+pub mod mushy;
 pub mod planars;
 
 const N: usize = 624;
