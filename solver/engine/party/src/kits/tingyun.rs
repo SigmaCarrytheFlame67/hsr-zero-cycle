@@ -41,7 +41,7 @@ impl Kit for Tingyun {
         Self::get_mut(s, i).haste = s.duration(i, i, 1.);
         let m = s.mods(Query::panel(i));
         let atk = s.u(i).atk
-            + 300.
+            + s.stage_atk_bonus()
             + if i == 0 { s.cfg.lushaka } else { 0. }
             + s.u(i).base_atk * m.atk
             + m.flat_atk;

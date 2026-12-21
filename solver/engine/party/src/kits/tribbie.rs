@@ -26,7 +26,7 @@ impl Tribbie {
                 tag: "pre_conversion",
                 reading,
             });
-            total += s.u(j).hp + 600. + s.u(j).base_hp * m.hp + m.flat_hp;
+            total += s.u(j).hp + s.stage_hp_bonus() + s.u(j).base_hp * m.hp + m.flat_hp;
         }
         s.u(i).trace(102, 0) * total
     }
@@ -57,6 +57,7 @@ impl Tribbie {
                     target,
                     Hit {
                         true_damage: Some(amount),
+                        elementless: true,
                         ..Hit::new("true", 0., 0.)
                     },
                 );
@@ -68,20 +69,18 @@ impl Tribbie {
     }
     fn attack(s: &mut State, i: usize, actor: usize, targets: &[usize]) {
         let total = std::mem::take(&mut Self::get_mut(s, i).damage[actor]);
-        let mut seen = 0u8;
+        // Summons keep their own stable IDs even after earlier waves of
+        // adds die. Five targets can be alive with an index greater than 7.
+        let mut seen = Vec::with_capacity(targets.len());
         let mut candidates = [0; 5];
         let mut n = 0;
         let mut highest = 0.;
         for &t in targets {
-            if seen & (1 << t) != 0 {
+            if seen.contains(&t) {
                 continue;
             }
-            seen |= 1 << t;
-            let hp = if t == KING {
-                s.boss.hp
-            } else {
-                s.adds[t - 1].hp
-            };
+            seen.push(t);
+            let hp = s.enemy_hp(t);
             if !s.alive(t) || hp <= 0. {
                 continue;
             }
@@ -94,7 +93,7 @@ impl Tribbie {
                 n += 1;
             }
         }
-        let count = seen.count_ones() as usize;
+        let count = seen.len();
         if count == 0 {
             return;
         }

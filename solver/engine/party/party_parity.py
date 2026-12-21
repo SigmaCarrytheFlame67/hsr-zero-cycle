@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
-from itertools import permutations
+from itertools import combinations, permutations
 import json
 import math
 import os
@@ -26,7 +26,7 @@ from universal_sim import UniversalSim, units_from_payload
 
 CATALOG = json.loads((HERE / "catalog.json").read_text(encoding="utf8"))
 PANELS = {p["char_id"]: p for p in CATALOG["units"]}
-DEBUFFS = ("Figment", "Preemptive Strike", "Exposed", "Full Analysis", "Horror-Struck", "Archer: Quantum Weakness", "An Gal Ta Ki Gal Šè")
+DEBUFFS = ("Figment", "Preemptive Strike", "Exposed", "Full Analysis", "Horror-Struck", "Archer: Quantum Weakness", "An Gal Ta Ki Gal Šè", "Thanatoplum Rebloom", "Gravity imprisonment", "Synthetic Black Hole", "Edge of the Void", "Weightless", "Butterfly Flurry")
 
 
 class Packets(list):
@@ -52,9 +52,14 @@ def simulate(req, record=True):
         u.auto_spd = panel["generated"]
         for key in ("cr", "cd", "dmg_bonus", "err"):
             setattr(u, key, panel[key] / 100.)
+    tech = req.get("use_tech", [p.get("use_tech", True) for p in panels])
+    dimension = req.get("active_dim_slot", -1)
+    if dimension < 0:
+        dimension = next((i for i, p in enumerate(panels)
+                         if tech[i] and p["char_id"] in CATALOG["dimension_ids"]), -1)
     sim = UniversalSim(units, seed=req.get("seed", 1), max_av=math.nextafter(req.get("max_av", 300), math.inf),
-                       as_buff=req.get("buff", "banana"), use_tech=req.get("use_tech", [p.get("use_tech", True) for p in panels]),
-                       tech_starter=req.get("tech_starter", 0), forced_hits=req.get("forced"))
+                       as_buff=req.get("buff", "banana"), use_tech=tech,
+                       tech_starter=req.get("tech_starter", 0), active_dim_slot=dimension, forced_hits=req.get("forced"))
     sim.record = record
     if record:
         sim.hit_log = Packets(sim)
@@ -90,6 +95,26 @@ def resources(k):
     if k.cid == "1202":
         return dict(bene=None if k.bene<0 else k.bene, turns=k.bene_turns, haste=k.haste, atk=k.bonus_atk,
                     ult=k.ult_turns, e1=k.e1_turns, e2=k.e2_used)
+    if k.cid == "1303":
+        return dict(overtone=k.overtone, zone=k.zone, candle=k.candle,
+                    extended=sum(1 << (-10-t) for t in k.extended), chatoyant=ttl("chatoyant"))
+    if k.cid == "1004":
+        return dict(stacks=k.retribution, turns=clock("retribution"), punishment=k.punishment,
+                    delays=[k.delay_count.get(-10-j, 0) for j in range(5)],
+                    attacked=[sum(1 << (-10-t) for t in group) for group in k.attacked])
+    if k.cid == "1014":
+        return dict(cores=k.cores, gained=k.cores_gained, ults=k.ults, surge=k.mana_burst, overflow=k.overflow,
+                    enhanced=k.enhanced, tech=k.tech_turns, talent=k.talent_turns, crown=k.crown_turns, next=k.next_ult)
+    if k.cid == "1509":
+        return dict(interest=k.interest, gained=k.interest_gained, tally=k.tally, golden=k.golden, spent=k.spent_golden,
+                    burden=k.burden_turns, ack=k.ack_turns, piqued=k.piqued, pending=k.joint_pending, joint=k.in_joint)
+    if k.cid == "1412":
+        return dict(merit=None if k.merit < 0 else k.merit, charge=k.charge, used=k.ult_charge_used,
+                    procs=k.procs_left, copying=k.copying, source_atk=k.source_atk, vici=clock("vici"))
+    if k.cid == "1102":
+        return dict(amp=k.amp, haste=k.haste, haste_turns=k.haste_turns, nightshade=k.nightshade, night_turns=k.night_turns,
+                    ready=k.auto_ready, pending=k.auto_pending, bonus=k.in_bonus, active=k._skill_active, ult_hit=k._ult_hit,
+                    marks=[k.marks.get(-10-j) for j in range(5)])
     raise ValueError(k.cid)
 
 
@@ -221,8 +246,17 @@ def verify(req, path):
                 openings=openings, by_opening=by_opening)
 
 
-def requests(start=0, count=120, varied=False, max_av=300, seed=1):
-    orders = list(permutations(PANELS, 4))
+def team_orders():
+    """One independently shuffled slot order for every unique quartet."""
+    rng = Random(1252)
+    groups = list(combinations(PANELS, 4))
+    rng.shuffle(groups)
+    return [rng.sample(group, 4) for group in groups]
+
+
+def requests(start=0, count=120, varied=False, max_av=300, seed=1, orders=None):
+    if orders is None:
+        orders = list(permutations(PANELS, 4))
     for i in range(start, start + count):
         order = orders[i % len(orders)]
         panels = [dict(char_id=cid) for cid in order]
@@ -233,6 +267,9 @@ def requests(start=0, count=120, varied=False, max_av=300, seed=1):
                        use_tech=[rng.random() >= .25 for _ in order],
                        tech_starter=rng.randrange(4), forced=[None, i % 4, (i + 1) % 4],
                        global_castorice=bool(i % 2))
+            dims = [j for j, p in enumerate(panels) if req["use_tech"][j] and p["char_id"] in CATALOG["dimension_ids"]]
+            if len(dims) > 1 and i % 3 == 1:
+                req["active_dim_slot"] = dims[-1]
             for p in panels:
                 choices = [c["cone_id"] for c in CATALOG["cones"]
                            if c["path"] == PANELS[p["char_id"]]["path"]]
@@ -242,7 +279,8 @@ def requests(start=0, count=120, varied=False, max_av=300, seed=1):
                          spd=rng.uniform(80, 210), res=rng.choice([10, 29.99, 30, 44]),
                          ehr=rng.uniform(0, 120), cr=rng.uniform(5, 100), cd=rng.uniform(50, 240),
                          dmg_bonus=rng.choice([0, 38.88]), err=rng.choice([100, 124.44]),
-                         healing=rng.choice([0, 34.56]), generated=bool(rng.randrange(2)))
+                         healing=rng.choice([0, 34.56]), generated=bool(rng.randrange(2)),
+                         be=rng.uniform(0,250))
         yield req
 
 
@@ -297,6 +335,7 @@ def main():
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--max-av", type=float, default=300)
     parser.add_argument("--varied", action="store_true")
+    parser.add_argument("--all-teams", action="store_true", help="One slot order per quartet, overriding --count.")
     parser.add_argument("--runner", choices=["native", "wasm", "both"], default="wasm")
     parser.add_argument("--examples", action="store_true", help="Run searches and verify found paths.")
     parser.add_argument("--first", type=int, default=1001)
@@ -305,9 +344,11 @@ def main():
     modes = ["native", "wasm"] if args.runner == "both" else [args.runner]
     if args.examples:
         examples(modes, args.first, args.verify)
-    for offset in range(0, args.count, 120):
-        trials = [trace(req) for req in requests(args.start + offset, min(args.count - offset, 120),
-                                                args.varied, args.max_av, args.seed)]
+    orders = team_orders() if args.all_teams else None
+    count = len(orders) if orders is not None else args.count
+    for offset in range(0, count, 120):
+        trials = [trace(req) for req in requests(args.start + offset, min(count - offset, 120),
+                                                args.varied, args.max_av, args.seed, orders)]
         for mode in modes:
             check(runner(mode), trials)
 

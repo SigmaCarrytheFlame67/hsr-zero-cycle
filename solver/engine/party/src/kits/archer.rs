@@ -54,10 +54,11 @@ impl Kit for Archer {
             }
             _ => {}
         }
-        s.spend(i, -2, false);
-        let k = Self::get_mut(s, i);
-        k.casts += 1;
-        k.turn_casts += 1;
+        if !s.repeating {
+            s.spend(i, -2, false);
+            Self::get_mut(s, i).casts += 1;
+        }
+        Self::get_mut(s, i).turn_casts += 1;
         s.energy(i, 30., 0.);
         if let Some(t) = s.target(a.2) {
             s.hit(i, t, Hit::new("skill", s.p(i, 2, 0), 20.));
@@ -66,12 +67,15 @@ impl Kit for Archer {
         if s.eid(i) >= 1 && Self::get(s, i).turn_casts == s.u(i).rank(1, 0) as u8 {
             s.spend(i, s.u(i).rank(1, 1) as i32, false);
         }
+        if s.repeating {
+            return;
+        }
         let joint = s
             .find(Role::Rin)
             .is_some_and(|j| Rin::get(s, j).joint_pending);
         if Self::get(s, i).casts < s.p(i, 2, 4) as u8
             && (s.sp >= 2 || joint)
-            && (s.boss.hp > 0. || s.adds.iter().any(|a| !a.dead && a.hp > 0.))
+            && (0..s.enemy_count()).any(|t| s.living(t))
         {
             s.next_segment = Some("circuit");
         } else {
@@ -104,6 +108,12 @@ impl Kit for Archer {
     }
     fn observe(s: &mut State, i: usize, event: &mut Event<'_>) {
         match event {
+            Event::Phase if s.moc_wave_start() => {
+                let k = Self::get_mut(s, i);
+                k.pending = false;
+                k.turn_casts = 0;
+                k.casts = 0;
+            }
             Event::TurnStart {
                 actor,
                 extra: false,
@@ -150,11 +160,7 @@ impl Kit for Archer {
         let t = if s.alive(t) {
             t
         } else {
-            let targets: Vec<usize> = s
-                .live()
-                .into_iter()
-                .filter(|&j| j == KING || s.adds[j - 1].hp > 0.)
-                .collect();
+            let targets: Vec<usize> = s.live().into_iter().filter(|&j| s.living(j)).collect();
             match targets.len() {
                 0 => return,
                 1 => targets[0],

@@ -30,10 +30,17 @@ PARTY = [
     ("1106", "21015", 6, 5, "110", "308", 165),
     ("1217", "23017", 1, 1, "110", "317", 165),
     ("1202", "21018", 6, 5, "110", "308", 160),
+    ("1303", "23019", 1, 1, "110", "308", 151),
+    ("1004", "21015", 2, 5, "110", "308", 155),
+    ("1014", "23045", 1, 1, "122", "328", 145),
+    ("1509", "23062", 1, 1, "122", "328", 140),
+    ("1412", "23048", 1, 1, "121", "317", 160),
+    ("1102", "23001", 1, 1, "108", "309", 145),
 ]
 CONES = ("23015", "24000", "21012", "21019", "21018", "23021", "23019",
          "23003", "20012", "21015", "22000", "23017", "21021", "20015",
-         "24001", "21010", "23046", "23020", "23061", "24004", "23028", "21013", "21027", "23038")
+         "24001", "21010", "23046", "23020", "23061", "24004", "23028", "21013", "21027", "23038", "23004", "23007", "23024", "23059",
+         "23045", "23062", "23048", "23001")
 
 
 def unit_data(cid, cone, e, s, cavern, planar, speed):
@@ -43,9 +50,18 @@ def unit_data(cid, cone, e, s, cavern, planar, speed):
     # Give Rin a CR goal high enough to activate Rutilant. Keep only the
     # resulting equippable panel, never the planner's requested value.
     goal = {"cr": 95} if cid == "1508" else {}
+    if cid == "1014":
+        goal = {"cr": 75, "relic_mains": {"rope": "atk", "orb": "element", "body": "cr"}}
+    elif cid in ("1102", "1509"):
+        goal = {"cr": 85}
+    elif cid == "1303":
+        goal = {"be": 160}
+    elif cid == "1004":
+        goal = {"ehr": 100, "relic_mains": {"rope": "err"}}
     unit = UnitSpec.from_ui(0, dict(options, auto_spd=True, spd=speed, **goal), 40)
-    if cid == "1508":
-        assert unit.cr >= .70 and unit.gear.useful <= 40
+    assert unit.gear.useful <= 40
+    if cid in ("1508", "1102"):
+        assert unit.cr >= .70
     panel = {}
     for key, value in report(unit)["panel"].items():
         if key == "panel_spd":
@@ -73,6 +89,7 @@ def unit_data(cid, cone, e, s, cavern, planar, speed):
         for key in skills.levels(cid, eid):
             assert skills.params(cid, eid, key) == skills.params(cid, tier, key)
     data = dict(max_energy=unit.max_energy, base=character["base_stats"],
+                autocast_attack=character["skill_profile"]["skill_scope"] in ("AoEAttack", "Blast", "Bounce"),
                 aggro=skills.aggro(cid), skills=levels,
                 traces=[p["params"][-1] for p in sorted(skills.trees(cid), key=lambda p:p["id"])
                         if p["params"] and p["id"][-3:] in ("101", "102", "103")],
@@ -104,7 +121,7 @@ def build():
         cones.append(panel)
         effects[cid] = row
     caverns, planars = roster.all_relic_sets()
-    public = dict(units=units, cones=cones, default_ids=[x[0] for x in PARTY[:4]],
+    public = dict(dimension_ids=["1004", "1509"], units=units, cones=cones, default_ids=[x[0] for x in PARTY[:4]],
                   cavern_ids=[x["id"] for x in caverns] + ["mixed"],
                   planar_ids=[x["id"] for x in planars] + ["mixed"])
     return {"catalog.json": public, "data.json": dict(actors=rows, cones=effects)}

@@ -1,7 +1,6 @@
 //! 30126121, group 1036 floor 12 first side.
 //! Enemy and event constants mirror solver/moc_data.py, revision 957e082a.
 use super::*;
-use services::IMPRISON;
 
 pub struct Hoolay;
 const REBEL: EnemyDef = EnemyDef {
@@ -346,7 +345,7 @@ impl Battle<'_> {
     fn start_moon(&mut self) {
         self.bloodlust = 0;
         let boss = &self.enemies[0];
-        if boss.broken() || boss.debuffs[IMPRISON] != 0 {
+        if boss.broken() || boss.imprisoned() {
             self.interrupt("Unmodeled Moon Rage during control or Weakness Break");
             return;
         }
@@ -437,7 +436,7 @@ impl Battle<'_> {
                 self.start_moon();
             }
         } else if self.irate == 8 {
-            if mid_pair || self.enemies[0].debuffs[IMPRISON] != 0 {
+            if mid_pair || self.enemies[0].imprisoned() {
                 self.interrupt("Unmodeled Irate interrupt");
                 return;
             }

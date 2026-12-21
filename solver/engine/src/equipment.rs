@@ -46,7 +46,7 @@ pub fn variants(req: &Value) -> Result<Value, String> {
     );
     let can_build = matches!(
         req["team"].as_str(),
-        Some("evanescia" | "silver-wolf" | "nova" | "waveflair")
+        Some("evanescia" | "silver-wolf" | "nova" | "waveflair" | "party")
     );
     if req["stage"] != "pompom" && !(moc && can_build) {
         return Err("This encounter and team do not support relic tuning.".into());

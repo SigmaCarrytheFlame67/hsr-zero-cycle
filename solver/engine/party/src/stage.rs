@@ -154,6 +154,9 @@ impl State {
         self.adds = lineup.iter().map(|&e| Add::new(e, self.phase)).collect();
     }
     pub(super) fn alive(&self, t: usize) -> bool {
+        if let Some(b) = self.board() {
+            return b.targetable(t);
+        }
         if t == KING {
             self.boss.hp > 0.
         } else {
@@ -161,6 +164,9 @@ impl State {
         }
     }
     pub(super) fn live(&self) -> Vec<usize> {
+        if let Some(b) = self.board() {
+            return b.live_targets();
+        }
         (0..=self.adds.len()).filter(|&t| self.alive(t)).collect()
     }
     pub(super) fn t_codes(&self) -> Vec<i32> {
@@ -171,6 +177,12 @@ impl State {
         v
     }
     pub(super) fn target(&self, arg: i32) -> Option<usize> {
+        if let Some(b) = self.board() {
+            if arg <= -10 && b.targetable((-10 - arg) as usize) {
+                return Some((-10 - arg) as usize);
+            }
+            return b.live_targets().into_iter().next();
+        }
         if (-14..=-10).contains(&arg) {
             let t = (-10 - arg) as usize;
             if self.alive(t) {
@@ -183,6 +195,19 @@ impl State {
         let Some(center) = self.target(arg) else {
             return Vec::new();
         };
+        if let Some(b) = self.board() {
+            let order = b.live_targets();
+            let mut out = vec![center];
+            if let Some(k) = order.iter().position(|&j| j == center) {
+                if k > 0 {
+                    out.push(order[k - 1]);
+                }
+                if let Some(&j) = order.get(k + 1) {
+                    out.push(j);
+                }
+            }
+            return out;
+        }
         let layout: &[usize] = match self.adds.len() {
             2 => &[1, 0, 2],
             4 => &[1, 2, 0, 3, 4],
@@ -260,7 +285,10 @@ impl State {
         self.boss.broken = true;
         self.boss.prep = false;
         self.boss.gauge = 150. * KING_SPD;
-        self.emit(Event::Break { actor: killer });
+        self.emit(Event::Break {
+            actor: killer,
+            target: KING,
+        });
         for i in SLOTS {
             if self.hp[i] > 0. {
                 self.heal(NO_ACTOR, i, 0.5 * self.max_hp[i]);
@@ -271,6 +299,10 @@ impl State {
         }
     }
     pub(super) fn settle_kills(&mut self) {
+        if self.moc.is_some() {
+            self.on_board(|b| b.settle_kills());
+            return;
+        }
         if self.refills_pending {
             for a in &mut self.adds {
                 a.refill();
@@ -332,6 +364,10 @@ impl State {
                 self.check_moon(i, false);
             }
         }
+        if self.moc.is_some() {
+            self.finish_board();
+            return;
+        }
         self.refresh();
         self.settle_kills();
         if self.boss.hp > 0. {
@@ -347,7 +383,7 @@ impl State {
         self.boss = Boss::new(2, self.boss.broken);
         self.spawn_adds();
         self.opening = 1;
-        self.debuffs = [[0; Debuff::COUNT]; 5];
+        self.debuffs.fill([0; Debuff::COUNT]);
         self.emit(Event::Phase);
         self.refresh();
         self.event("King Pom-Pom", "Phase 2", "", false);
@@ -425,7 +461,10 @@ impl State {
         }
         let m = self.mods(Query::panel(i));
         let defense = self.u(i).defense + 240. + self.u(i).base_def * m.def + m.flat_def;
-        let mut damage = raw * (1100. / (1100. + defense)) * (1. - m.dr).max(0.);
+        let damage = raw * (1100. / (1100. + defense)) * (1. - m.dr).max(0.);
+        self.take_hit(i, t, damage);
+    }
+    pub(super) fn take_hit(&mut self, i: usize, t: usize, mut damage: f64) {
         self.emit(Event::BeforeDamage {
             actor: i,
             target: t,
@@ -531,7 +570,10 @@ impl State {
         let recovery = self.boss.broken;
         if recovery {
             let mut delay = 0.;
-            self.emit(Event::BeforeRecovery { delay: &mut delay });
+            self.emit(Event::BeforeRecovery {
+                target: KING,
+                delay: &mut delay,
+            });
             if delay > 0. {
                 self.boss.gauge = 10000. * delay;
                 return;

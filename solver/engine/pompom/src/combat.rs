@@ -220,7 +220,7 @@ impl Sim<'_> {
             (s.res, s.reduction, s.stance)
         } else if t == 0 {
             if self.immune(element) {
-                self.blocked(attacker,t,h);
+                self.blocked(attacker, t, h);
                 return;
             }
             if self.broken {
@@ -235,7 +235,7 @@ impl Sim<'_> {
             let a = &self.adds[t - 1];
             let same = a.element == element;
             if same && a.field {
-                self.blocked(attacker,t,h);
+                self.blocked(attacker, t, h);
                 return;
             }
             if a.exposed {

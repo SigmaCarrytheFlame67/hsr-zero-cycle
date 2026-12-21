@@ -34,6 +34,9 @@ impl Huohuo {
         Self::get_mut(s, i).low_hp = 0.;
     }
     fn talent_packet(s: &mut State, i: usize, j: usize) {
+        if Self::get(s, i).cleanses > 0 && s.moc_cleanse(j) {
+            Self::get_mut(s, i).cleanses -= 1;
+        }
         s.energy(i, s.u(i).trace(103, 0), 0.);
         Self::restore(s, i, j, s.p(i, 4, 2), s.p(i, 4, 4));
     }
@@ -84,6 +87,7 @@ impl Kit for Huohuo {
         }
         s.spend(i, -1, false);
         let j = a.2 as usize;
+        s.moc_cleanse(j);
         Self::restore(s, i, j, s.p(i, 2, 0), s.p(i, 2, 1));
         let prev = (0..j).rev().find(|&k| s.hp[k] > 0.);
         let next = (j + 1..4).find(|&k| s.hp[k] > 0.);

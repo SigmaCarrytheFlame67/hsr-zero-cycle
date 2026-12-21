@@ -4,22 +4,34 @@
 //! effects observe the same branch, including changes made earlier in the hook.
 use super::*;
 mod archer;
+mod cerydra;
 mod dhil;
+mod gilgamesh;
 mod huohuo;
 mod pela;
 mod rin;
+mod ruan_mei;
+mod saber;
+mod seele;
 mod sparkle;
 mod tingyun;
 mod tribbie;
+mod welt;
 
 use archer::Archer;
+use cerydra::Cerydra;
 use dhil::Dhil;
+use gilgamesh::Gilgamesh;
 use huohuo::Huohuo;
 use pela::Pela;
 use rin::Rin;
+use ruan_mei::RuanMei;
+use saber::Saber;
+use seele::Seele;
 use sparkle::Sparkle;
 use tingyun::Tingyun;
 use tribbie::Tribbie;
+use welt::Welt;
 
 /// Implement one plain Rust type per character. State is owned by the slot.
 /// emit is synchronous and nested. Follow-ups use the priority queue.
@@ -44,6 +56,9 @@ trait Kit: Default {
     fn observe(_s: &mut State, _slot: usize, _event: &mut Event<'_>) {}
     fn tick(_s: &mut State, _slot: usize, _recipient: usize) {}
     fn stats(_s: &State, _slot: usize, _q: Query, _mods: &mut Mods) {}
+    fn enemy_speed(_s: &State, _slot: usize, _target: usize) -> f64 {
+        0.
+    }
     fn counters(s: &State, i: usize) -> Value;
     fn score(_s: &State, _slot: usize) -> f64 {
         0.
@@ -85,6 +100,7 @@ macro_rules! register {
             pub(crate) fn observe(self,s:&mut State,i:usize,ev:&mut Event<'_>){match self{$(Self::$name=>$name::observe(s,i,ev)),+}}
             pub(crate) fn tick(self,s:&mut State,i:usize,j:usize){match self{$(Self::$name=>$name::tick(s,i,j)),+}}
             pub(crate) fn stats(self,s:&State,i:usize,q:Query,m:&mut Mods){match self{$(Self::$name=>$name::stats(s,i,q,m)),+}}
+            pub(crate) fn enemy_speed(self,s:&State,i:usize,t:usize)->f64{match self{$(Self::$name=>$name::enemy_speed(s,i,t)),+}}
             pub(crate) fn counters(self,s:&State,i:usize)->Value{match self{$(Self::$name=>$name::counters(s,i)),+}}
             pub(crate) fn score(self,s:&State,i:usize)->f64{match self{$(Self::$name=>$name::score(s,i)),+}}
             pub(crate) fn focus(self,s:&State,i:usize)->u8{match self{$(Self::$name=>$name::focus(s,i)),+}}
@@ -108,7 +124,13 @@ register!(
     Archer = "1015",
     Rin = "1508",
     Tingyun = "1202",
-    Tribbie = "1403"
+    Tribbie = "1403",
+    RuanMei = "1303",
+    Welt = "1004",
+    Saber = "1014",
+    Gilgamesh = "1509",
+    Cerydra = "1412",
+    Seele = "1102"
 );
 
 /// The enum is the explicit set of event boundaries provided by this host.
@@ -191,6 +213,7 @@ pub(crate) enum Event<'a> {
     },
     Break {
         actor: usize,
+        target: usize,
     },
     Debuff {
         actor: usize,
@@ -201,6 +224,7 @@ pub(crate) enum Event<'a> {
         target: usize,
     },
     BeforeRecovery {
+        target: usize,
         delay: &'a mut f64,
     },
     Phase,
@@ -253,6 +277,9 @@ impl State {
                 .filter(|&j| self.hp[j] > 0.)
                 .map(|j| Act::new("skill", i, j as i32)),
         );
+    }
+    pub(super) fn zone_tech(&self, i: usize) -> bool {
+        self.cfg.tech[i] && self.cfg.dimension.is_none_or(|j| j == i)
     }
     pub(super) fn entry_attack(&self, i: usize) -> bool {
         self.cfg.starter == i && self.cfg.tech[i]

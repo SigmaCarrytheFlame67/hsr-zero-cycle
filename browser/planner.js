@@ -57,7 +57,7 @@ function createPlanner(engine, notify = () => {}) {
   }
 
   function compareMiss(a, b) {
-    const wave = x => x.phase || x.waves?.length || 1;
+    const wave = x => x.waves?.length || x.phase || 1;
     if (wave(a) !== wave(b)) return wave(b) - wave(a);
     return (a.remaining ?? a.hp ?? Infinity) - (b.remaining ?? b.hp ?? Infinity);
   }
@@ -75,7 +75,7 @@ function createPlanner(engine, notify = () => {}) {
   // ranking sample, or verification batch.
   function inspect(job,path,seed,expected) {
     const isEva=(job.team==="evanescia"||(!job.team&&job.stage==="pompom"));
-    const withHits=isEva||(job.stage!=="pompom"&&["silver-wolf","nova","waveflair"].includes(job.team));
+    const withHits=isEva||(job.stage!=="pompom"&&["silver-wolf","nova","waveflair","party"].includes(job.team));
     const r=invoke({...job,op:"replay",path,seed,verify:0,trace:withHits});
     if(withHits) {
       if(expected&&(expected.events.length!==r.events.length||expected.events.some((e,i)=>{

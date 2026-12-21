@@ -183,8 +183,11 @@ def all_characters() -> list[dict]:
         ))
         def_dmg_bonus = round((elem_trace_dmg + (0.0 if path in ("Harmony", "Preservation", "Abundance") else 0.3888)) * 100.0, 1)
         def_err = 119.4 if (cid in ("1502", "1503") or path in ("Harmony", "Preservation", "Abundance")) else 100.0
+        # HP traces alone say little about damage scaling. Saber, Topaz,
+        # Imbibitor Lunae, Xueyi and Anaxa all use ATK in their attack kits.
         hp_scaling = (
-            trace_stats.get("HPAddedRatio", 0.0) > 0.0
+            cid not in ("1014", "1112", "1213", "1214", "1405")
+            and trace_stats.get("HPAddedRatio", 0.0) > 0.0
             and trace_stats.get("AttackAddedRatio", 0.0) == 0.0
             and path not in ("Preservation",)
         ) or name.lower() in ("blade", "mydei", "castorice", "tribbie", "hyacine", "jingliu", "evernight", "mortenax blade", "cyrene")

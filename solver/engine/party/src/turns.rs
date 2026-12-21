@@ -14,6 +14,7 @@ impl State {
     pub(super) fn ult_ready(&self, i: usize) -> bool {
         !self.wiped
             && !self.cleared
+            && self.board().is_none_or(|b| b.can_act(i))
             && self.energy[i] + 1e-6 >= self.u(i).energy_cap
             && self.u(i).energy_cap > 0.
     }
@@ -53,9 +54,12 @@ impl State {
         }
         choices
     }
-    fn start_turn(&mut self, turn: Turn) {
+    pub(super) fn start_turn(&mut self, turn: Turn) {
         let i = turn.i;
         self.active = Some(turn);
+        if self.moc.is_some() && !self.moc_turn_start(turn) {
+            return;
+        }
         if !turn.extra {
             self.normal_owner = i;
             if self.cfg.castorice {
@@ -89,7 +93,11 @@ impl State {
         self.emit(Event::BeforeAction(a));
         self.emit(Event::BeforeUltimate(a));
         self.declined = 0;
-        if self.cfg.buff == Buff::Banana {
+        if let Some(board) = self.board() {
+            let bonus = board.pl_per_ult();
+            self.on_board(|b| b.on_ultimate(i));
+            self.pl(bonus);
+        } else if self.cfg.buff == Buff::Banana {
             self.pl(10);
         }
         if self.u(i).cavern == 110 {
@@ -105,6 +113,9 @@ impl State {
             self.spend(i, cone.ult_sp as i32, false);
         }
         self.role(i).ult(self, i, a.2);
+        if cone.ult_energy > 0. {
+            self.energy(i, cone.ult_energy, 0.);
+        }
         self.emit(Event::AfterAction(a));
         self.acting = NO_ACTOR;
         if self.events.is_some() {
@@ -127,6 +138,9 @@ impl State {
         }
     }
     pub(super) fn step(&mut self, a: Act) {
+        if self.events.is_some() && self.moc.is_some() && a.2 <= -10 {
+            self.moc_select((-10 - a.2) as usize);
+        }
         if a == WAIT {
             self.event("Party", "Hold Ultimates", "", false);
             if !self.q.after.is_empty() {
@@ -169,7 +183,14 @@ impl State {
         self.declined = 0;
         self.acting = i;
         self.emit(Event::BeforeAction(a));
-        self.role(i).act(self, i, a);
+        // Coup de Main may have removed the whole wave in BeforeAction.
+        // The original Skill then has no valid combat and pays no costs.
+        if self.target(-10).is_some() {
+            if self.moc.is_some() && a.0 == "skill" {
+                self.on_board(|b| b.on_skill(i));
+            }
+            self.role(i).act(self, i, a);
+        }
         self.emit(Event::AfterAction(a));
         self.acting = NO_ACTOR;
         if self.bliss[i] {
@@ -191,6 +212,9 @@ impl State {
                 actor: i,
                 extra: turn.extra,
             });
+            if self.moc.is_some() {
+                self.moc_turn_end(turn);
+            }
             if !turn.extra {
                 self.normal_owner = NO_ACTOR;
             }
@@ -207,15 +231,19 @@ impl State {
     }
     fn resolve(&mut self, a: Act) {
         self.declined = 0;
+        if a.slot() < 4 && self.board().is_some_and(|b| !b.can_act(a.slot())) {
+            self.stop_moc("Control blocks a queued follow-up or extra turn");
+            return;
+        }
         match a.0 {
-            "extra" => {
+            "extra" | "resurgence" => {
                 if let Some(saved) = self.active.take() {
                     self.suspended.push(saved);
                 }
                 self.start_turn(Turn {
                     i: a.slot(),
                     extra: true,
-                    kind: "extra",
+                    kind: a.0,
                 });
                 return;
             }
@@ -233,7 +261,15 @@ impl State {
         }
         self.finish_action();
     }
-    fn next_clock(&self) -> (f64, Next) {
+    fn enemy_speeds(&self) -> [f64; 5] {
+        let mut speeds = [RANGER_SPD; 5];
+        speeds[KING] = KING_SPD;
+        for (t, base) in speeds.iter_mut().enumerate().take(1 + self.adds.len()) {
+            *base = (*base * (1. + self.enemy_modifier(t))).max(1.);
+        }
+        speeds
+    }
+    fn next_clock(&self, speeds: &[f64; 5]) -> (f64, Next) {
         let mut dt = f64::INFINITY;
         let mut priority = 0;
         let mut next = Next::King;
@@ -252,10 +288,10 @@ impl State {
             };
             check(self.gauge[i] / self.spd[i], z, Next::Ally(i));
         }
-        check(self.boss.gauge / KING_SPD, 0, Next::King);
+        check(self.boss.gauge / speeds[KING], 0, Next::King);
         for (j, a) in self.adds.iter().enumerate() {
             if !a.dead {
-                check(a.gauge / RANGER_SPD, 0, Next::Ranger(j + 1));
+                check(a.gauge / speeds[j + 1], 0, Next::Ranger(j + 1));
             }
         }
         (dt, next)
@@ -303,7 +339,12 @@ impl State {
             if self.active.is_some() || (0..4).any(|i| self.can_ult(i)) {
                 return;
             }
-            let (dt, next) = self.next_clock();
+            if self.moc.is_some() {
+                self.moc_clock();
+                continue;
+            }
+            let speeds = self.enemy_speeds();
+            let (dt, next) = self.next_clock(&speeds);
             if self.av + dt > self.cfg.max_av {
                 self.av = self.cfg.max_av;
                 self.timed_out = true;
@@ -313,10 +354,10 @@ impl State {
             for i in SLOTS {
                 self.gauge[i] = (self.gauge[i] - dt * self.spd[i]).max(0.);
             }
-            self.boss.gauge = (self.boss.gauge - dt * KING_SPD).max(0.);
-            for a in &mut self.adds {
+            self.boss.gauge = (self.boss.gauge - dt * speeds[KING]).max(0.);
+            for (j, a) in self.adds.iter_mut().enumerate() {
                 if !a.dead {
-                    a.gauge = (a.gauge - dt * RANGER_SPD).max(0.);
+                    a.gauge = (a.gauge - dt * speeds[j + 1]).max(0.);
                 }
             }
             if dt > 0. {

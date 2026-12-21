@@ -59,7 +59,8 @@ impl State {
                         }
                     }
                     121 if (0..4).contains(&act.2)
-                        && ((is_skill && matches!(role, Role::Tingyun | Role::Sparkle))
+                        && ((is_skill
+                            && matches!(role, Role::Tingyun | Role::Sparkle | Role::Cerydra))
                             || (is_ult && role == Role::Tingyun)) =>
                     {
                         let j = act.2 as usize;
@@ -124,7 +125,12 @@ impl State {
                     0.10
                 }
             }
-            112 if self.debuffs[t].iter().any(|&n| n > 0) => m.crit += 0.10,
+            112 if self.debuffs[t].iter().any(|&n| n > 0) => {
+                m.crit += 0.10;
+                if self.has(t, Debuff::Gravity) || self.has(t, Debuff::Imprison) {
+                    m.cd += 0.20;
+                }
+            }
             _ => {}
         }
         let mut bonus = 0.;

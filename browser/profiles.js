@@ -27,12 +27,14 @@ const teams = {
   "silver-wolf":"Silver Wolf LV.999 · Elation",
   nova:"Himeko Nova · March 7th",
   waveflair:"Aventurine · Waveflair",
-  party:"Build a team · 8 characters",
+  party:"Build a team · 14 characters",
 };
 function teamOptions(stage) {
   if(stage==="pompom")return teams;
-  const {party,...featured}=teams;
-  return {[moa]:"Himeko Nova · Welt",...featured};
+  return {[moa]:"Himeko Nova · Welt",...teams};
+}
+function dimensionSlots(db,j){
+  return j.units.flatMap((u,i)=>db.party.dimension_ids.includes(u.char_id)&&j.use_tech[i]?[i]:[]);
 }
 function partner(db,id) {
   const panel=db.party.units.find(u=>u.char_id===id);
@@ -54,12 +56,15 @@ function putMember(config,slot,panel) {
   const j=config.job;
   if(j.team==="party"){
     const from=j.units.findIndex(u=>u.char_id===panel.char_id);
+    const dim=j.active_dim_slot;
     if(from>=0&&from!==slot) {
+      if(dim===from)j.active_dim_slot=slot;
+      else if(dim===slot)j.active_dim_slot=from;
       j.units[from]=j.units[slot];
       for(const values of [j.use_tech,config.gear.active]){
         [values[from],values[slot]]=[values[slot],values[from]];
       }
-    }
+    }else if(from<0&&dim===slot)j.active_dim_slot=-1;
   }
   j.units[slot]=panel;
 }
@@ -93,8 +98,11 @@ function setupFor(catalog,stage="pompom",team,gear) {
     return {job,first:1,attempts:32,trials:2000,goal:"repeat"};
   }
   const zero=as&&team==="evanescia", custom=team==="party";
-  const units=custom?catalog.party.default_ids.map(id=>partner(catalog,id)):structuredClone(catalog.presets[team]);
-  const job={stage,team,units,width:custom?24:as?48:10,
+  const customIds=stage==="lance-of-fury"?["1509","1014","1403","1306"]:catalog.party.default_ids;
+  const units=custom?customIds.map(id=>partner(catalog,id)):structuredClone(catalog.presets[team]);
+  if(custom&&stage==="swarm-nightmare")for(const u of units)u.eidolon=2;
+  if(custom&&stage==="yabuli")units.forEach((u,i)=>u.eidolon=[6,6,1,2][i]);
+  const job={stage,team,units,width:as?(custom?24:48):10,
     tech_starter:0,use_tech:[true,true,true,true],global_castorice:false,
     global_sw:false,global_aha:false,global_aha_base_spd:94};
   for(const unit of job.units)unit.percent_points=true;
@@ -105,7 +113,43 @@ function setupFor(catalog,stage="pompom",team,gear) {
   }
   if(team==="waveflair")job.active_dim_slot=3;
   if(stage==="hoolay"&&team==="nova")job.width=12;
-  if(custom)return {job,gear:gearDefaults(),first:1,attempts:16,trials:500,goal:"fast"};
+  if(custom){
+    job.active_dim_slot=-1;
+    return {job,gear:gearDefaults(),first:1,attempts:as?16:12,trials:as?500:2000,goal:as?"fast":"repeat"};
+  }
   return {job,gear:gearDefaults(),first:1,attempts:as?(zero?32:8):team==="evanescia"?16:24,trials:as?500:2000,goal:zero?"first":"repeat"};
 }
-if(typeof module==="object")module.exports={setupFor,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
+// Each starter is a roster and a search budget. No seed from a saved win
+// and no combat inputs are attached to the starter.
+const startingTeams={
+  archer:["Archer · Rin, Tribbie, Sparkle",["1015","1508","1403","1306"],300],
+  boots:["Archer · build four SPD boots",["1015","1508","1403","1306"],300],
+  welt:["Archer · Rin, Tribbie, Welt",["1015","1508","1403","1004"],350],
+  ruan:["Archer · Rin, Ruan Mei, Huohuo",["1015","1508","1303","1217"],500],
+  cerydra:["Archer · Rin, Cerydra, Huohuo",["1015","1508","1412","1217"],600],
+  seele:["Archer · Rin, Seele, Huohuo",["1015","1508","1102","1217"],800],
+  saber:["Gilgamesh · Saber, Tribbie, Huohuo",["1509","1014","1403","1217"],850],
+  pela:["Archer · Rin, Pela, Huohuo",["1015","1508","1106","1217"],650],
+  tingyun:["Archer · Rin, Tingyun, Huohuo",["1015","1508","1202","1217"],650]
+};
+function starterSetup(db,stage,id){
+  const c=setupFor(db,stage,"party");
+  if(!Object.hasOwn(startingTeams,id))return c;
+  const [,ids,limit]=startingTeams[id];
+  c.job.units=ids.map(key=>partner(db,key));
+  if(stage==="pompom"){
+    c.job.max_av=limit;
+    if(id!=="archer"){c.job.width=12;c.attempts=8;}
+  }
+  if(id==="boots"){
+    c.gear.mode="target";
+    c.job.units.forEach((u,i)=>{
+      u.spd=[161,161,132,175][i];
+      u.relic_mains={feet:"spd"};
+      if(i===1)u.cr=95;
+    });
+    if(stage==="pompom"){c.job.width=32;c.attempts=16;}
+  }
+  return c;
+}
+if(typeof module==="object")module.exports={setupFor,starterSetup,startingTeams,dimensionSlots,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};

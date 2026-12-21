@@ -11,7 +11,7 @@ function resultsBanner() {
   const stats=last.stats;
   const checked=!!v?.count;
   const estimate=checked?pct(v.clears/v.count):"—";
-  const status=won?"Simulated clear":r.status==="none"?"No clear in range":viewing?"Replay stopped":"Search incomplete";
+  const status=won?"Simulated clear":r.status==="unsupported"?"Unmodeled mechanic":r.status==="none"?"No clear in range":viewing?"Replay stopped":"Search incomplete";
   const result=won?(as?`${fmt(r.av,3)} <small>AV used</small>`:"0 <small>cycles</small>"):("— <small>"+(as?"AV":"cycles")+"</small>");
   const avs=as?(won?fmt(2000-r.av,3)+" AV remaining":"Limit · "+fmt(setup.max_av,3)+" AV"):
     (r.waves||[]).map((av,i)=>`W${i+1} · ${fmt(av,3)}`).join(" / ")+" AV";

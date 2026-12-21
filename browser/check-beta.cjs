@@ -138,7 +138,7 @@ function checkJob(job,attempts,mustClear){
   }
   console.log(job.stage,job.team,result.status,result.seed,result.waves,result.verification.clears+"/"+result.verification.count,stats.elapsed.toFixed(1)+" ms");
 }
-const {setupFor,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
+const {setupFor,starterSetup,startingTeams,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
@@ -151,7 +151,8 @@ assert.match(partyAudit.failures[0].example,/Tribbie had 114.131/);
 const partyPreview=plan({task:"preview",job:cfg.job,gear:cfg.gear});
 assert.equal(partyPreview.builds.flatMap(b=>b.pieces).length,24);
 assert.equal(run({op:"search",...cfg.job,units:partyPreview.units,width:2}).error,undefined);
-console.log("8-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
+assert.equal(db.party.units.length,14);
+console.log("14-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
 const {parseShared,serializeSetup}=require("./setups.js")(db,require("./profiles.js"));
 function roundtrip(c) {
   const raw=serializeSetup(c);
@@ -160,6 +161,39 @@ function roundtrip(c) {
   return JSON.parse(raw);
 }
 for(const stage of Object.keys(stages))for(const team of Object.keys(teamOptions(stage)))roundtrip(setupFor(db,stage,team));
+for(const id of Object.keys(startingTeams)){
+  const c=starterSetup(db,"pompom",id);
+  roundtrip(c);
+  if(id==="boots"){
+    const {builds,result}=plan({task:"plan",...c});
+    assert.equal(result.status,"clear");
+    assert(Math.abs(result.av-209.71951150752668)<1e-7);
+    assert.deepEqual(builds.map(b=>b.speed_rolls),[14,14,5,20]);
+    for(const b of builds){
+      assert.equal(b.pieces[3].main_key,"SpeedDelta");
+      assert(b.pieces[3].lines.every(l=>l.key!=="SpeedDelta"));
+    }
+  }
+  if(["saber","welt"].includes(id)){
+    const result=plan({task:"plan",...c}).result;
+    assert.equal(result.status,"clear",id);
+    assert(result.av<=c.job.max_av);
+    assert.equal(result.active_dim_slot,id==="welt"?3:0);
+  }
+}
+const dimensions=starterSetup(db,"hoolay","saber");
+putMember(dimensions,2,partner(db,"1004"));
+dimensions.job.active_dim_slot=2;
+putMember(dimensions,0,dimensions.job.units[2]);
+assert.equal(dimensions.job.active_dim_slot,0);
+const dimSaved=roundtrip(dimensions);
+const dimTrace=run({...dimensions.job,op:"search",width:1,seed:1});
+assert.equal(dimTrace.active_dim_slot,0);
+dimSaved.job.use_tech=[false,true,true,true];
+assert.throws(()=>parseShared(JSON.stringify(dimSaved)));
+putMember(dimensions,0,partner(db,"1213"));
+assert.equal(dimensions.job.active_dim_slot,-1);
+roundtrip(dimensions);
 const edits=structuredClone(cfg);
 edits.job.use_tech[3]=false;
 edits.gear.active[3]=false;
@@ -209,6 +243,12 @@ for (const [stage,s] of Object.entries(stages)) {
     assert.equal(overlap(pair.job,job).length,0);
     if(s.other==="yabuli"&&team!=="evanescia")assert(!otherTeam.startsWith("nova"));
     checkJob(job,attempts,stage!=="yabuli"||!team.startsWith("nova"));
+    if(team==="party"){
+      const {builds,units}=plan({task:"preview",job,gear:gear});
+      assert.equal(builds.flatMap(b=>b.pieces).length,24);
+      const trace=plan({task:"replay",job:{...job,units,global_aha:true,global_sw:true},path:[],seed:1});
+      assert(trace.details.some(d=>d?.formation?.length));
+    }
     if(team==="evanescia") {
       const {result,builds}=plan({task:"plan",job,goal:"first",attempts:1,trials:25,gear:{...gear,mode:"target"}});
       assert.equal(builds.flatMap(b=>b.pieces).length,24);

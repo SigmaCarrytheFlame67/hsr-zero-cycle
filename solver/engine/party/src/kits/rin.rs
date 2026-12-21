@@ -25,14 +25,11 @@ impl Rin {
         k.shadow > 0 || k.gems >= s.p(i, 4, 4) as u16 || s.sp >= s.p(i, 4, 3) as i32
     }
     fn living(s: &State) -> Vec<usize> {
-        s.live()
-            .into_iter()
-            .filter(|&t| t == KING || s.adds[t - 1].hp > 0.)
-            .collect()
+        s.live().into_iter().filter(|&t| s.living(t)).collect()
     }
     fn experiment(s: &mut State, i: usize) {
         let mut points = 0;
-        if Self::get(s, i).shadow == 0 {
+        if Self::get(s, i).shadow == 0 && !s.repeating {
             points = (s.sp - s.p(i, 9, 3) as i32).max(0);
             for _ in 0..points {
                 s.spend(i, -1, false);
@@ -59,13 +56,15 @@ impl Rin {
             s.hit(i, t, Hit::new("skill", s.p(i, 9, 2), 2.));
             Self::get_mut(s, i).bounces += 1;
         }
-        if Self::get(s, i).shadow > 0 {
-            Self::get_mut(s, i).shadow = 0;
-        } else {
-            let used = u16::from(Self::get(s, i).bounces) * cost;
-            Self::get_mut(s, i).gems -= used;
-            if s.eid(i) >= 1 && used >= s.u(i).rank(1, 0) as u16 {
-                Self::get_mut(s, i).shadow = used;
+        if !s.repeating {
+            if Self::get(s, i).shadow > 0 {
+                Self::get_mut(s, i).shadow = 0;
+            } else {
+                let used = u16::from(Self::get(s, i).bounces) * cost;
+                Self::get_mut(s, i).gems -= used;
+                if s.eid(i) >= 1 && used >= s.u(i).rank(1, 0) as u16 {
+                    Self::get_mut(s, i).shadow = used;
+                }
             }
         }
         s.energy(i, 30., 0.);
@@ -147,6 +146,7 @@ impl Kit for Rin {
     }
     fn observe(s: &mut State, i: usize, event: &mut Event<'_>) {
         match event {
+            Event::Phase if s.moc_wave_start() => Self::get_mut(s, i).joint_pending = false,
             Event::Sp {
                 actor, attempted, ..
             } if *actor < 4 && *attempted != 0 => {

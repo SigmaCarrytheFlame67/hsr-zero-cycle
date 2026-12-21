@@ -42,7 +42,7 @@ impl Kit for Pela {
         }
         s.energy(i, 30., 0.);
         s.hit(i, t, Hit::new("skill", s.p(i, 2, 0), 20.));
-        s.finish(i, &[t], "skill", true);
+        s.finish(i, &[t], "skill", !s.repeating);
     }
     fn ult(s: &mut State, i: usize, _arg: i32) {
         s.pay_ult(i);
@@ -107,7 +107,7 @@ impl Kit for Pela {
         json!({"wipe":Self::get(s,i).wipe,"charge":Self::get(s,i).charge})
     }
     fn score(s: &State, _i: usize) -> f64 {
-        (0..=s.adds.len())
+        (0..s.enemy_count())
             .filter(|&t| s.has(t, Debuff::Exposed))
             .count() as f64
             * 0.12

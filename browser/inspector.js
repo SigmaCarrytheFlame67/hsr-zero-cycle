@@ -24,7 +24,7 @@ function hitDescription(h,units,i){
     <span class="hit-value"><b>${fmt(amount,1)}</b><small class="${h.crit?"crit":""}">${h.barrier_loss>0?"Shield · ":""}${flags}</small></span>`;
   const stats=[
     n("Raw DMG",fmt(h.damage,3)),
-    Number.isFinite(h.loss)&&n("HP lost",fmt(h.loss,3)),
+    Number.isFinite(h.loss??h.hp_loss)&&n("HP lost",fmt(h.loss??h.hp_loss,3)),
     h.barrier_loss>0&&n("Shield lost",fmt(h.barrier_loss,3)),
     h.break_damage>0&&n("Break DMG",fmt(h.break_damage,3)),
     Number.isFinite(h.tough_before)&&n("Toughness",fmt(h.tough_before,3)+" → "+fmt(h.tough_after,3)),
@@ -70,7 +70,7 @@ function eventInspection(r,idx,units) {
   });
   if(energy.length)html+=section("Energy gains · "+energy.length,energy.join(""));
   if(d.gains?.length&&!energy.length){
-    const grants=d.gains.map(([i,base,fixed])=>`<p>${escapeText(who(i))} · ${fmt(base,3)} base + ${fmt(fixed,3)} fixed</p>`);
+    const grants=d.gains.map(([i,base,fixed,gained])=>`<p>${escapeText(who(i))} · ${fmt(base,3)} base + ${fmt(fixed,3)} fixed${Number.isFinite(gained)?" → +"+fmt(gained,3):""}</p>`);
     html+=section("Stage Energy · "+grants.length,grants.join(""));
   }
   for(const [i,target,damage] of d.ticks||[])html+=`<p>${escapeText(who(i))} · Break damage ${fmt(damage,2)} to target ${target+1}</p>`;

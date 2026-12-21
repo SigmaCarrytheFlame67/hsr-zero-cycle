@@ -14,6 +14,17 @@ def make(initial=4, boot="SPD", budget=54, tier=-1, goal=999.):
 
 
 class TestGear(unittest.TestCase):
+    def test_atk_attackers_with_hp_traces(self):
+        for cid in ("1014", "1112", "1213", "1214", "1405"):
+            self.assertFalse(roster.character_by_id(cid)["hp_scaling"])
+        for cid, cone in (("1014", "23045"), ("1213", "23015")):
+            raw = dict(char_id=cid, cone_id=cone, auto_spd=True, spd=140, err=100,
+                       cavern_id="122", planar_id="309", eidolon=1, superimposition=1)
+            unit = U.UnitSpec.from_ui(0, raw, max_subs=40)
+            R.verify(unit)
+            self.assertEqual(unit.gear.pieces[5].main, R.ATK)
+        self.assertTrue(roster.character_by_id("1403")["hp_scaling"])
+
     def test_speed_caps(self):
         for initial, boot, n in [(4, "SPD", 30), (4, "ATK%", 36), (3, "SPD", 25), (3, "ATK%", 30)]:
             with self.subTest(initial=initial, boot=boot):

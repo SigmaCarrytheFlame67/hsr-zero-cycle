@@ -8,6 +8,7 @@ mod abi;
 mod combat;
 mod data;
 mod kits;
+mod moc;
 mod relics;
 mod search;
 mod stage;
@@ -92,6 +93,7 @@ struct Turn {
 #[derive(Clone)]
 struct State {
     cfg: Rc<Config>,
+    moc: Option<Box<moc::Moc>>,
     rng: PyRng,
     av: f64,
     phase: u8,
@@ -136,7 +138,8 @@ struct State {
     gear: relics::Relics,
     clocks: [usize; 4],
     sp_cap: i32,
-    debuffs: [[u16; Debuff::COUNT]; 5],
+    debuffs: Vec<[u16; Debuff::COUNT]>,
+    repeating: bool,
     next_segment: Option<&'static str>,
     depth: u8,
     // Tracing lives only on independently replayed states.
@@ -151,7 +154,8 @@ impl State {
     fn new(cfg: Rc<Config>, seed: u64, record: bool) -> Self {
         let actors = &cfg.actors;
         let kits = std::array::from_fn(|i| actors[i].role.new_state());
-        let spd = std::array::from_fn(|i| actors[i].spd + 12.);
+        let moc = cfg.moc.map(moc::Moc::new);
+        let spd = std::array::from_fn(|i| actors[i].spd + if moc.is_some() { 0. } else { 12. });
         let gauge = std::array::from_fn(|i| {
             if actors[i].planar == 308 && spd[i] >= 120. {
                 6000.
@@ -159,14 +163,15 @@ impl State {
                 10000.
             }
         });
-        let hp = std::array::from_fn(|i| actors[i].hp + 600.);
+        let hp = std::array::from_fn(|i| actors[i].hp + if moc.is_some() { 0. } else { 600. });
         let energy = std::array::from_fn(|i| actors[i].energy_cap * 0.5);
         let mut s = Self {
             rng: PyRng::new(seed),
             av: 0.,
             phase: 1,
             phase_change: None,
-            opening: 1,
+            opening: u8::from(moc.is_none()),
+            moc,
             boss: Boss::new(1, false),
             adds: Vec::new(),
             cleared: false,
@@ -206,7 +211,8 @@ impl State {
             gear: relics::Relics::default(),
             clocks: [NO_ACTOR; 4],
             sp_cap: 5,
-            debuffs: [[0; Debuff::COUNT]; 5],
+            debuffs: vec![[0; Debuff::COUNT]; 5],
+            repeating: false,
             next_segment: None,
             depth: 0,
             events: record.then(Vec::new),
@@ -216,16 +222,25 @@ impl State {
             #[cfg(feature = "parity")]
             packets: Vec::new(),
         };
+        if s.moc.is_some() {
+            s.start_board();
+        }
         for i in SLOTS {
             s.role(i).setup(&mut s, i);
         }
         s.refresh();
         s.gear_entry();
-        for i in SLOTS {
-            s.role(i).entry(&mut s, i);
+        if s.moc.is_some() {
+            s.moc_entry();
+        } else {
+            for i in SLOTS {
+                s.role(i).entry(&mut s, i);
+            }
         }
         s.refresh();
-        s.spawn_adds();
+        if s.moc.is_none() {
+            s.spawn_adds();
+        }
         for i in SLOTS {
             let lc = s.u(i).cone;
             if lc.start_energy > 0. {
@@ -242,6 +257,9 @@ impl State {
         }
         s.refresh();
         s.event("Stage", "Battle entry", "", false);
+        if s.moc.is_some() {
+            s.finish_action();
+        }
         s
     }
 
@@ -277,8 +295,8 @@ impl State {
         for i in SLOTS {
             let u = self.u(i);
             let m = self.mods(Query::panel(i));
-            new_hp[i] = (u.hp + 600. + m.hp * u.base_hp + m.flat_hp).max(1.);
-            spd[i] = (u.spd + 12. + m.spd * u.base_spd + m.flat_spd).max(1.);
+            new_hp[i] = (u.hp + self.stage_hp_bonus() + m.hp * u.base_hp + m.flat_hp).max(1.);
+            spd[i] = (u.spd + self.stage_spd_bonus() + m.spd * u.base_spd + m.flat_spd).max(1.);
         }
         for i in SLOTS {
             if new_hp[i] != self.max_hp[i] {
@@ -289,7 +307,7 @@ impl State {
         self.spd = spd;
     }
     fn spend(&mut self, i: usize, delta: i32, virtual_sp: bool) -> i32 {
-        if delta == 0 {
+        if self.repeating || delta == 0 {
             return 0;
         }
         let mut actual = delta;
@@ -312,10 +330,18 @@ impl State {
         actual
     }
     fn energy(&mut self, i: usize, base: f64, fixed: f64) {
+        let extra = self.board().map_or(0., |b| b.ally_err_bonus(i));
+        self.with_err(i, base, fixed, extra);
+    }
+    fn with_err(&mut self, i: usize, base: f64, fixed: f64, extra: f64) {
+        if self.repeating {
+            return;
+        }
         let prev = self.energy[i];
-        let gain = base * (self.u(i).err + self.mods(Query::panel(i)).energy_regen) + fixed;
+        let gain = base * (self.u(i).err + self.mods(Query::panel(i)).energy_regen + extra) + fixed;
         self.energy[i] = (prev + gain).clamp(0., self.u(i).energy_cap);
         if gain > 0. {
+            self.log_energy(i, base, fixed, self.energy[i] - prev);
             self.emit(Event::Energy {
                 actor: i,
                 amount: self.energy[i] - prev,
@@ -334,7 +360,9 @@ impl State {
         self.points += n;
         self.pl_total += n;
         self.emit(Event::Punchline(n));
-        self.charge(n, false);
+        if self.moc.is_none() {
+            self.charge(n, false);
+        }
     }
     fn charge(&mut self, n: i32, at_end: bool) {
         self.pommy += n;
@@ -353,6 +381,9 @@ impl State {
         }
     }
     fn label(&self, t: i32) -> String {
+        if t <= -10 && self.moc.is_some() {
+            return self.moc_label((-10 - t) as usize);
+        }
         match t {
             -10 => "King Pom-Pom".into(),
             -14..=-11 => self
@@ -384,6 +415,9 @@ impl State {
             e["resources"] = json!(SLOTS
                 .map(|i| self.role(i).counters(self, i))
                 .collect::<Vec<_>>());
+        }
+        if self.moc.is_some() {
+            self.moc_event(&mut e);
         }
         if self.damage > 0. {
             e["damage"] = json!(self.damage);

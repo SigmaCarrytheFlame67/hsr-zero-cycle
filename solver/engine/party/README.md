@@ -1,6 +1,8 @@
-# Reorderable King Pom-Pom party
+# Build a four-character party
 
-This beta searches both phases of the 4.7 Apocalyptic Shadow King Pom-Pom encounter. Choose any four distinct kits from the eight in [catalog.json](catalog.json), in any order. All eight use the same stage, scheduler, combat rules and search. For the dedicated Elation or other featured squads, use their existing team IDs.
+The same roster also works on [all four Memory of Chaos Floor 12 sides](MOC.md).
+
+This beta searches both phases of the 4.7 Apocalyptic Shadow King Pom-Pom encounter. Choose any four distinct kits from the 14 in [catalog.json](catalog.json), in any order. All 1,001 quartets use the same stage, scheduler, combat rules and search. For the dedicated Elation or other featured squads, use their existing team IDs.
 
 ## Try the unforced search
 
@@ -44,7 +46,32 @@ This result describes the Python combat model and its Rust port. Game accuracy s
 
 Rin’s preset uses a planner target of 95% CR and reaches 86.728% with 40 or fewer useful rolls. Rutilant checks her live CR against 70%.
 
-The other registered characters are Dan Heng • Imbibitor Lunae (1213), Pela (1106), Huohuo (1217) and Tingyun (1202). Check [examples/party_requests.json](examples/party_requests.json) for seven search inputs. Each example includes a request object only. The first five should find a clear. The final two exercise progress reporting, different slot orders and forced hits.
+Dan Heng • Imbibitor Lunae (1213), Pela (1106), Huohuo (1217) and Tingyun (1202) are also available. The six additional kits below use their own counters and event hooks. See [examples/party_requests.json](examples/party_requests.json) for twelve requests without supplied rotations. Ten should find a clear. Two exercise progress reporting, alternative slot orders and forced hits.
+
+| Character | ID | Preset | What to look for |
+| --- | --- | --- | --- |
+| Ruan Mei | 1303 | E1S1 | The Skill sets Overtone. The Ultimate marks attacked enemies with Rebloom, which can delay each enemy’s first recovery. |
+| Welt | 1004 | E2S5 | Novaflare Slow, Imprisonment, Weightless and Retribution affect enemy clocks and damage. Separate counters limit delays per target and per attack. |
+| Saber | 1014 | E1S1 | Cores, Mana Burst, overflow refunds, enhanced Basics and Excalibur bounces. |
+| Gilgamesh | 1509 | E1S1 | Interest opens the Skill. With Saber, Permission queues two attacks with distinct damage owners and boosts Saber’s next Ultimate. |
+| Cerydra | 1412 | E1S1 | Her technique marks the starter. A copied Skill from Peerage goes first, keeps the original buffs and pays no extra SP or Energy cost. |
+| Seele | 1102 | E1S1 | Novaflare’s automatic Skill and Resurgence use the action queue. Her E6 mark tracks the damage from its own Ultimate. |
+
+Try these additional default-panel searches. Each uses Banana, width 12, enabled techniques, no forced hits and no Castorice. The listed AV is for one selected seed and may change with other builds or inputs.
+
+| Team in slot order | Seed | AV budget | Modeled clear |
+| --- | --- | --- | --- |
+| Archer, Rin, Tribbie, Welt | 6 | 350 | 329.690 AV |
+| Archer, Rin, Ruan Mei, Huohuo | 2 | 500 | 483.928 AV |
+| Archer, Rin, Cerydra, Huohuo | 2 | 600 | 565.132 AV |
+| Archer, Rin, Seele, Huohuo | 5 | 800 | 739.965 AV |
+| Gilgamesh, Saber, Tribbie, Huohuo | 4 | 800 | 796.947 AV |
+
+The automatic relic picker uses ATK for [Saber](https://www.prydwen.gg/star-rail/characters/saber) and [Imbibitor Lunae](https://www.prydwen.gg/star-rail/characters/imbibitor-lunae). Both have HP traces. An HP trace by itself does not determine the damage stat.
+
+For a speed-tuning example, send [examples/welt_speed.json](examples/welt_speed.json) to the engine. The preset Archer, Rin, Tribbie and Welt team cleared at 308.204 AV with seed 42, width 36 and a 350 AV budget. Rebuilding the relics for 167, 167, 138 and 174 SPD kept all four sets, Light Cones and ranks while changing the other panel stats. At the same seed and width, the search found a **283.180 AV** clear under 300 AV. The search took 32,049 nodes. Python reproduced 81 inputs, 34 holds and 987 packets. Exact replay cleared 0 of 100 other seeds, so this is a favorable example.
+
+These builds use 40 useful rolls apiece, four starting substats, tier 1 for non-speed rolls and mixed speed tiers. The planner uses 25, 25, 18 and 30 SPD rolls respectively, with ATK%, ATK%, HP% and ATK% boots. Rin targets 95% CR. Welt targets 100% Effect Hit Rate and uses an ERR rope. The resulting panels reflect the attainable rolls, including lower CR or Effect Hit Rate where necessary. High-speed builds like these require rare pieces.
 
 For a slower team with healing, keep Archer and Rin, then try the following slots at seed 1 and width 12. These examples use the supplied preset panels.
 
@@ -67,7 +94,8 @@ The Rust entry point is `hsr_party::dispatch(&serde_json::Value)`. The shared br
 | `width` | 48 | Beam width, 1–256 |
 | `max_av` | 300 | Inclusive AV spent, 0–2000 |
 | `buff` | `banana` | Banana affects Skills and Ultimates. The Elation effects of `magic` and `empire` are inactive for this roster. |
-| `tech_starter` | 0 | Attacking technique slot, 0–3 |
+| `tech_starter` | 0 | Attacking technique slot, 0–3. Cerydra uses this slot for Military Merit on entry. |
+| `active_dim_slot` | −1 | Select the first enabled Welt or Gilgamesh by slot. Set 0–3 to select an enabled dimension explicitly. The catalog lists `dimension_ids`. The search result omits this slot when no dimension is active. |
 | `use_tech` | All enabled | Four booleans, or a per-unit boolean. The array overrides per-unit settings. Tingyun uses her technique twice when enabled. |
 | `global_castorice` | false | Enable off-team Mooncocoon. The Aha and Silver Wolf globals have no relevant activation in this roster and stage. |
 | `forced` | Empty | Up to 512 slot numbers or nulls. Pin enemy hits in order. Pins also constrain verification. |
@@ -89,18 +117,18 @@ Verification replays the path without replanning. `verification.openings` counts
 | `char_id`, `cone_id`, `cavern_id`, `planar_id` | String IDs. Sets also accept `mixed`. Cones must share the character’s Path. |
 | `eidolon`, `superimposition` | E0–6 and S1–5. Skill levels use the appropriate rank tables. |
 | `spd`, `atk`, `hp`, `defense` | Absolute pre-battle values. Apply stage and in-battle effects separately. |
-| `cr`, `cd`, `dmg_bonus`, `err`, `ehr`, `res`, `healing` | Percentage points. For example, 119.44 means 119.44% ERR. |
+| `cr`, `cd`, `dmg_bonus`, `err`, `ehr`, `res`, `be`, `healing` | Percentage points. For example, 119.44 means 119.44% ERR. |
 | `generated` | Catalog panels are generated. Generated Keel users require at least 30% Effect RES. Set false for manual panels that assume the bonus. |
 | `auto_spd` | Pass false. Build or tune before combat. The combat engine uses `spd` and ignores the planner’s `spd_target`. |
 
-The 24-cone catalog lists the modeled `effects` on each cone. Empty effect lists provide only base and panel values. The Python Light Cone model simplifies several conditional effects into static bonuses. Changing `cone_id` updates the modeled cone effects and base stats. Supply matching panel stats too, since the solver cannot infer a new relic loadout from the old panel alone.
+The 32-cone catalog lists the modeled `effects` on each cone. Empty effect lists provide only base and panel values. The Python Light Cone model simplifies several conditional effects into static bonuses. Changing `cone_id` updates the modeled cone effects and base stats. Supply matching panel stats too, since the solver cannot infer a new relic loadout from the old panel alone.
 
 The planner already applies unconditional properties from the pinned [4.7 relic tables](../../data/starrailres/relic_sets.json). These include Genius’s 10% Quantum DMG and Rutilant’s 8% CR. The combat host adds only the conditional effects below.
 
 | Set IDs | Implemented combat effects for this roster |
 | --- | --- |
 | 101, 102, 110 | Passerby’s starting SP, Musketeer’s Basic bonus and Eagle’s Ultimate advance |
-| 108, 112 | Genius ignores 10% DEF and another 10% against a currently Quantum-weak defender, including implanted weakness. Wastelander grants target-specific CR against debuffed enemies. This roster cannot inflict Imprisonment. |
+| 108, 112 | Genius ignores 10% DEF and another 10% against a currently Quantum-weak defender, including implanted weakness. Wastelander grants target-specific CR against debuffed enemies. Welt’s Gravity imprisonment or Synthetic Black Hole adds Wastelander’s 20% CD. |
 | 114, 121 | Messenger grants party SPD on allied Ultimates. Sacerdos applies separate two-stack CD grants per wearer on single-target allied casts. |
 | 122, 131 | Scholar tracks the next Skill after an Ultimate. Navigator gains a stack at entry and on a Skill, then loses one on turn start or after an Ultimate. |
 | 124, 130 | Poet and Diviner check the wearer’s pre-battle SPD. |
@@ -109,7 +137,7 @@ The planner already applies unconditional properties from the pinned [4.7 relic 
 | 308, 310, 312, 317 | Vonwacq’s opening advance, Keel’s party CD, Penacony’s damage for other same-type allies and Lushaka’s 12% of slot 0 base ATK per wearer outside that slot |
 | 314, 319, 320, 328 | Izumo checks another character’s Path, Bone Collection checks current Max HP, Giant Tree checks SPD for outgoing healing and Cosmic Life Sciences checks Max Energy. |
 
-City of Converging Stars (326) currently gives the party CD after an enemy falls. Its personal follow-up ATK effect remains unmodeled. Punklorde (325) has no activation on these eight non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
+City of Converging Stars (326) currently gives the party CD after an enemy falls. Its personal follow-up ATK effect remains unmodeled. Punklorde (325) has no activation on these 14 non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
 
 ## Extend and verify
 
@@ -125,9 +153,9 @@ cargo test -p hsr_party
 cargo build -p hsr_party --features parity --example party_native
 cargo build -p hsr_party --release --target wasm32-unknown-unknown --features parity --example party_wasm
 python party_parity.py --runner both --examples --count 0 --verify 25
-python party_parity.py --runner both --varied --count 1680
+python party_parity.py --runner both --varied --all-teams --max-av 400 --seed 1437
 ```
 
-The full sweep exercises each ordered group of four exactly once with independently selected commands, varying equipment, ranks, stage controls, pins and panel fields. Each state comparison includes legal moves, actor gauges, Energy, counters, buffs, the next RNG word and every emitted damage packet. The example check separately asks Rust to discover the route and replays it in Python. Compare this independently with in-game recordings before asserting game fidelity.
+The `--all-teams` sweep exercises 1,001 distinct teams in one shuffled order each, with independently selected commands, equipment, ranks, stage controls, pins and panel fields. For all 24,024 slot orders use `--count 24024` in place of `--all-teams`. Each state comparison includes legal moves, actor gauges, Energy, counters, buffs, the next RNG word and every emitted damage packet. The example check separately asks Rust to discover the route and replays it in Python. Compare this independently with in-game recordings before asserting game fidelity.
 
-Use `--runner wasm` for the standalone Node check or `--runner native` for the native adapter. The parity feature enables the test-only `probe` endpoint. Build the shared browser engine without the parity feature.
+Run `node ../../../tools/wasm_tests.cjs Cargo.toml` to exercise the Rust unit tests through the same Wasm target as the site. Use `--runner wasm` for the standalone Node check or `--runner native` for the native adapter. The parity feature enables the test-only `probe` endpoint. Build the shared browser engine without the parity feature.

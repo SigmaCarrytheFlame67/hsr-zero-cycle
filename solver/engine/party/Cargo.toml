@@ -6,7 +6,8 @@ publish = false
 
 [dependencies]
 hsr_common = {path = "../common"}
-serde = "1"
+hsr_stages = {path = "../stages"}
+serde = { package = "serde_core", version = "1" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [features]

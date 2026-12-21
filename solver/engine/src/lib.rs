@@ -19,11 +19,17 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
             "silver-wolf" | "nova" | "waveflair" => hsr_teams::dispatch(req),
             _ => Err("Unknown King Pom-Pom preset".into()),
         },
+        "hoolay" | "swarm-nightmare" | "lance-of-fury" | "yabuli" if req["team"] == "party" => {
+            hsr_party::dispatch(req)
+        }
         "hoolay" | "swarm-nightmare" | "lance-of-fury" | "yabuli" if req["team"] == "evanescia" => {
             hsr_pompom::dispatch(req)
         }
         "hoolay" | "swarm-nightmare" | "lance-of-fury" | "yabuli"
-            if matches!(req["team"].as_str(), Some("silver-wolf" | "nova" | "waveflair")) =>
+            if matches!(
+                req["team"].as_str(),
+                Some("silver-wolf" | "nova" | "waveflair")
+            ) =>
         {
             hsr_teams::dispatch(req)
         }

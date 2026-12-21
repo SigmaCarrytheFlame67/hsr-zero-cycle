@@ -90,7 +90,7 @@ macro_rules! cone_fields{
 cone_fields! {
     team_dmg,team_cd,team_cr,team_def_ignore,ult_aa_team,team_start_energy,ult_sp,
     dmg_bonus,skill_dmg,ult_dmg,start_energy,cr_bonus,cd_bonus,def_ignore,attack_energy,hit_energy,
-    turn_energy,basic_aa_self
+    turn_energy,basic_aa_self,ult_energy
 }
 
 pub(super) struct Unit {
@@ -119,6 +119,9 @@ pub(super) struct Unit {
     pub bonus: f64,
     pub err: f64,
     pub ehr: f64,
+    pub be: f64,
+    pub res: f64,
+    pub autocast_attack: bool,
     pub healing: f64,
     skills: [Vec<f64>; 64],
     traces: [Vec<f64>; 3],
@@ -130,6 +133,16 @@ impl Unit {
     }
     pub(super) fn trace(&self, id: usize, k: usize) -> f64 {
         self.traces[id - 101][k]
+    }
+    /// A stepped stat conversion from four consecutive trace parameters.
+    pub(super) fn stairs(&self, id: usize, x: f64) -> f64 {
+        let (threshold, step, rate, cap) = (
+            self.trace(id, 0),
+            self.trace(id, 1),
+            self.trace(id, 2),
+            self.trace(id, 3),
+        );
+        cap.min(((x - threshold) / step + 1e-8).floor().max(0.) * rate)
     }
     pub(super) fn rank(&self, id: usize, k: usize) -> f64 {
         self.ranks[id - 1][k]
@@ -234,8 +247,11 @@ impl Unit {
             bonus: pct("dmg_bonus")?,
             err: pct("err")?,
             ehr: pct("ehr")?,
+            be: pct("be")?,
+            res: pct("res")?,
             healing: pct("healing")?,
             skills,
+            autocast_attack: required(c, "autocast_attack")?,
             traces: required(c, "traces")?,
             ranks: required(c, "ranks")?,
         })
@@ -243,9 +259,11 @@ impl Unit {
 }
 
 pub(super) struct Config {
+    pub moc: Option<moc::Options>,
     pub actors: [Unit; 4],
     pub tech: [bool; 4],
     pub starter: usize,
+    pub dimension: Option<usize>,
     pub max_av: f64,
     pub buff: Buff,
     pub forced: Vec<Option<usize>>,
@@ -263,9 +281,6 @@ pub(super) struct Config {
 }
 impl Config {
     pub(super) fn new(req: &Value) -> Result<Rc<Self>, String> {
-        if req.get("stage").is_some_and(|v| v != "pompom") {
-            return Err("Use the pompom stage".into());
-        }
         if req.get("team").is_some_and(|v| v != "party") {
             return Err("Use the party roster".into());
         }
@@ -296,6 +311,19 @@ impl Config {
         if starter > 3 {
             return Err("Use a technique starter in slots 0–3".into());
         }
+        let dim: i32 = parse(req, "active_dim_slot", -1)?;
+        if !(-1..=3).contains(&dim) {
+            return Err("Dimension slot must be -1 or 0–3".into());
+        }
+        let valid_dim =
+            |i: usize| tech[i] && matches!(actors[i].role, Role::Welt | Role::Gilgamesh);
+        let dimension = if dim < 0 {
+            (0..4).find(|&j| valid_dim(j))
+        } else if valid_dim(dim as usize) {
+            Some(dim as usize)
+        } else {
+            return Err("Choose an enabled dimension technique".into());
+        };
         let max_av = parse(req, "max_av", 300.)?;
         if !(0.0..=2000.0).contains(&max_av) {
             return Err("Choose a budget of 0–2000 AV".into());
@@ -307,6 +335,10 @@ impl Config {
         };
         if forced.len() > 512 || forced.iter().flatten().any(|&v| v > 3) {
             return Err("Choose 0–3 or null for each forced hit".into());
+        }
+        let moc = moc::Options::read(req, &panels[0])?;
+        if moc.is_some() && !forced.is_empty() {
+            return Err("Memory of Chaos requires natural enemy targets".into());
         }
         let castorice = parse(
             req,
@@ -350,9 +382,11 @@ impl Config {
         let lc_cd = actors.iter().map(|a| a.cone.team_cd).sum();
         let lc_dmg = actors.iter().map(|a| a.cone.team_dmg).sum();
         Ok(Rc::new(Config {
+            moc,
             actors,
             tech,
             starter,
+            dimension,
             max_av,
             buff,
             forced,

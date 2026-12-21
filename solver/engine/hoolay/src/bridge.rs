@@ -61,6 +61,10 @@ pub trait PartyHost {
     fn gain_energy(&mut self, slot: usize, base: f64, fixed: f64, err_bonus: f64);
     /// Distinguish kill-only kit listeners from other stage Energy gains.
     fn enemy_killed(&mut self, _slot: usize, _err_bonus: f64) {}
+    /// Hosts with per-enemy kill listeners can consume the stable enemy ID.
+    fn enemy_defeated(&mut self, slot: usize, _enemy: usize, err_bonus: f64) {
+        self.enemy_killed(slot, err_bonus)
+    }
     /// Absolute gauge distance, e.g. 10_000 = a whole action.
     fn advance_ally(&mut self, slot: usize, gauge: f64);
     /// Direct HP caps or drains bypass ordinary damage defenses.
@@ -336,6 +340,31 @@ impl StageBoard {
     }
     pub fn targetable(&self, i: usize) -> bool {
         self.b().enemies.get(i).is_some_and(|e| !e.dead())
+    }
+    /// Player-kit slows and control expire on the host's turn clock.
+    /// Stage haste, Break imprisonment and the remaining gauge are separate.
+    pub fn set_enemy_effects(&mut self, i: usize, speed: f64, confined: bool) {
+        if let Some(e) = self
+            .board
+            .as_mut()
+            .expect("outside callback")
+            .enemies
+            .get_mut(i)
+        {
+            if speed.is_finite() {
+                e.party_speed = speed;
+                e.party_confined = confined;
+            }
+        }
+    }
+    /// A positive fraction adds gauge distance. Current SPD is unchanged.
+    pub fn delay(&mut self, i: usize, fraction: f64) {
+        let b = self.board.as_mut().expect("outside callback");
+        if let Some(e) = b.enemies.get_mut(i) {
+            if fraction.is_finite() && !e.dead() {
+                e.gauge = (e.gauge + 10_000. * fraction).max(0.);
+            }
+        }
     }
     pub fn wave(&self) -> u8 {
         self.b().wave

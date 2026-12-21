@@ -115,6 +115,9 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         return Ok(json!({"verification":verification}));
     }
     let (s, used) = replay(cfg.clone(), seed, &path, true);
+    if s.moc.is_some() {
+        return Ok(s.moc_result(op, seed, &path, used, expanded, verification));
+    }
     let status = if s.cleared {
         "clear"
     } else if op == "replay" {
@@ -167,12 +170,16 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if cfg.max_av == 0. && path.is_empty() && !s.cleared {
         notes.push("No zero-time action remaining after the opening.");
     }
-    Ok(json!({
+    let mut result = json!({
         "status":status,"reason":reason,"seed":seed,"av":s.av,"waves":waves,
         "phase":s.phase,"hp":s.boss.hp,"max_hp":s.boss.max,"toughness":s.boss.tough,"targets":s.targets,
         "path":path,"executed":used,"expanded":expanded,"events":s.events,
         "verification":verification,"notes":notes,
-    }))
+    });
+    if let Some(i) = cfg.dimension {
+        result["active_dim_slot"] = json!(i);
+    }
+    Ok(result)
 }
 
 const MAX_SEED: u64 = 2147483647;
@@ -215,6 +222,9 @@ fn diagnose(cfg: Rc<Config>, path: &[RawAct], first: u64, count: u64) -> Value {
                 "An ally fell"
             } else if s.timed_out {
                 "AV limit reached"
+            } else if let Some(m) = s.moc.as_ref().filter(|m| !m.stop.is_empty()) {
+                example = m.stop.clone();
+                "Unsupported encounter branch"
             } else if s.halted {
                 "Action limit reached"
             } else if let Some((kind, slot, _)) = path.get(used) {
@@ -282,6 +292,9 @@ struct Candidate {
 }
 impl State {
     fn progress(&self) -> f64 {
+        if self.moc.is_some() {
+            return self.moc_progress();
+        }
         let phase = (self.phase - 1) as f64;
         let fields: f64 = self
             .adds
@@ -317,6 +330,13 @@ impl State {
             score -= self.gauge[i] / self.spd[i] * 0.016;
         }
         score - penalty * self.av
+    }
+    fn total_av(&self) -> f64 {
+        if self.moc.is_some() {
+            self.av + self.phase_change.unwrap_or(0.)
+        } else {
+            self.av
+        }
     }
 }
 
@@ -356,9 +376,11 @@ fn bucket(item: &Candidate, structural: bool) -> Bucket {
     Bucket {
         resource,
         action_ready,
-        phase: s.phase,
+        phase: s.board().map_or(s.phase, |b| b.wave() * 4 + b.phase()),
         slice: (s.av / 5.) as i32,
-        stacks: s.boss.stacks,
+        stacks: s
+            .board()
+            .map_or(s.boss.stacks, |b| b.live_targets().len() as u8),
         active: s.active.map(|t| (t.i, t.kind)),
         previous: (prev.0, prev.1),
         last,
@@ -409,11 +431,11 @@ impl Search {
         if s.halted {
             self.result.exhaustive = false;
         }
-        if s.wiped || s.av >= self.cap {
+        if s.wiped || s.total_av() >= self.cap {
             return false;
         }
         if s.cleared {
-            self.cap = s.av;
+            self.cap = s.total_av();
             self.result.path = path.to_vec();
             return false;
         }
@@ -441,7 +463,7 @@ impl Search {
             for mut parent in queue {
                 loop {
                     let state = &parent.state;
-                    if state.done() || state.av >= self.cap {
+                    if state.done() || state.total_av() >= self.cap {
                         break;
                     }
                     if parent.path.len() >= 512 {
@@ -500,7 +522,7 @@ impl Search {
                     }
                 }
             }
-            pool.retain(|c| c.state.av < self.cap);
+            pool.retain(|c| c.state.total_av() < self.cap);
             if pool.is_empty() {
                 return;
             }

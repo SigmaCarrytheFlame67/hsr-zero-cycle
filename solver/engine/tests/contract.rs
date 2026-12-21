@@ -47,9 +47,11 @@ fn opening_energy_and_small_percentage_inputs() {
 #[test]
 fn march_squad_cannot_activate_elation_thresholds_from_its_path() {
     let simulate = |planar: &str| {
-        run(json!({"op":"search","stage":"pompom","team":"nova","seed":1,
+        run(
+            json!({"op":"search","stage":"pompom","team":"nova","seed":1,
             "width":10,"max_av":300,"buff":"empire",
-            "units":[{"planar_id":planar},{},{"planar_id":planar},{}]}))
+            "units":[{"planar_id":planar},{},{"planar_id":planar},{}]}),
+        )
     };
     let baseline = simulate("mixed");
     assert!(!baseline["events"].as_array().unwrap().is_empty());
@@ -91,7 +93,7 @@ fn honest_team_and_stage_bounds() {
         json!({"op":"search","max_av":-1}),
         json!({"op":"search","forced":[4]}),
         json!({"op":"search","stage":"swarm-nightmare","nemesis":4}),
-        json!({"op":"search","stage":"lance-of-fury","team":"party"}),
+        json!({"op":"search","stage":"lance-of-fury","team":"unknown"}),
     ] {
         assert!(dispatch(&req).is_err(), "{req}")
     }

@@ -12,7 +12,7 @@ impl Battle<'_> {
         let e = &mut self.enemies[i];
         e.custom[FRENZY] = 1.;
         if e.flag == 4 && !e.broken() {
-            if e.debuffs[services::IMPRISON] != 0 {
+            if e.imprisoned() {
                 self.interrupt("Rebel's Aha interruption needs a pending control recovery");
                 return;
             }

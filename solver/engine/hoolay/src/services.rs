@@ -275,8 +275,13 @@ impl Battle<'_> {
     }
     pub fn enemy_speed(&self, i: usize) -> f64 {
         let e = &self.enemies[i];
-        (e.data.spd * (1. + e.speed_bonus + self.stage.rage_spd(self, i) + self.speed_mod(i)))
-            .max(1.)
+        (e.data.spd
+            * (1.
+                + e.speed_bonus
+                + e.party_speed
+                + self.stage.rage_spd(self, i)
+                + self.speed_mod(i)))
+        .max(1.)
     }
     pub fn direct_damage(&mut self, i: usize, damage: f64, actor: i32) {
         let t = &mut self.enemies[i];
@@ -315,7 +320,11 @@ impl Battle<'_> {
                 self.gain_energy(j, reward, 0.);
                 if self.is_external() {
                     let bonus = self.stage.ally_err_bonus(self, j);
-                    self.bridge.host.as_mut().unwrap().enemy_killed(j, bonus);
+                    self.bridge
+                        .host
+                        .as_mut()
+                        .unwrap()
+                        .enemy_defeated(j, i, bonus);
                     self.pull_party();
                 } else if self.config.e[T] >= 2 && self.ting.bene == Some(j) && !self.ting.e2[j] {
                     self.ting.e2[j] = true;

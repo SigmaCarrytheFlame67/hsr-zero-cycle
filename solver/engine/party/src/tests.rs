@@ -357,3 +357,214 @@ fn messenger_reads_live_speed_and_sacerdos_tracks_the_caster() {
     assert_eq!(s.spd[0], before);
     assert_eq!(s.mods(Query::panel(0)).cd, 0.);
 }
+
+#[test]
+fn exclusive_dimension_follows_slot_order_and_can_be_pinned() {
+    for ids in [
+        ["1004", "1509", "1014", "1303"],
+        ["1509", "1004", "1303", "1014"],
+    ] {
+        let mut req = request(ids);
+        req["op"] = json!("replay");
+        req["path"] = json!([]);
+        assert_eq!(dispatch(&req).unwrap()["active_dim_slot"], 0);
+        req["active_dim_slot"] = json!(1);
+        assert_eq!(dispatch(&req).unwrap()["active_dim_slot"], 1);
+        req["use_tech"] = json!([true, false, true, true]);
+        assert!(dispatch(&req).is_err());
+        req["active_dim_slot"] = json!(-1);
+        req["use_tech"] = json!([false, true, true, true]);
+        assert_eq!(dispatch(&req).unwrap()["active_dim_slot"], 1);
+        req["use_tech"] = json!([false, false, true, true]);
+        assert!(dispatch(&req).unwrap().get("active_dim_slot").is_none());
+    }
+    let mut req = request(FATE);
+    req["active_dim_slot"] = json!(0);
+    assert!(Config::new(&req).is_err());
+}
+
+#[test]
+fn saber_overflow_survives_payment_and_joint_follow_has_two_owners() {
+    let mut s = branch(["1014", "1509", "1303", "1217"]);
+    let cap = s.u(0).energy_cap;
+    s.energy(0, 0., cap * 2.);
+    assert_eq!(numbers(&s, 0)["overflow"], 120.);
+    assert_eq!(s.gauge[0], 0.);
+    s.role(0).ult(&mut s, 0, 0);
+    assert_eq!(numbers(&s, 0)["overflow"], 0.);
+    assert_eq!(s.energy[0], 125.);
+    assert_eq!(numbers(&s, 0)["enhanced"], true);
+    let mut choices = vec![];
+    s.role(0).actions(&s, 0, &mut choices);
+    assert_eq!(choices, [Act("basic", 0, -1)]);
+    let cap = s.p(1, 5, 4) as usize;
+    for _ in 1..cap {
+        s.emit(Event::Attack {
+            actor: 1,
+            targets: &[KING],
+            tag: "skill",
+            spent: false,
+        });
+    }
+    assert_eq!(numbers(&s, 1)["pending"], true);
+    assert_eq!(
+        s.q.abilities.iter().filter(|a| a.0 == "permission").count(),
+        1
+    );
+    s.role(1).resolve(&mut s, 1, "permission", -1);
+    assert_eq!(numbers(&s, 1)["pending"], false);
+    assert_eq!(numbers(&s, 1)["tally"], 0);
+    assert_eq!(numbers(&s, 0)["next"], 2.);
+    assert_eq!(s.energy[0], 245.);
+}
+
+#[test]
+fn ruan_mei_rebloom_extends_each_enemy_only_once_until_its_next_break() {
+    let mut s = branch(["1303", "1004", "1217", "1202"]);
+    s.role(0).ult(&mut s, 0, 0);
+    let attack = |s: &mut State| {
+        s.emit(Event::Attack {
+            actor: 2,
+            targets: &[KING, 1],
+            tag: "basic",
+            spent: false,
+        })
+    };
+    attack(&mut s);
+    assert!(s.has(KING, Debuff::Rebloom));
+    assert!(s.has(1, Debuff::Rebloom));
+    let mut delay = 0.;
+    s.emit(Event::BeforeRecovery {
+        target: KING,
+        delay: &mut delay,
+    });
+    assert!(delay > 0.);
+    assert!(!s.has(KING, Debuff::Rebloom));
+    assert!(s.has(1, Debuff::Rebloom));
+    attack(&mut s);
+    assert!(!s.has(KING, Debuff::Rebloom));
+    s.emit(Event::Break {
+        actor: 1,
+        target: KING,
+    });
+    attack(&mut s);
+    assert!(s.has(KING, Debuff::Rebloom));
+}
+
+#[test]
+fn welt_stacks_delays_once_per_target_per_attack_and_ticks_slow() {
+    let mut req = request(["1004", "1303", "1217", "1202"]);
+    req["use_tech"] = json!([false, false, false, false]);
+    let mut s = State::new(Config::new(&req).unwrap(), 1, false);
+    let start = s.boss.gauge;
+    assert_eq!(s.enemy_modifier(KING), 0.);
+    assert!(s.debuff(0, KING, Debuff::Weightless, 1, f64::INFINITY));
+    assert!(s.enemy_modifier(KING) < 0.);
+    for _ in 0..3 {
+        s.hit(2, KING, Hit::new("basic", 0., 0.));
+    }
+    assert_eq!(numbers(&s, 0)["stacks"][2], 1);
+    assert_eq!(s.boss.gauge, start + 400.);
+    s.finish(2, &[KING], "basic", false);
+    s.hit(2, KING, Hit::new("basic", 0., 0.));
+    assert_eq!(numbers(&s, 0)["stacks"][2], 2);
+    assert_eq!(s.boss.gauge, start + 800.);
+    s.enemy_end(KING);
+    assert_eq!(numbers(&s, 0)["delays"][KING], 0);
+    assert_eq!(s.enemy_modifier(KING), 0.);
+}
+
+fn peerage() -> State {
+    let mut s = branch(["1015", "1412", "1303", "1217"]);
+    for _ in 0..5 {
+        s.sp = 5;
+        s.role(1).act(&mut s, 1, Act("skill", 1, 0));
+    }
+    assert_eq!(numbers(&s, 1)["charge"], 6);
+    s.sp = 5;
+    s.energy[0] = 0.;
+    s.active = Some(Turn {
+        i: 0,
+        extra: false,
+        kind: "",
+    });
+    s
+}
+
+#[test]
+fn cerydra_copy_gives_one_archer_segment_and_only_one_resource_payment() {
+    let mut s = peerage();
+    s.step(Act("skill", 0, -10));
+    assert_eq!(s.sp, 3);
+    assert_eq!(s.energy[0], 30. * s.u(0).err);
+    assert_eq!(numbers(&s, 0)["casts"], 1);
+    assert_eq!(numbers(&s, 0)["turn_casts"], 2);
+    assert_eq!(numbers(&s, 1)["charge"], 0);
+    assert_eq!(s.active.unwrap().kind, "circuit");
+    assert!(!s.repeating);
+}
+
+#[test]
+fn cerydra_copy_ending_the_wave_prevents_original_cost() {
+    let mut s = peerage();
+    for add in &mut s.adds {
+        add.dead = true;
+    }
+    s.boss.hp = 1.;
+    s.step(Act("skill", 0, -10));
+    assert_eq!(s.phase, 2);
+    assert_eq!(s.sp, 5);
+    assert_eq!(s.energy[0], 0.);
+    assert_eq!(numbers(&s, 1)["charge"], 0);
+    assert!(!s.repeating);
+}
+
+#[test]
+fn seele_queues_auto_and_resurgence_as_actions_not_abilities() {
+    let mut s = branch(["1102", "1303", "1217", "1202"]);
+    s.adds[0].hp = 1.;
+    s.role(0).act(&mut s, 0, Act("skill", 0, -11));
+    assert_eq!(numbers(&s, 0)["nightshade"], 1);
+    assert_eq!(numbers(&s, 0)["pending"], true);
+    // The death fills Pommy first and opens the Ultimate input window.
+    assert!(s.q.actions.is_empty());
+    assert!(s.q.abilities.is_empty());
+    let after = s.q.after.iter().map(|a| a.0).collect::<Vec<_>>();
+    assert_eq!(after, ["pommy", "sheathed_blade", "resurgence"]);
+    s.q.close();
+    s.opening = 0;
+    let sp = s.sp;
+    s.settle();
+    assert_eq!(s.sp, sp);
+    assert_eq!(numbers(&s, 0)["ready"], false);
+    assert_eq!(numbers(&s, 0)["bonus"], true);
+    assert!(s
+        .active
+        .is_some_and(|turn| turn.i == 0 && turn.extra && turn.kind == "resurgence"));
+    assert!(!s.legal().iter().any(|a| a.0 == "ult"));
+}
+
+#[test]
+fn quantum_force_field_checks_element_before_true_damage() {
+    let mut s = branch(["1102", "1403", "1303", "1217"]);
+    s.phase = 2;
+    s.spawn_adds();
+    let t = s.adds.iter().position(|a| a.elem == Elem::Quantum).unwrap() + 1;
+    let before = s.enemy_hp(t);
+    let mark = Hit {
+        true_damage: Some(42.),
+        ..Hit::new("true", 0., 0.)
+    };
+    // Seele's mark keeps Quantum. Tribbie uses the explicit True element.
+    s.hit(0, t, mark);
+    assert_eq!(s.enemy_hp(t), before);
+    s.hit(
+        1,
+        t,
+        Hit {
+            elementless: true,
+            ..mark
+        },
+    );
+    assert_eq!(s.enemy_hp(t), before - 42.);
+}

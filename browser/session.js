@@ -146,12 +146,12 @@ async function init(){
   const response=await fetch("beta.json"+revision);
   if(!response.ok)throw new Error("Could not load the team catalog. Please reload the page.");
   db=await response.json();
-  ({parseShared,serializeSetup}=setupCodec(db,{stages,teamOptions,partner,panelOptions,setupFor,labels,gearModes,lockable,moa}));
+  ({parseShared,serializeSetup}=setupCodec(db,{stages,teamOptions,dimensionSlots,partner,panelOptions,setupFor,labels,gearModes,lockable,moa}));
   const qs=new URLSearchParams(location.search);
   const shared=new URLSearchParams(location.hash.slice(1)).get("setup");
   const stage=Object.hasOwn(stages,qs.get("stage"))?qs.get("stage"):"pompom";
   const team=Object.hasOwn(teamOptions(stage),qs.get("team"))?qs.get("team"):undefined;
-  config=defaults(stage,team);
+  config=team==="party"?starterSetup(db,stage,qs.get("example")):defaults(stage,team);
   if(shared){
     try{
       const parsed=parseShared(shared);

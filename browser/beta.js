@@ -18,7 +18,7 @@ const toggle = (id, label, on, disabled=false) =>
 const range = (start,end,prefix="") => Object.fromEntries(Array.from({length:end-start+1},(_,i)=>[i+start,prefix+(i+start)]));
 const portrait = u => `<img class="portrait" alt="" width="42" height="42" src="icons/${u.char_id}.png">`;
 const nameOf = u => u.name || db.names[u.char_id];
-const shortName = n => n.replace("Silver Wolf LV.999","Silver Wolf").replace("Himeko • Nova","Himeko Nova").replace("Aeon ★ Aha","Aha").replace("Aventurine • Waveflair","Waveflair").replace("Robin • Summeretto","Summeretto");
+const shortName = n => n.replace("Silver Wolf LV.999","Silver Wolf").replace("Himeko • Nova","Himeko Nova").replace("Aeon ★ Aha","Aha").replace("Aventurine • Waveflair","Waveflair").replace("Robin • Summeretto","Summeretto").replace("Dan Heng • Imbibitor Lunae","Imbibitor Lunae");
 const slotNames = () => config.job.units.map(nameOf);
 let db, config, worker, last, viewing, editorSlot, busy=false, dirty=false, allEvents=false, toastTimeout;
 let lastMoc = "hoolay";
@@ -26,7 +26,12 @@ let lastMoc = "hoolay";
 const defaults=(stage,team,gear)=>setupFor(db,stage,team,gear);
 
 function renderTeam() {
-  $("party-help").hidden=config.job.team!=="party";
+  const hint=$("party-help");
+  hint.hidden=config.job.team!=="party";
+  if(!hint.hidden){
+    const high=config.job.units.filter(u=>u.eidolon===6).length;
+    hint.textContent=(high?"This example uses "+high+" E6 character"+(high===1?"":"s")+". ":"")+"Open a slot to change characters. Choosing a teammate swaps their positions.";
+  }
   $("party").innerHTML=config.job.units.map((u,i)=>`
     <button type="button" data-edit="${i}" class="member" title="Edit ${escapeText(nameOf(u))}’s build">
       ${portrait(u)}
@@ -46,6 +51,10 @@ function renderForm() {
     [1037,1036].map(r=>`<optgroup label="4.7 · Rotation ${r}">${list(Object.fromEntries(Object.entries(stages).filter(([,s])=>s.rotation===r).map(([k,s])=>[k,s.label])),j.stage)}</optgroup>`).join("");
   $("stage").disabled=as;
   $("team-select").innerHTML=field("team","Team preset",teamOptions(j.stage),j.team);
+  if(j.team==="party"){
+    const options=Object.fromEntries(Object.entries(startingTeams).map(([id,[name]])=>[id,name]));
+    $("team-select").insertAdjacentHTML("beforeend",field("party-example","Load a sample lineup",{"":"Choose a lineup…",...options},""));
+  }
   renderGear();
   renderTeam();
   const asGoals={zero:"Strict 0 AV",fast:"Lowest AV",repeat:"Most repeatable"};
@@ -71,14 +80,21 @@ function renderForm() {
   if(j.team!==moa){
     if(as)settings+=field("opening","First enemy hit",pinOptions,j.forced[0]??"");
     settings+=field("tech_starter","Initiator",targetList,j.tech_starter);
+    if(j.team==="party"){
+      const choices=dimensionSlots(db,j);
+      if(choices.length){
+        const enabled=Object.fromEntries(choices.map(i=>[i,targetList[i]]));
+        settings+=field("active_dim_slot","Active Dimension",{"-1":"Auto · "+targetList[choices[0]],...enabled},j.active_dim_slot);
+      }
+    }
     if(j.team==="waveflair")settings+=field("active_dim_slot","Active Dimension",{2:"The Dahlia",3:"Aeon ★ Aha"},j.active_dim_slot);
     settings+=`<h4>Techniques</h4><div class="pair">${names.map((n,i)=>toggle("tech"+i,shortName(n),j.use_tech[i])).join("")}</div>`;
     settings+='<h4>Global passives</h4>';
     const hasAha=j.units.some(u=>u.char_id==="1511");
     const hasSw=j.team==="silver-wolf";
     settings+=toggle("global_castorice","Castorice",j.global_castorice);
-    if(j.team==="party")settings+='<p class="hint">Silver Wolf and Aha have no party effect in this encounter for these eight characters.</p>';
-    const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team);
+    if(j.team==="party"&&as)settings+='<p class="hint">Silver Wolf and Aha have no modeled effect with these characters on this stage.</p>';
+    const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team)||(!as&&j.team==="party");
     if(supportsGlobals)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
     if(supportsGlobals||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
     if (!hasAha&&j.global_aha&&supportsGlobals) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
@@ -117,6 +133,11 @@ function changeSetting(e) {
   if(!el.validity?.valid) return;
   const value=el.type==="checkbox"?el.checked:el.value;
   if(id==="team")return setPreset(j.stage,value);
+  if(id==="party-example"&&value){
+    config=starterSetup(db,j.stage,value);
+    if(last)changed();
+    renderForm();return search(false);
+  }
   if(id==="stage")return openSide(value);
   if(id==="gear")return setPreset(j.stage,moa,value);
   if(id==="gear-mode") {
@@ -136,7 +157,14 @@ function changeSetting(e) {
     }
     renderForm();
   }else if(id==="opening") j.forced=value===""?[]:[Number(value)];
-  else if(/^tech\d$/.test(id)) j.use_tech[Number(id.slice(-1))]=value;
+  else if(/^tech\d$/.test(id)){
+    const slot=Number(id.slice(-1));
+    j.use_tech[slot]=value;
+    if(j.team==="party"&&db.party.dimension_ids.includes(j.units[slot].char_id)){
+      if(j.active_dim_slot===slot&&!value)j.active_dim_slot=-1;
+      renderForm();
+    }
+  }
   else if(["first","attempts","trials"].includes(id)) config[id]=Number(value);
   else if(id==="buff") j.buff=value;
   else if(el.type==="checkbox"||["max_av","width","tech_starter","nemesis","active_dim_slot","global_aha_base_spd","elite_energy"].includes(id)){

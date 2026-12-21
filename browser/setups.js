@@ -3,7 +3,7 @@
 // Keep links declarative. Only fields which can be edited on the page
 // may override the catalog, and decoded jobs are validated before use.
 function setupCodec(db,profiles) {
-  const {stages,teamOptions,partner,panelOptions,setupFor,labels,gearModes,lockable,moa}=profiles;
+  const {stages,teamOptions,dimensionSlots,partner,panelOptions,setupFor,labels,gearModes,lockable,moa}=profiles;
   const defaults=(stage,team,gear)=>setupFor(db,stage,team,gear);
 
   // Link only edited setup fields. Preset data stays in the versioned catalog.
@@ -99,6 +99,7 @@ function setupCodec(db,profiles) {
       bounded(j.tech_starter,0,3);
       options(j.global_aha_base_spd,[94,106,108,110,112,114]);
       if(j.team==="waveflair")options(j.active_dim_slot,[2,3]);
+      if(j.team==="party")options(j.active_dim_slot,[-1,...dimensionSlots(db,j)]);
       bounded(c.gear.max_subs,0,54);
       options(c.gear.initial_substats,[3,4]);
       bounded(c.gear.speed_tier,-1,2);

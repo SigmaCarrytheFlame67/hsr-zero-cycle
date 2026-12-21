@@ -77,6 +77,9 @@ pub struct Enemy {
     pub damage_scale: f64,
     pub vulnerability: f64,
     pub speed_bonus: f64,
+    /// Held apart from encounter haste so phase scripts can clear either.
+    pub(crate) party_speed: f64,
+    pub(crate) party_confined: bool,
     pub locked: bool,
     pub(crate) debuffs: [u8; 5],
 }
@@ -99,12 +102,17 @@ impl Enemy {
             damage_scale: 1.,
             vulnerability: 0.,
             speed_bonus: 0.,
+            party_speed: 0.,
+            party_confined: false,
             locked: false,
             debuffs: [0; 5],
         }
     }
     pub fn dead(&self) -> bool {
         self.hp <= 0.
+    }
+    pub(crate) fn imprisoned(&self) -> bool {
+        self.party_confined || self.debuffs[crate::services::IMPRISON] != 0
     }
     pub fn broken(&self) -> bool {
         self.toughness <= 1e-7

@@ -12,9 +12,15 @@ pub(crate) enum Debuff {
     Horror,
     Quantum,
     Rin,
+    Rebloom,
+    Gravity,
+    Imprison,
+    Slow,
+    Weightless,
+    Butterfly,
 }
 impl Debuff {
-    pub const COUNT: usize = 7;
+    pub const COUNT: usize = 13;
 }
 
 #[derive(Default)]
@@ -38,6 +44,7 @@ pub(crate) struct Mods {
     pub dr: f64,
     pub aggro: f64,
     pub ehr: f64,
+    pub be: f64,
     pub energy_regen: f64,
     pub wbe: f64,
     pub ignore_weakness: bool,
@@ -74,6 +81,11 @@ pub(crate) struct Hit {
     pub pen: f64,
     pub elem: Option<Elem>,
     pub true_damage: Option<f64>,
+    pub elementless: bool,
+    pub flat: Option<f64>,
+    pub force_crit: bool,
+    pub crit: f64,
+    pub cd: f64,
 }
 impl Hit {
     pub fn new(tag: &'static str, coef: f64, tough: f64) -> Self {
@@ -91,7 +103,9 @@ fn def_mult(ignore: f64) -> f64 {
 }
 impl State {
     pub(super) fn has(&self, t: usize, debuff: Debuff) -> bool {
-        self.debuffs[t][debuff as usize] != 0
+        self.debuffs
+            .get(t)
+            .is_some_and(|row| row[debuff as usize] != 0)
     }
     pub(super) fn debuff(
         &mut self,
@@ -101,17 +115,28 @@ impl State {
         turns: u16,
         chance: f64,
     ) -> bool {
-        if t != KING && !self.alive(t) {
+        if (self.moc.is_some() || t != KING) && !self.alive(t) {
             return false;
         }
         let ehr = self.u(i).ehr + self.mods(Query::panel(i)).ehr;
-        let resist = if t == KING { 0.4 } else { 0.3 };
-        let p = chance * (1. + ehr) * (1. - resist);
+        let resist = self.board().map_or(if t == KING { 0.4 } else { 0.3 }, |b| {
+            b.enemies()[t].data.effect_res
+        });
+        let control = matches!(key, Debuff::Gravity | Debuff::Imprison);
+        let confine_res = if control {
+            self.board().map_or(0., |b| b.enemies()[t].data.confine_res)
+        } else {
+            0.
+        };
+        let p = chance * (1. + ehr) * (1. - resist) * (1. - confine_res);
         if p < 1. && self.rng.random() >= p {
             return false;
         }
         let ttl = &mut self.debuffs[t][key as usize];
         *ttl = turns.max(*ttl);
+        if self.moc.is_some() && (control || matches!(key, Debuff::Slow | Debuff::Weightless)) {
+            self.sync_enemy_effects(t);
+        }
         self.emit(Event::Debuff {
             actor: i,
             target: t,
@@ -128,7 +153,37 @@ impl State {
             }
         }
     }
+    pub(super) fn delay(&mut self, t: usize, fraction: f64) {
+        if let Some(m) = self.moc.as_mut() {
+            m.board
+                .as_mut()
+                .expect("outside board callback")
+                .delay(t, fraction);
+            return;
+        }
+        let distance = if t == KING {
+            &mut self.boss.gauge
+        } else {
+            &mut self.adds[t - 1].gauge
+        };
+        *distance = (*distance + 10000. * fraction).max(0.);
+    }
+    pub(super) fn enemy_modifier(&self, t: usize) -> f64 {
+        SLOTS.map(|i| self.role(i).enemy_speed(self, i, t)).sum()
+    }
+    pub(super) fn current_be(&self, i: usize) -> f64 {
+        self.u(i).be
+            + self.mods(Query::panel(i)).be
+            + self.board().map_or(0., |b| b.break_effect_bonus(i))
+    }
     pub(super) fn weak(&self, t: usize, e: Elem) -> bool {
+        if let Some(b) = self.board() {
+            return b
+                .enemies()
+                .get(t)
+                .is_some_and(|enemy| enemy.data.weak.contains(&e.moc_element()))
+                || (e == Elem::Quantum && self.has(t, Debuff::Quantum));
+        }
         (t == KING && e.weak())
             || (t != KING && self.adds[t - 1].disheartened && self.adds[t - 1].elem == e)
             || (e == Elem::Quantum && self.has(t, Debuff::Quantum))
@@ -139,6 +194,9 @@ impl State {
             if *ttl != u16::MAX {
                 *ttl = ttl.saturating_sub(1);
             }
+        }
+        if self.moc.is_some() {
+            self.sync_enemy_effects(t);
         }
     }
     pub(super) fn mods(&self, q: Query) -> Mods {
@@ -158,6 +216,11 @@ impl State {
             }
         }
         self.gear_mods(q, &mut mods);
+        if let Some(b) = self.board() {
+            mods.atk += b.ally_atk_ratio(q.actor);
+            mods.spd += b.ally_speed_ratio(q.actor);
+            mods.dmg += b.ally_dmg_bonus(q.actor);
+        }
         mods
     }
     pub(super) fn heal(&mut self, source: usize, j: usize, mut amount: f64) {
@@ -170,7 +233,8 @@ impl State {
         }
         amount *= (1. + self.mods(Query::panel(j)).heal_taken).max(0.);
         let old = self.hp[j];
-        self.hp[j] = self.max_hp[j].min(self.hp[j] + amount);
+        let cap = self.max_hp[j] * self.board().map_or(1., |b| b.ally_hp_limit(j));
+        self.hp[j] = cap.max(old).min(self.hp[j] + amount);
         let actual = self.hp[j] - old;
         if actual != 0. {
             if self.cfg.castorice {
@@ -201,7 +265,8 @@ impl State {
                 0.
             };
         }
-        let mut cd = u.cd + 0.3 + u.cone.cd_bonus + self.cfg.lc_cd;
+        let mut cd =
+            u.cd + if self.moc.is_some() { 0. } else { 0.3 } + u.cone.cd_bonus + self.cfg.lc_cd;
         cd += self.cfg.keel;
         if self.converging && self.cfg.city {
             cd += 0.12;
@@ -210,6 +275,10 @@ impl State {
     }
     pub(super) fn hit(&mut self, i: usize, t: usize, h: Hit) {
         if !self.alive(t) {
+            return;
+        }
+        if self.moc.is_some() {
+            self.moc_hit(i, t, h);
             return;
         }
         let elem = h.elem.unwrap_or(self.u(i).elem);
@@ -227,7 +296,7 @@ impl State {
             )
         } else {
             let a = &self.adds[t - 1];
-            if a.field && a.elem == elem && h.true_damage.is_none() {
+            if a.field && a.elem == elem && !h.elementless {
                 return;
             }
             let res = if a.elem != elem {
@@ -251,6 +320,9 @@ impl State {
             reading: 0,
         });
         m.pen += h.pen;
+        m.crit += h.crit;
+        m.cd += h.cd;
+        m.force_crit |= h.force_crit;
         self.emit(Event::BeforeHit {
             actor: i,
             target: t,
@@ -283,7 +355,13 @@ impl State {
                 0.
             };
         boost += m.dmg;
-        let base = if h.hp {
+        if h.tag == "break" {
+            boost = 0.;
+        }
+        let base = if let Some(fixed) = h.flat {
+            m.flat += fixed;
+            0.
+        } else if h.hp {
             self.max_hp[i]
         } else {
             u.atk
@@ -335,7 +413,9 @@ impl State {
         if targets.is_empty() {
             return;
         }
-        self.tally(targets, false, 0);
+        if self.moc.is_none() {
+            self.tally(targets, false, 0);
+        }
         self.emit(Event::Attack {
             actor: i,
             targets,
@@ -343,6 +423,9 @@ impl State {
             spent,
         });
         self.settle_kills();
+        if self.moc.is_some() {
+            self.on_board(|b| b.after_attack(i, targets, tag));
+        }
     }
     pub(super) fn basic_resources(&mut self, i: usize, energy: f64, gain: i32) {
         if gain != 0 {
@@ -369,6 +452,59 @@ impl State {
             }
             self.finish(i, &[t], "basic", false);
         }
+    }
+    /// Return the locked targets. The outer ability owns Energy and finish.
+    pub(super) fn split_blast(
+        &mut self,
+        i: usize,
+        arg: i32,
+        center: f64,
+        sides: f64,
+        parts: &[f64],
+    ) -> Vec<usize> {
+        let targets = self.blast(arg);
+        for &part in parts {
+            for (j, &t) in targets.iter().enumerate() {
+                let (coef, tough) = if j == 0 { (center, 20.) } else { (sides, 10.) };
+                self.hit(i, t, Hit::new("skill", part * coef, part * tough));
+            }
+        }
+        targets
+    }
+    pub(super) fn split_aoe(&mut self, i: usize, hit: Hit, parts: &[f64]) -> Vec<usize> {
+        let targets = self.live();
+        for &part in parts {
+            for &t in &targets {
+                self.hit(
+                    i,
+                    t,
+                    Hit {
+                        coef: part * hit.coef,
+                        tough: part * hit.tough,
+                        ..hit
+                    },
+                );
+            }
+        }
+        targets
+    }
+    /// Both Fate Destruction Ultimates lock an AoE attack, then reselect
+    /// each bounce from enemies with positive HP, even on the first bar.
+    pub(super) fn ult_bounces(&mut self, i: usize, bounce: f64, tough: f64) {
+        let targets = self.split_aoe(i, Hit::new("ult", self.p(i, 3, 0), 40.), &[1.]);
+        for _ in 0..self.p(i, 3, 2) as usize {
+            let live = self
+                .live()
+                .into_iter()
+                .filter(|&t| self.living(t))
+                .collect::<Vec<_>>();
+            if live.is_empty() {
+                break;
+            }
+            let t = self.rng.choice(&live);
+            self.hit(i, t, Hit::new("ult", bounce, tough));
+        }
+        self.finish(i, &targets, "ult", false);
     }
     pub(super) fn aoe(&mut self, i: usize, hit: Hit) {
         let live = self.live();
