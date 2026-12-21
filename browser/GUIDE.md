@@ -118,6 +118,26 @@ Try [Silver Wolf with Sparxie](https://sigmacarrytheflame67.github.io/hsr-zero-c
 
 [The Evanescia team](../solver/engine/pompom/MOC.md) deals full Elation damage to Yabuli’s barrier. Ordinary damage is reduced there. The Himeko Nova team can fall short of the second bar. The shield, enemy AI and several action priorities remain experimental. Share copies both setups when there’s a valid pair. On a shared link, press the other side’s Run button to search it too.
 
+### Test a rare E0 clear
+
+Open [Hoolay with an ATK rope](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&example=e0). Silver Wolf LV.999, Yao Guang, Sparxie and Pearl are all E0 with four different four-star Light Cones at S5. Each has 35 useful rolls. This example covers 12-1 only.
+
+1. Under **RNG & replay**, click **Save as plan A**.
+2. Edit Sparxie. Under **Main stats**, set **Rope** to **Energy Regen**. Select **Apply build** and run the search again. The [Energy Regen setup](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&example=e0-err) also works as a standalone example. Keep the original tab open for the comparison.
+3. In **Compare two plans**, choose **Compare 500 seeds** and **Expand to 10,000**. On seeds 62,145–72,144, A won 8 times and B won 22 times. They shared no winning seed.
+4. Open **View A** or **View B** for the same seed. Seed 63,340 worked only with A. Seed 62,203 worked only with B.
+
+The first search picked seed 14 and finished at 142.857 and 148.356 AV. The second picked seed 11 and finished at 142.857 and 149.260 AV. A separate [worker test](check-four-star.cjs) kept the original inputs after changing the rope. That combination won only twice in the same 10,000 replays. The new plan matters here. A opens with Yao Guang Skill, Pearl Enhanced Basic and Silver Wolf Skill. B opens with Yao Guang Basic, Pearl Skill and Yao Guang Ultimate.
+
+We then fixed both plans and tested a separate 100,000 seeds from 400,001 to 500,000. Each cell below counts wins on the same seed numbers. Read across a row to see what happens when you change the inputs and keep the gear.
+
+| Sparxie’s rope | Follow A | Follow B |
+|---|---:|---:|
+| ATK | 90 | 1 |
+| Energy Regen | 10 | 215 |
+
+The most common first failure on A was insufficient Energy for Sparxie’s Ultimate at input 12, with 4,216 failures in this group. A sample stopped at 150/160. On B, 7,452 trials stopped at Yao Guang’s Ultimate at input 3, with a sample at 177.108/180. These counts include the first failure on each seed only. They estimate strict playback in this model and do not measure what an adapting player can do.
+
 ### Clear both rotations with one roster
 
 Open [Hoolay + Yabuli](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&example=fourstar) or [Swarm Nightmare + Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare&example=fourstar). From any Floor 12 result, **Compare Floor 12 teams → Try four-star cones** replaces both sides with the example. Give the two searches a few seconds. **View 12-2** switches to the second team's steps and relics. The **Try** button with the other two boss names searches the next rotation with the same eight builds.

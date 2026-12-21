@@ -190,6 +190,10 @@ async function init(){
   const sample=!shared&&!team&&stages[stage].other&&qs.get("example")==="fourstar";
   config=sample?fourStarFloor(db,stage).find(c=>c.job.stage===stage):
     team==="party"?starterSetup(db,stage,qs.get("example")):defaults(stage,team);
+  const example=qs.get("example");
+  if(!shared&&stage==="hoolay"&&(!team||team==="silver-wolf")&&["e0","e0-err"].includes(example)){
+    config=e0Hoolay(db,example==="e0-err");
+  }
   if(stage==="yabuli"&&config.job.team==="evanescia"&&qs.get("example")==="pace"){
     config.gear.mode="pace";config.goal="first";
   }

@@ -51,5 +51,27 @@ module.exports=function checkFourStar(run,db){
     }
   }
   assert.equal(seen.size,2);
+  // A rare success is still a valid plan. Keep this example reproducible even
+  // when screening sees only one winning seed in its 128 trials.
+  const rare=[false,true].map(energy=>{
+    const c=profiles.e0Hoolay(db,energy);
+    assert.deepEqual(codec.parseShared(codec.serializeSetup(c)),c);
+    assert(c.job.units.every(u=>u.eidolon===0&&u.superimposition===5&&cones[u.cone_id].rarity===4));
+    assert.equal(new Set(c.job.units.map(u=>u.cone_id)).size,4);
+    const {job,result,builds}=plan({task:"plan",...c});
+    assert.equal(result.status,"clear");
+    assert(result.waves.length===2&&result.waves.every(av=>av<150));
+    assert(builds.every(b=>b.useful<=35));
+    assert.equal(builds[2].pieces[5].main_key,energy?"SPRatioBase":"AttackAddedRatio");
+    assert.equal(plan({task:"replay",job,path:result.path,seed:job.seed}).status,"clear");
+    return {job,path:result.path,next:result.verification.first+result.verification.count};
+  });
+  const [a,b]=rare;
+  assert.notDeepEqual(a.path,b.path);
+  const pair=plan({task:"paired",a,b,count:10000});
+  assert.deepEqual([pair.first,pair.a.length,pair.b.length],[62145,8,22]);
+  const fixed=plan({task:"verify",job:b.job,path:a.path,first:pair.first,count:pair.count});
+  assert.equal(fixed.clears,2);
+  console.log("E0 Hoolay · 8 ATK · 2 same path after swapping rope · 22 replanned");
   console.log("Floor 12 · two rotations · same eight builds · 48 relics · four-star cones");
 };

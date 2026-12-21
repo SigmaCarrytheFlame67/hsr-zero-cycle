@@ -190,6 +190,22 @@ function starterSetup(db,stage,id){
   }
   return c;
 }
+// Compare a single main stat change with a new search on each side of it.
+function e0Hoolay(db,energy=false){
+  const c=setupFor(db,"hoolay","silver-wolf");
+  const cones=["21065","21066","21064","22007"];
+  c.job.units.forEach((u,i)=>Object.assign(u,{eidolon:0,cone_id:cones[i],superimposition:5}));
+  const [wolf,,sparxie,pearl]=c.job.units;
+  Object.assign(wolf,{cr:95,cd:222,relic_mains:{feet:"spd",rope:"atk"}});
+  Object.assign(sparxie,{cr:95,cd:189});
+  if(energy)sparxie.relic_mains={rope:"err"};
+  Object.assign(pearl,{cr:72,cd:167,relic_mains:{feet:"spd",body:"cr",sphere:"atk",rope:"err"}});
+  Object.assign(c.gear,{mode:"target",max_subs:35});
+  c.job.width=14;
+  c.attempts=16;
+  return c;
+}
+
 // Both rotations use this one roster with identical investment, panel
 // targets and main locks. Never include a path or preselected winning seed.
 function fourStarFloor(db,stage){
@@ -267,4 +283,4 @@ function compatiblePairs(stage,records){
   // Fresh replay rates are displayed only. They never choose a pair.
   return results.sort((a,b)=>b.score-a.score||b.sum-a.sum||a.cost-b.cost||a.worst-b.worst);
 }
-if(typeof module==="object")module.exports={fourStarFloor,keepSets,setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
+if(typeof module==="object")module.exports={e0Hoolay,fourStarFloor,keepSets,setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
