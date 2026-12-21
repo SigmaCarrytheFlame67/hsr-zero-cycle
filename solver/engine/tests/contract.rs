@@ -75,7 +75,7 @@ fn honest_team_and_stage_bounds() {
         json!({"op":"search","max_av":-1}),
         json!({"op":"search","forced":[4]}),
         json!({"op":"search","stage":"swarm-nightmare","nemesis":4}),
-        json!({"op":"search","stage":"lance-of-fury","team":"silver-wolf"}),
+        json!({"op":"search","stage":"lance-of-fury","team":"party"}),
     ] {
         assert!(dispatch(&req).is_err(), "{req}")
     }

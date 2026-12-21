@@ -119,7 +119,8 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if !matches!(op, "search" | "replay" | "verify" | "diagnose") {
         return Err("Unknown team operation".into());
     }
-    let width: usize = parse(req, "width", 48)?;
+    let moc = cfg.stage.is_some();
+    let width: usize = parse(req, "width", if moc { 10 } else { 48 })?;
     if !(1..=256).contains(&width) {
         return Err("Choose a beam width from 1 to 256".into());
     }
@@ -157,11 +158,13 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         return Ok(diagnose(cfg, &path, first, count));
     }
     let mut wins = Vec::new();
-    let mut openings = [0u64; 4];
-    let mut by_opening = [0u64; 4];
+    let nslots = if cfg.team == Team::Waveflair { 5 } else { 4 };
+    let mut openings = vec![0u64; nslots];
+    let mut by_opening = vec![0u64; nslots];
     for test in first..first + count {
         let (trial, _) = replay(cfg.clone(), test, &path, false);
-        if let Some(slot) = trial.first_hit {
+        if let Some(i) = trial.first_hit {
+            let slot = if i == 11 { BIRD } else { i };
             openings[slot] += 1;
             if trial.cleared {
                 by_opening[slot] += 1;
@@ -170,6 +173,10 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         if trial.cleared {
             wins.push(test);
         }
+    }
+    if !moc && openings.get(BIRD) == Some(&0) {
+        openings.pop();
+        by_opening.pop();
     }
     let verification = json!({"first":first,"count":count,"wins":wins,"clears":wins.len(),
                               "openings":openings,"by_opening":by_opening});
@@ -186,13 +193,19 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     } else {
         "incomplete"
     };
-    let reason = if s.cleared {
+    let reason = if s.cleared && moc {
+        "Both waves cleared before 150 AV apiece.".to_string()
+    } else if s.cleared {
         "Both King Pom-Pom phases cleared within the AV budget.".to_string()
     } else if op == "replay" {
         if s.wiped {
             "An ally was defeated.".into()
         } else if s.halted {
-            "The automatic action limit was reached.".into()
+            s.board()
+                .map(|b| b.stop())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("The automatic action limit was reached.")
+                .to_string()
         } else if s.timed_out {
             "The next action is beyond the AV budget.".into()
         } else if let Some(a) = path.get(used) {
@@ -232,7 +245,9 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         notes.push("Experimental Starblazer model. One field tally per uninterrupted Ultimate, including all beams and pulses.");
     }
     if !cfg.all_targets && !s.wave() {
-        notes.push(if s.sw() {
+        notes.push(if s.sw() && moc {
+            "Quick search checks one Farming click and the maximum. Other timings can change the result."
+        } else if s.sw() {
             "Quick search uses a reduced set of enemy targets and Farming click counts."
         } else {
             "Quick search uses automatic Pulse timing."
@@ -241,8 +256,47 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if cfg.forced.iter().any(|i| i.is_some()) {
         notes.push("Forced hit choices also apply to verification trials.");
     }
-    if s.is_nova() && cfg.buff != Buff::Banana {
+    if s.is_nova() && !moc && cfg.buff != Buff::Banana {
         notes.push("This team has no Elation Skills. Banana adds Punchline and strengthens Skills and Ultimates.");
+    }
+    if let Some(b) = s.board() {
+        let stage = req["stage"].as_str().unwrap();
+        let waves = if let Some(a) = s.moc.as_ref().unwrap().first_av {
+            json!([a, s.av])
+        } else {
+            json!([s.av])
+        };
+        notes.push(
+            "Experimental MoC. Both waves must finish before 150 AV with all four allies alive.",
+        );
+        notes.push(if b.pl_per_ult() > 0 {
+            "Memory Turbulence grants 5 Punchlines per Ultimate."
+        } else {
+            "Memory Turbulence grants 50% Basic ATK damage."
+        });
+        let detail = match stage {
+            "swarm-nightmare" => format!(
+                "Choose {} for Nemesis. Gene Duplication and Sting timing are estimates.",
+                s.u(req["nemesis"].as_u64().unwrap_or(0) as usize).name
+            ),
+            "yabuli" => {
+                "Hits absorbed by Yabuli's barrier do not add to recorded True damage.".to_string()
+            }
+            "lance-of-fury" => {
+                "Target Nikador. War Armor and Conquered timing are estimates.".to_string()
+            }
+            _ => "Moon Rage can stop unsupported branches.".to_string(),
+        };
+        notes.push(&detail);
+        let out = json!({
+            "status":status,"reason":reason,"seed":seed,"av":s.av,
+            "encounter":hsr_stages::encounter_for_party(stage),"wave":b.wave(),"waves":waves,
+            "phase":b.phase(),"hp":b.enemy_hp(),"enemy_hp":b.enemy_hp(),"barrier":b.barrier(),
+            "remaining":b.remaining(),"toughness":b.enemies()[0].toughness,"targets":s.targets,
+            "path":path,"executed":used,"used":used,"expanded":expanded,"events":s.events,
+            "verification":verification,"notes":notes,
+        });
+        return Ok(out);
     }
     Ok(json!({
         "status":status,"reason":reason,"seed":seed,"av":s.av,"waves":waves,
@@ -359,6 +413,10 @@ struct Candidate {
 }
 impl State {
     fn progress(&self) -> f64 {
+        if let Some(b) = self.board() {
+            return (b.wave() as f64 - 1.) * 10. + (b.phase() as f64 - 1.) * 1.5
+                - b.remaining() * 1e-6;
+        }
         let phase = (self.phase - 1) as f64;
         let fields: f64 = self
             .adds
@@ -439,6 +497,11 @@ impl State {
                 + n.charge as f64 * 0.1
                 - ally_av * 0.018
         };
+        if self.moc.is_some() {
+            let urgency = if penalty < 1. { 0.006 } else { 0.025 };
+            return self.progress() + 0.31 * (economy + kit) + 0.07 * self.sp as f64
+                - urgency * self.av;
+        }
         self.progress() + economy + kit - penalty * self.av
     }
 }
@@ -501,7 +564,7 @@ fn bucket(item: &Candidate, structural: bool) -> Bucket {
         action_ready,
         phase: s.phase,
         slice: (s.av / 5.) as i32,
-        stacks: s.boss.stacks,
+        stacks: s.board().map_or(s.boss.stacks, |b| b.wave()),
         active: s.active.map(|t| (t.i, t.kind)),
         previous: (prev.0, prev.1),
         last,
@@ -556,7 +619,7 @@ impl Search {
             return false;
         }
         if s.cleared {
-            self.cap = s.av;
+            self.cap = if s.moc.is_some() { 0. } else { s.av };
             self.result.path = path.to_vec();
             return false;
         }
@@ -686,6 +749,9 @@ fn plan(cfg: Rc<Config>, seed: u64, width: usize) -> ResultPath {
             exhaustive: !initial.halted,
         },
     };
+    if initial.moc.is_some() && initial.cleared {
+        return engine.result;
+    }
     engine.pass(initial.clone(), Pass::Clock);
     if !engine.result.exhaustive && engine.cap > 0. && engine.result.expanded < MAX_NODES {
         engine.pass(initial, Pass::Commands);

@@ -208,17 +208,24 @@ impl State {
         if self.eid(PE) >= 4 {
             coef *= 1. + self.u(PE).rank(4, 0);
         }
-        let mut seen = 0u8;
-        for &t in targets {
-            if seen & (1 << t) != 0 || !self.alive(t) {
+        let mut hit = false;
+        for (pos, &t) in targets.iter().enumerate() {
+            if targets[..pos].contains(&t) || !self.alive(t) {
                 continue;
             }
-            seen |= 1 << t;
+            hit = true;
             self.hit(i, t, Hit::joy("elation", coef, 0., self.cb(i)));
         }
-        seen != 0
+        hit
     }
     pub(super) fn pearl_act(&mut self, a: Act) {
+        if self.moc.is_some() && matches!(a.0, "skill" | "eba") {
+            self.on_board(|turn| {
+                for j in SLOTS {
+                    turn.cleanse(j);
+                }
+            });
+        }
         if a.0 == "skill" {
             self.spend(PE, -1, false);
             self.add_cb(PE, self.p(PE, 2, 0), false);

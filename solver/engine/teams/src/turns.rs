@@ -12,11 +12,12 @@ enum Next {
     Countdown,
     King,
     Ranger(usize),
+    Stage(hsr_stages::BoardClock),
 }
 
 impl State {
     pub(super) fn ult_ready(&self, i: usize) -> bool {
-        if self.cleared || self.wiped {
+        if self.cleared || self.wiped || !self.can_act(i) {
             return false;
         }
         if self.sw() && i == SW {
@@ -69,7 +70,7 @@ impl State {
             } else if i == PE {
                 choices.extend(
                     SLOTS
-                        .filter(|&j| j != PE && self.hp[j] > 0.)
+                        .filter(|&j| j != PE && self.hp[j] > 0. && self.can_act(j))
                         .map(|j| Act::new("ult", PE, j as i32)),
                 );
             } else {
@@ -106,6 +107,13 @@ impl State {
     fn start_turn(&mut self, turn: Turn) {
         let i = turn.i;
         self.active = Some(turn);
+        if self.moc.is_some() {
+            self.on_board(|t| t.on_player_turn_start(i, turn.extra));
+            self.refresh_board();
+            if self.done() {
+                return;
+            }
+        }
         if !turn.extra {
             self.normal_owner = i;
             if self.cfg.castorice {
@@ -145,6 +153,12 @@ impl State {
         }
     }
     pub(super) fn end_turn(&mut self, turn: Turn) {
+        if self.moc.is_some() {
+            self.on_board(|t| t.on_player_turn_end(turn.i, turn.extra));
+            if !turn.extra {
+                self.moc.as_mut().unwrap().protected[turn.i] = false;
+            }
+        }
         if self.sw() {
             self.arcade_turn_end(turn);
         } else if self.wave() {
@@ -170,7 +184,11 @@ impl State {
             self.nova_before(i, "ult", a.2);
         }
         self.declined = 0;
-        if self.cfg.buff == Buff::Banana {
+        if let Some(b) = self.board() {
+            let bonus = b.pl_per_ult();
+            self.on_board(|t| t.on_ultimate(i));
+            self.pl(bonus);
+        } else if self.cfg.buff == Buff::Banana {
             self.pl(10);
         }
         if self.sw() && i == YG {
@@ -242,6 +260,9 @@ impl State {
         }
     }
     pub(super) fn step(&mut self, a: Act) {
+        if self.events.is_some() && self.moc.is_some() {
+            self.capture_target(a);
+        }
         if a == WAIT {
             if self.events.is_some() {
                 self.event("Party", "Hold Ultimates", "", false);
@@ -284,6 +305,9 @@ impl State {
         } else {
             a.0
         };
+        if self.moc.is_some() && tag == "skill" {
+            self.on_board(|t| t.on_skill(i));
+        }
         if self.sw() {
             match i {
                 SW => self.sw_act(a),
@@ -345,6 +369,9 @@ impl State {
             "field" => self.collapse(a.2 as usize),
             "sw_bean" | "sw_box" | "sw_exit" => self.sw_resolve(a.0),
             "yg_tech" => {
+                if self.moc.is_some() {
+                    self.on_board(|t| t.on_skill(YG));
+                }
                 self.zone(self.p(YG, 2, 0) as u8);
                 self.pl(3);
                 self.energy(YG, 30., 0.);
@@ -393,15 +420,31 @@ impl State {
             } else {
                 0
             };
+            let z = if self.moc.is_some() && z > 0 {
+                u32::MAX - z
+            } else {
+                z
+            };
             check(self.gauge[i] / self.spd[i], z, Next::Ally(i));
         }
-        if !self.is_nova() && self.aha_speed > 0. {
+        if self.moc.is_none() && !self.is_nova() && self.aha_speed > 0. {
             check(self.aha_gauge / self.aha_speed, 0, Next::Instant);
         }
         let b = &self.summer.robin;
         if self.wave() && b.fever {
             check(b.gauge / b.speed, 0, Next::Songbirds);
             check(b.timer / self.p(ROBIN, 43, 8), 0, Next::Countdown);
+        }
+        if let Some(board) = self.board() {
+            if let Some(clock) = board.next_event() {
+                check(clock.dt, 0, Next::Stage(clock));
+            }
+            // StageAbility_Elation creates the natural event only on positive
+            // Punchline. Non-Elation teams cannot act for free in group 1037.
+            if self.points > 0 {
+                check(self.aha_gauge / self.aha_speed, 0, Next::Instant);
+            }
+            return (dt, next);
         }
         check(self.boss.gauge / KING_SPD, 0, Next::King);
         for (j, a) in self.adds.iter().enumerate() {
@@ -457,7 +500,7 @@ impl State {
             }
             self.expire_echo();
             let (dt, next) = self.next_clock();
-            if self.av + dt > self.cfg.max_av {
+            if self.av + dt > self.cfg.max_av || self.moc.is_some() && self.av + dt >= 150. - 1e-8 {
                 self.av = self.cfg.max_av;
                 self.timed_out = true;
                 return;
@@ -475,17 +518,22 @@ impl State {
                 b.gauge = (b.gauge - dt * b.speed).max(0.);
                 b.timer = (b.timer - dt * countdown).max(0.);
             }
-            if !self.is_nova() {
+            if self.moc.is_some() && self.points > 0 || self.moc.is_none() && !self.is_nova() {
                 self.aha_gauge = (self.aha_gauge - dt * self.aha_speed).max(0.);
             }
-            self.boss.gauge = (self.boss.gauge - dt * KING_SPD).max(0.);
-            for a in &mut self.adds {
-                if !a.dead {
-                    a.gauge = (a.gauge - dt * RANGER_SPD).max(0.);
+            if self.moc.is_some() {
+                self.board_advance(dt);
+            } else {
+                self.boss.gauge = (self.boss.gauge - dt * KING_SPD).max(0.);
+                for a in &mut self.adds {
+                    if !a.dead {
+                        a.gauge = (a.gauge - dt * RANGER_SPD).max(0.);
+                    }
                 }
             }
             self.declined = 0;
             match next {
+                Next::Stage(clock) => self.board_clock(clock),
                 Next::Ally(i) => {
                     self.start_turn(Turn {
                         i,

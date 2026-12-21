@@ -38,10 +38,7 @@ function openSide(stage, partner=false){
   setPreset(stage);
 }
 function otherPreset(job){
-  const stage=stages[job.stage].other;
-  const preferred=stages[stage].defaultTeam;
-  return [preferred,...Object.keys(teamOptions(stage))].find(team=>
-    !overlap(job,defaults(stage,team).job).length);
+  return partnerPreset(db,job);
 }
 function floorState(run){
   const stage=stages[run.job.stage].other;
@@ -63,13 +60,14 @@ function floorSummary(){
   const crew=teamOptions(stage)[preset];
   const label=complete?"Floor 12 · 0 cycles":paired?"Floor 12 · partial":"Other side";
   const summary=common.length?`These teams both use ${common.map(u=>shortName(nameOf(u))).join(", ")}.${nextTeam?" Try "+crew+".":""}`:
-    paired?`${encounter.label} · ${crew.split(" · ")[0]} · ${other.result.status==="clear"?other.result.waves.map(n=>fmt(n,3)).join(" / ")+" AV":"Incomplete"}`:
-    nextTeam?`${encounter.label} · ${crew.split(" · ")[0]}`:"No other available preset has four different characters.";
+    paired?`${encounter.label} · ${crew} · ${other.result.status==="clear"?other.result.waves.map(n=>fmt(n,3)).join(" / ")+" AV":"Incomplete"}`:
+    nextTeam?`${encounter.label} · ${crew}`:"No other available preset has four different characters.";
   return `<div class="panel floor-check ${complete?"both":""}">
     <div class="floor-overview">
       <div><b>${complete?icon("check"):""}${label}</b><span>${escapeText(summary)}</span></div>
       ${paired||nextTeam?`<button class="secondary" type="button" id="other-side">${paired?"View":"Run"} ${encounter.label.split(" · ")[0]}</button>`:""}
     </div>
+    ${!paired&&stage==="yabuli"&&preset?.startsWith("nova")?"<small>The Himeko presets struggled against Yabuli’s barrier. Try Hoolay with Waveflair to leave Silver Wolf available.</small>":""}
     ${paired?`<small>Two independent simulations with eight distinct characters. ${complete?"Both teams cleared both waves under 150 AV each.":"At least one side still needs a clear."}</small>`:""}
   </div>`;
 }

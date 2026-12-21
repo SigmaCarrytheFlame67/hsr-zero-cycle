@@ -26,6 +26,9 @@ fn two_wave_search_replay_and_independent_verification_agree() {
         }
         assert_eq!(planned["waves"].as_array().unwrap().len(), 2);
         let events = planned["events"].as_array().unwrap();
+        if matches!(slug, "swarm-nightmare" | "lance-of-fury") {
+            assert_eq!(planned["instants"], json!([]), "1037 supplies no Punchline");
+        }
         assert!(events.iter().any(|e| e["wave"] == 2));
         for e in events {
             for key in ["enemy_hp", "barrier", "remaining"] {

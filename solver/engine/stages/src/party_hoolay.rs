@@ -12,7 +12,6 @@ const CONFINED: usize = 0;
 const LAYERS: usize = 4;
 const REDUCED: usize = 5;
 const REVELRY: usize = 6;
-const HASTE: usize = 7;
 
 impl Stage for PartyHoolay {
     fn id(&self) -> u32 {
@@ -55,7 +54,10 @@ impl Stage for PartyHoolay {
             e.damage_scale *= 0.9;
         }
     }
-    fn after_hit(&self, b: &mut Battle, i: usize, _: usize, _: &str, _: f64) {
+    fn after_hit(&self, b: &mut Battle, i: usize, actor: usize, tag: &str, damage: f64) {
+        if b.wave == 2 {
+            return Hoolay.after_hit(b, i, actor, tag, damage);
+        }
         let e = &mut b.enemies[i];
         if e.data.id == SHADOW && e.custom[REDUCED] > 0. {
             e.damage_scale = e.custom[REDUCED];
@@ -71,9 +73,11 @@ impl Stage for PartyHoolay {
                 e.flag = if (2..=5).contains(&e.flag) { 4 } else { 1 };
                 b.custom[LAYERS] = 0.;
             }
-            5013010 => SWARMS[0].on_break(b, i, actor, element),
             _ => Hoolay.on_break(b, i, actor, element),
         }
+    }
+    fn on_enemy_death(&self, b: &mut Battle, i: usize, actor: i32) {
+        Hoolay.on_enemy_death(b, i, actor);
     }
     fn can_act(&self, b: &Battle, slot: usize) -> bool {
         b.wave == 2 || b.custom[CONFINED + slot] == 0.
@@ -86,6 +90,9 @@ impl Stage for PartyHoolay {
         }
     }
     fn cleanse(&self, b: &mut Battle, slot: usize) -> bool {
+        if b.wave == 2 {
+            return Hoolay.cleanse(b, slot);
+        }
         if !self.can_act(b, slot) {
             b.custom[CONFINED + slot] = 0.;
             return true;
@@ -95,19 +102,24 @@ impl Stage for PartyHoolay {
     fn on_aha(&self, b: &mut Battle) {
         if b.wave == 1 {
             // StageAbility_Elation removes control on Elation allies before
-            // their Elation skills. This adapter represents four such allies.
-            b.custom[CONFINED..CONFINED + 4].fill(0.);
-            SWARMS[0].on_aha(b);
+            // their Elation skills. Other allies keep their control status.
+            for actor in 0..4 {
+                if b.is_elation(actor) {
+                    b.custom[CONFINED + actor] = 0.;
+                }
+            }
+            Hoolay.on_aha(b);
         }
     }
     fn on_player_turn_start(&self, b: &mut Battle, actor: usize, extra: bool) {
         if b.wave == 1 && actor < 4 && !extra {
             b.custom[CONFINED + actor] = 0.;
+        } else if b.wave == 2 {
+            Hoolay.on_player_turn_start(b, actor, extra);
         }
     }
     fn enemy_turn(&self, b: &mut Battle, i: usize) {
         match b.enemies[i].data.id {
-            5013010 => swarm::rebel(b, i),
             SHADOW => shadow_turn(b, i),
             _ => Hoolay.enemy_turn(b, i),
         }
@@ -117,13 +129,14 @@ impl Stage for PartyHoolay {
 fn shadow_strike(b: &mut Battle, i: usize, label: &str, ratio: f64, energy: f64) {
     let target = b.roll_target();
     b.strike(i, label, Target::Fixed(target), ratio, energy);
-    if !b.stop.is_empty() || b.custom[CONFINED + target] > 0. {
+    if !b.stop.is_empty() || target >= 4 || b.custom[CONFINED + target] > 0. {
         return;
     }
     let chance = 0.2 * 1.36 * (1. - b.effect_res(target));
-    if chance > 0. && b.random_stream().random() < chance {
+    if chance > 0. && b.random_stream().random() < chance && !b.cc_immune(target) {
         b.custom[CONFINED + target] = 1.;
         b.adv_gauge(target, -5000.);
+        b.controlled(target);
         b.note(format!(
             "Imprisonment delays {} by 50%",
             b.actor_name(target, NAMES[target])
@@ -167,10 +180,5 @@ fn shadow_turn(b: &mut Battle, i: usize) {
         }
         _ => b.interrupt("Unmodeled Decaying Shadow decision"),
     }
-    if b.enemies[i].custom[HASTE] > 0. {
-        b.enemies[i].custom[HASTE] -= 1.;
-        if b.enemies[i].custom[HASTE] == 0. {
-            b.enemies[i].speed_bonus -= skill(501301005).p[0];
-        }
-    }
+    b.expire_rebel_speed(i);
 }

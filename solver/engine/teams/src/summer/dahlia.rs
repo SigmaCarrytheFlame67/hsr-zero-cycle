@@ -14,17 +14,51 @@ pub(crate) struct Dahlia {
     shared: f64,
     pub funeral: [u8; 4],
     pub espouse: [u8; 4],
-    pub e4: [u8; 5],
-    pub wilt: [u8; 5],
-    used: u8,
-    pub marks: u8,
-    stance: [[f64; 5]; 4],
+    pub e4: Vec<u8>,
+    pub wilt: Vec<u8>,
+    used: Vec<bool>,
+    pub marks: Vec<usize>,
+    stance: [Vec<f64>; 4],
 }
 
 impl State {
     pub(super) fn setup_dahlia(&mut self) {
+        if self.moc.is_none() {
+            self.dahlia_resize(5);
+        }
         self.summer.dahlia.ready = true;
         self.summer.dahlia.cone_ready = true;
+    }
+    fn dahlia_resize(&mut self, size: usize) {
+        let d = &mut self.summer.dahlia;
+        d.e4.resize(size, 0);
+        d.wilt.resize(size, 0);
+        d.used.resize(size, false);
+        for hits in &mut d.stance {
+            hits.resize(size, 0.);
+        }
+    }
+    pub(crate) fn dahlia_spawns(&mut self, old: usize, size: usize) {
+        self.dahlia_resize(size);
+        if old == 0 {
+            self.dahlia_phase();
+        } else if self.eid(DAHLIA) >= 2 {
+            for t in old..size {
+                self.wilt(t, self.u(DAHLIA).rank(2, 1) as u8, false);
+            }
+        }
+    }
+    pub(crate) fn dahlia_bar(&mut self) {
+        let d = &mut self.summer.dahlia;
+        d.e4[0] = 0;
+        d.wilt[0] = 0;
+        d.used[0] = false;
+        for hits in &mut d.stance {
+            hits[0] = 0.;
+        }
+        if self.eid(DAHLIA) >= 2 {
+            self.wilt(0, self.u(DAHLIA).rank(2, 1) as u8, false);
+        }
     }
     fn dancer(&self, i: usize) -> bool {
         i == DAHLIA || self.summer.dahlia.partner == Some(i)
@@ -68,7 +102,7 @@ impl State {
             self.summer.dahlia.zone = self.p(DAHLIA, 2, 1) as u8;
             self.summer.dahlia.entry = true;
         }
-        if self.eid(DAHLIA) >= 2 {
+        if self.moc.is_none() && self.eid(DAHLIA) >= 2 {
             self.wilt(KING, self.u(DAHLIA).rank(2, 1) as u8, false);
         }
     }
@@ -77,6 +111,21 @@ impl State {
             return;
         }
         let i = self.cfg.starter;
+        if self.moc.is_some() {
+            // A non-attacking technique opener uses its normal entrance hit.
+            for t in self.live() {
+                if self.wave_weakness(t, self.u(i).elem)
+                    && !self.board().unwrap().enemies()[t].locked
+                {
+                    let amount = 10. * (1. + self.mods(i, Some(t), "tech").wbe);
+                    self.fixed(i, t, amount);
+                    let held = std::mem::take(&mut self.summer.dahlia.stance[i][t]);
+                    self.super_break(i, t, held, self.p(DAHLIA, 7, 1));
+                }
+            }
+            self.summer.dahlia.entry = false;
+            return;
+        }
         if self.summer.dahlia.stance[i][KING] == 0. && self.wave_weakness(KING, self.u(i).elem) {
             let amount = 10. * (1. + self.mods(i, Some(KING), "tech").wbe);
             let was_broken = self.boss.broken;
@@ -96,11 +145,14 @@ impl State {
         self.summer.dahlia.entry = false;
     }
     pub(crate) fn dahlia_phase(&mut self) {
-        self.summer.dahlia.stance = Default::default();
-        self.summer.dahlia.used = 0;
-        self.summer.dahlia.marks = 0;
-        self.summer.dahlia.e4 = [0; 5];
-        self.summer.dahlia.wilt = [0; 5];
+        let d = &mut self.summer.dahlia;
+        for hits in &mut d.stance {
+            hits.fill(0.);
+        }
+        d.used.fill(false);
+        d.marks.clear();
+        d.e4.fill(0);
+        d.wilt.fill(0);
         if self.eid(DAHLIA) >= 2 {
             for t in self.live() {
                 self.wilt(t, self.u(DAHLIA).rank(2, 1) as u8, false);
@@ -111,7 +163,9 @@ impl State {
         let d = &mut self.summer.dahlia;
         d.wilt[t] = d.wilt[t].max(turns);
         if ult || self.acting == DAHLIA {
-            d.marks |= 1 << t;
+            if !d.marks.contains(&t) {
+                d.marks.push(t);
+            }
         }
         if d.cone_ready {
             d.cone_ready = false;
@@ -121,7 +175,11 @@ impl State {
             self.u(DAHLIA).t(103, 3) as u8 + u8::from(self.normal_owner == DAHLIA);
     }
     pub(crate) fn wave_weakness(&self, t: usize, e: Elem) -> bool {
-        if t == KING && e.weak()
+        if let Some(b) = self.board() {
+            if b.enemies()[t].data.weak.contains(&e.element()) {
+                return true;
+            }
+        } else if t == KING && e.weak()
             || t != KING && self.adds[t - 1].disheartened && self.adds[t - 1].elem == e
         {
             return true;
@@ -132,7 +190,8 @@ impl State {
         if amount == 0. || ratio <= 0. {
             return;
         }
-        let flat = 3767.5535 * amount / 10. * (1. + self.break_effect(i)) * ratio;
+        let bonus = self.board().map_or(0., |b| b.break_effect_bonus(i));
+        let flat = 3767.5535 * amount / 10. * (1. + self.break_effect(i) + bonus) * ratio;
         self.hit(
             i,
             t,
@@ -165,20 +224,40 @@ impl State {
         }
     }
     fn fixed(&mut self, i: usize, t: usize, n: f64) {
-        let was = t == KING && self.boss.broken;
+        if self
+            .board()
+            .is_some_and(|b| !b.targetable(t) || b.enemies()[t].locked)
+        {
+            return;
+        }
+        let was = self
+            .board()
+            .map_or(t == KING && self.boss.broken, |b| b.enemies()[t].broken());
         self.apply(t, 0., n, false, i, false);
         self.dahlia_record(i, t, n, was, true, "fixed");
     }
     fn e1_fixed(&mut self, i: usize, t: usize) {
-        if self.summer.dahlia.used & (1 << t) != 0 {
+        if self.summer.dahlia.used[t] {
             return;
         }
-        if t == KING && self.protected() && !self.boss.broken || t != KING && self.adds[t - 1].field
-        {
-            return;
-        }
-        self.summer.dahlia.used |= 1 << t;
-        let max = if t == KING { self.boss.max_tough } else { 160. };
+        let max = if let Some(b) = self.board() {
+            if !b.targetable(t) || b.enemies()[t].locked {
+                return;
+            }
+            b.enemies()[t].data.toughness
+        } else {
+            if t == KING && self.protected() && !self.boss.broken
+                || t != KING && self.adds[t - 1].field
+            {
+                return;
+            }
+            if t == KING {
+                self.boss.max_tough
+            } else {
+                160.
+            }
+        };
+        self.summer.dahlia.used[t] = true;
         let u = self.u(DAHLIA);
         let chunk = (u.rank(1, 0) * max).clamp(u.rank(1, 1), u.rank(1, 2));
         self.fixed(i, t, chunk);
@@ -188,7 +267,7 @@ impl State {
         let marks = if i == DAHLIA {
             std::mem::take(&mut self.summer.dahlia.marks)
         } else {
-            0
+            Vec::new()
         };
         let opener = self.summer.dahlia.entry && i == self.cfg.starter;
         if opener {
@@ -204,11 +283,11 @@ impl State {
             if partner && self.eid(DAHLIA) >= 1 {
                 self.e1_fixed(i, t);
             }
-            if marks & (1 << t) != 0 {
+            if marks.contains(&t) {
                 self.fixed(i, t, self.u(DAHLIA).t(103, 4));
             }
         }
-        if marks != 0 {
+        if !marks.is_empty() {
             let max = self.u(i).max_energy;
             let remaining = (max * self.u(DAHLIA).t(103, 0) - self.energy[i]).max(0.);
             self.energy(i, 0., remaining.min(max * self.u(DAHLIA).t(103, 1)));
@@ -228,7 +307,7 @@ impl State {
                 self.super_break(i, t, amount, self.p(DAHLIA, 7, 1));
             }
         }
-        self.summer.dahlia.stance[i] = [0.; 5];
+        self.summer.dahlia.stance[i].fill(0.);
     }
     pub(super) fn dahlia_dance(&mut self) {
         let live = self.live();

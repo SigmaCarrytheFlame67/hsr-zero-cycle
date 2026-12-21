@@ -88,7 +88,7 @@ impl State {
     fn crit_stats(&self, i: usize) -> (f64, f64) {
         let u = self.u(i);
         let mut cr = u.cr;
-        let mut cd = u.cd + 0.30;
+        let mut cd = u.cd + if self.moc.is_some() { 0. } else { 0.30 };
         if self.sw() && self.revel.fortune > 0 {
             cr += self.u(YG).cone[1];
             cd += self.u(YG).cone[2];
@@ -148,7 +148,27 @@ impl State {
             self.bird_attack_start(i, h.memo);
         }
         let (mut res, dr, mut vuln, tough_mult);
-        if t == KING {
+        let tag = self.moc_tag(&h);
+        let board = if self.moc.is_some() {
+            if !self.alive(t) {
+                return 0.;
+            }
+            Some(self.moc_target(t, i, elem, tag))
+        } else {
+            None
+        };
+        let def = |ignore: f64| {
+            board.as_ref().map_or_else(
+                || defense(ignore),
+                |e| 1000. / (1000. + e.defense * (1. - ignore).max(0.)),
+            )
+        };
+        if let Some(e) = board.as_ref() {
+            res = e.res;
+            dr = 1. - e.scale;
+            vuln = e.vuln;
+            tough_mult = e.stance;
+        } else if t == KING {
             if (!h.limbo && self.boss.hp <= 0.) || (!is_true && self.immune(elem)) {
                 return 0.;
             }
@@ -212,7 +232,10 @@ impl State {
         if self.pearl.learn > 0 {
             pen += self.pearl.pen;
         }
-        let crit = !is_true && h.tag != "break" && (cr >= 1. || self.rng.random() < cr);
+        let crit = !is_true
+            && h.tag != "break"
+            && board.as_ref().is_none_or(|e| e.can_crit)
+            && (cr >= 1. || self.rng.random() < cr);
         let crit_m = if crit { 1. + cd } else { 1. };
         let u = self.u(su);
         let mut shared_ignore = 0.;
@@ -226,7 +249,9 @@ impl State {
             flat
         } else if h.joy {
             let mut merry = h.merry + m.merry + self.pearl.merry;
-            vuln += 0.15 + self.mushy_bonus();
+            vuln += board
+                .as_ref()
+                .map_or_else(|| 0.15 + self.mushy_bonus(), |e| e.elation_vuln);
             let mut ignore = shared_ignore
                 + if self.sw() && self.eid(YG) >= 1 {
                     0.20
@@ -267,19 +292,22 @@ impl State {
                 * (1. + el)
                 * (1. + 5. * n / (n + 240.))
                 * (1. + merry)
-                * defense(ignore)
+                * def(ignore)
                 * (1. - (res - pen))
                 * (1. + vuln)
                 * (1. - dr)
                 * tough_mult
         } else {
             let skill = h.tag == "skill";
-            if skill {
+            if skill && board.is_none() {
                 vuln += 0.25;
             }
             let mut boost = u.bonus;
             if self.cfg.buff == Buff::Banana && (skill || h.tag == "ult") {
                 boost += 0.5;
+            }
+            if let Some(e) = board.as_ref() {
+                boost += e.basic_bonus + self.board().unwrap().ally_dmg_bonus(su);
             }
             boost += m.dmg;
             if h.tag == "break" {
@@ -288,7 +316,11 @@ impl State {
             let base = if h.flat.is_some() {
                 0.
             } else if self.sw() && su == PE {
-                u.defense + 240. + u.base_def * m.def + m.flat_def
+                if board.is_some() {
+                    self.live_def(su)
+                } else {
+                    u.defense + 240. + u.base_def * m.def + m.flat_def
+                }
             } else if (self.is_nova() && su == TRI && !h.force_atk) || (self.wave() && su == ROBIN)
             {
                 self.max_hp[su]
@@ -305,7 +337,7 @@ impl State {
                 * h.orig
                 * crit_m
                 * (1. + boost)
-                * defense(ignore + m.ignore)
+                * def(ignore + m.ignore)
                 * (1. - (res - pen))
                 * (1. + vuln)
                 * (1. - dr)
@@ -313,6 +345,44 @@ impl State {
         };
         if !is_true && m.final_mult != 0. {
             damage *= (1. + m.final_mult).max(0.);
+        }
+        if let Some(e) = board.as_ref() {
+            let effective = h.tough * (1. + m.wbe);
+            let weak = e.weak || m.ignore_weak || self.wave() && self.wave_weakness(t, elem);
+            let break_mods = self.mods(i, Some(t), "break");
+            let mitigation = def(shared_ignore + break_mods.ignore)
+                * (1. - res + pen)
+                * (1. + e.vuln + break_mods.vuln)
+                * e.scale
+                * (1. + break_mods.final_mult);
+            let recorded = self.moc_packet(
+                hsr_stages::HitPacket {
+                    actor: i,
+                    target: t,
+                    element: elem.element(),
+                    tag,
+                    elation: h.joy,
+                    damage,
+                    toughness: effective,
+                    ignore_weakness: weak,
+                    break_effect: self.u(i).be + break_mods.be,
+                    break_mitigation: mitigation,
+                },
+                crit,
+            );
+            if self.sw() {
+                if let Some(amount) = self.arcade.sword.as_mut() {
+                    *amount += recorded;
+                }
+            } else if self.is_nova() {
+                self.nova_hit(i, t, h.tag, recorded);
+            } else if !is_true {
+                self.summer_hit(recorded);
+                if effective > 0. && !h.memo && !e.locked {
+                    self.dahlia_record(i, t, effective, e.broken, weak, h.tag);
+                }
+            }
+            return damage;
         }
         let weak = if self.wave() {
             self.wave_weakness(t, elem)
@@ -364,7 +434,9 @@ impl State {
                         break;
                     }
                     let t = self.rng.choice(&live);
-                    riders |= 1 << t;
+                    if self.moc.is_none() {
+                        riders |= 1 << t;
+                    }
                     let bonus = self.elation(i).max(self.elation(YG));
                     self.hit(
                         i,
@@ -377,14 +449,24 @@ impl State {
                 }
             }
         }
-        self.tally(targets, elation || tag == "elation", riders);
+        if self.moc.is_none() {
+            self.tally(targets, elation || tag == "elation", riders);
+        }
         if self.is_nova() {
             self.nova_attack(i, tag, targets);
         }
         if self.wave() {
             self.summer_attack(i, tag, targets);
         }
-        self.settle_kills();
+        if self.moc.is_some() {
+            self.on_board(|t| {
+                t.settle_kills();
+                t.after_attack(i, targets, tag)
+            });
+            self.refresh_board();
+        } else {
+            self.settle_kills();
+        }
     }
     pub(super) fn basic(&mut self, i: usize, arg: i32) {
         self.spend(i, 1, false);

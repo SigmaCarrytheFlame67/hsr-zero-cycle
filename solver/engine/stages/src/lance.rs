@@ -552,7 +552,7 @@ fn warrior(b: &mut Battle, i: usize) {
             b.custom[n] = s.p[2];
             b.note(format!(
                 "Reverberation applied to {}",
-                b.actor_name(unit(slot), NAMES[unit(slot)])
+                b.actor_name(slot, NAMES[unit(slot)])
             ));
         }
     }

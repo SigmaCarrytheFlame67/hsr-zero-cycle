@@ -161,6 +161,7 @@ impl State {
     }
     fn yao_elation(&mut self, n: f64) {
         self.revel.woe = self.p(YG, 20, 3) as u8;
+        self.moc_debuff(YG, self.revel.woe);
         let group = self.live();
         if !group.is_empty() {
             let mult = if self.eid(YG) >= 6 {
@@ -188,6 +189,10 @@ impl State {
         self.energy(YG, 5., 0.);
     }
     pub(super) fn instant(&mut self, fixed: i32) {
+        if self.is_nova() {
+            self.neutral_instant();
+            return;
+        }
         if self.wave() {
             self.summer_instant(fixed);
             return;
@@ -198,6 +203,7 @@ impl State {
         } else {
             fixed
         };
+        self.moc_instant_start();
         self.revel.yao_instant = fixed > 0 && self.eid(YG) >= 4;
         if self.events.is_some() {
             let source = if fixed > 0 { "Yao Guang" } else { "Natural" };
@@ -207,6 +213,7 @@ impl State {
             self.revel.diviner |= self.u(i).cavern == 130;
             if i == PE || i == SPARX {
                 self.revel.mushy[i] = self.u(i).cone[2] as u8;
+                self.moc_debuff(i, self.revel.mushy[i]);
             }
             let merry = if self.cfg.buff == Buff::Empire && i == 0 {
                 self.pl(10);
@@ -222,6 +229,9 @@ impl State {
                 _ => unreachable!(),
             }
             self.actor_event(i, "Elation Skill", -1, false);
+            if i != SW {
+                self.continue_instant();
+            }
         }
         self.revel.yao_instant = false;
         for i in SLOTS {
@@ -229,6 +239,7 @@ impl State {
         }
         self.pl(4);
         self.sparx_payout();
+        self.moc_instant_end();
         self.event("Aha", "Instant payout", "", false);
     }
 }

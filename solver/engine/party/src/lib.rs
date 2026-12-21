@@ -8,6 +8,7 @@ mod abi;
 mod combat;
 mod data;
 mod kits;
+mod relics;
 mod search;
 mod stage;
 mod turns;
@@ -132,6 +133,7 @@ struct State {
     declined: u8,
     acting: usize,
     kits: [KitState; 4],
+    gear: relics::Relics,
     clocks: [usize; 4],
     sp_cap: i32,
     debuffs: [[u16; Debuff::COUNT]; 5],
@@ -201,6 +203,7 @@ impl State {
             declined: 0,
             acting: NO_ACTOR,
             kits,
+            gear: relics::Relics::default(),
             clocks: [NO_ACTOR; 4],
             sp_cap: 5,
             debuffs: [[0; Debuff::COUNT]; 5],
@@ -217,6 +220,7 @@ impl State {
             s.role(i).setup(&mut s, i);
         }
         s.refresh();
+        s.gear_entry();
         for i in SLOTS {
             s.role(i).entry(&mut s, i);
         }

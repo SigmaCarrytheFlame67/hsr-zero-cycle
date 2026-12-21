@@ -321,6 +321,11 @@ fn cleanse_mark(b: &mut Battle, actor: usize) {
 }
 
 fn mark(b: &mut Battle, actor: usize, kind: usize) {
+    if b.has_party_host() && actor == MEM {
+        // The external summon can receive an attack but has no avatar
+        // Energy bar or independent status ledger.
+        return;
+    }
     let slot = mark_slot(actor);
     let other = if kind == AQUILA { ORONYX } else { AQUILA };
     let mixed = b.custom[other + slot] > 0.;
@@ -447,7 +452,7 @@ fn opening_turn(b: &mut Battle, i: usize) {
             b.enemies[i].flag = 5;
             b.note(format!(
                 "Light the Future locks onto {}",
-                b.actor_name(unit(slot), NAMES[unit(slot)])
+                b.actor_name(slot, NAMES[unit(slot)])
             ));
         }
     } else if id == PEGASUS.id {
@@ -472,6 +477,9 @@ fn opening_turn(b: &mut Battle, i: usize) {
         }
         if flag == 1 {
             let mut choices = b.party();
+            if b.has_party_host() {
+                choices.retain(|&slot| slot != MEM);
+            }
             b.random_stream().shuffle(&mut choices);
             choices.sort_by_key(|&slot| b.custom[AQUILA + mark_slot(slot)] == 0.);
             if choices.len() < 2 {
@@ -483,8 +491,8 @@ fn opening_turn(b: &mut Battle, i: usize) {
             b.enemies[i].flag = 3;
             b.note(format!(
                 "Double Waxing Moon locks onto {} and {}",
-                b.actor_name(unit(choices[0]), NAMES[unit(choices[0])]),
-                b.actor_name(unit(choices[1]), NAMES[unit(choices[1])])
+                b.actor_name(choices[0], NAMES[unit(choices[0])]),
+                b.actor_name(choices[1], NAMES[unit(choices[1])])
             ));
         } else {
             sweep(b, i, ORONYX);
@@ -746,24 +754,30 @@ fn buff_boss(b: &mut Battle, heal: f64, bonus: f64, life: f64, max_stacks: f64) 
     b.custom[BUFF_TURNS] = life;
 }
 
+fn mark_of_predation(b: &mut Battle, bonus: f64) {
+    let target = avatar_target(b);
+    let s = skill(503401001);
+    b.strike(
+        0,
+        "Mark of Predation",
+        Target::Fixed(target),
+        s.p[0] * bonus,
+        s.energy,
+    );
+    if b.stop.is_empty() {
+        decay(b, target, false);
+    }
+}
+
 fn boss_turn(b: &mut Battle) {
-    for _ in 0..2 {
+    // OneMorePerTurn adds OneMore at Phase1. The one-action modifier
+    // expires at ActionPhaseEnd, before the second AI decision.
+    for action in 0..2 {
         let bonus = 1. + b.custom[BUFF];
         match b.enemies[0].flag {
             1 => {
                 b.enemies[0].flag = 2;
-                let target = avatar_target(b);
-                let s = skill(503401001);
-                b.strike(
-                    0,
-                    "Mark of Predation",
-                    Target::Fixed(target),
-                    s.p[0] * bonus,
-                    s.energy,
-                );
-                if b.stop.is_empty() {
-                    decay(b, target, false);
-                }
+                mark_of_predation(b, bonus);
             }
             2 => {
                 b.enemies[0].flag = 3;
@@ -773,7 +787,13 @@ fn boss_turn(b: &mut Battle) {
             3 => {
                 b.enemies[0].flag = 1;
                 let germs: Vec<_> = living(b, GERM.id).collect();
-                if germs.is_empty() {
+                // Monster_W5_Fallen_00_AI L244–390. If a Germ is alive,
+                // consume it. Otherwise OneMore selects Howl on action 1.
+                // On action 2 the remaining avatar check selects Mark.
+                // Transformations stop the run, so all avatars are eligible.
+                if germs.is_empty() && action == 1 {
+                    mark_of_predation(b, bonus);
+                } else if germs.is_empty() {
                     let s = skill(503401002);
                     b.strike(0, "Howl of Hunger", Target::All, s.p[0] * bonus, s.energy);
                 } else {

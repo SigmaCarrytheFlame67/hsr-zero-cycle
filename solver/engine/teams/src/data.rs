@@ -46,6 +46,7 @@ impl Elem {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Buff {
+    None,
     Magic,
     Banana,
     Empire,
@@ -95,6 +96,7 @@ struct Panel {
     percent_points: bool,
     healing: f64,
     res: f64,
+    ehr: f64,
     auto_spd: bool,
     be: Option<f64>,
 }
@@ -144,6 +146,7 @@ impl Panel {
             percent_points: parse(v, "percent_points", false)?,
             healing: parse(v, "healing", 0.)?,
             res: parse(v, "res", 0.)?,
+            ehr: parse(v, "ehr", 0.)?,
             auto_spd: parse(v, "auto_spd", false)?,
             be: parse(v, "be", None)?,
         })
@@ -161,6 +164,8 @@ pub(super) struct Unit {
     pub base_spd: f64,
     pub base_hp: f64,
     pub be: f64,
+    pub res: f64,
+    pub ehr: f64,
     pub atk: f64,
     pub hp: f64,
     pub defense: f64,
@@ -219,7 +224,7 @@ impl Unit {
         if ![p.atk, p.defense, p.hp]
             .iter()
             .all(|v| (1.0..=50000.0).contains(v))
-            || ![p.cr, p.cd, p.dmg_bonus, p.err, p.res, p.healing]
+            || ![p.cr, p.cd, p.dmg_bonus, p.err, p.res, p.ehr, p.healing]
                 .iter()
                 .all(|v| (0.0..=2000.0).contains(v))
         {
@@ -300,6 +305,8 @@ impl Unit {
             hp: p.hp,
             spd: p.spd,
             healing: p.healing / 100.,
+            res: p.res / 100.,
+            ehr: p.ehr / 100.,
             keel_active: !p.generated || p.res / 100. >= 0.30 - 1e-8,
             bonus: percent(p.dmg_bonus, 2.),
             cr: percent(p.cr, 1.5),
@@ -317,8 +324,11 @@ impl Unit {
     }
 }
 
-#[derive(Debug)]
 pub(super) struct Config {
+    pub stage: Option<&'static dyn hsr_stages::Stage>,
+    pub elite_energy: f64,
+    pub firewall: bool,
+    pub trace: bool,
     pub actors: [Unit; 4],
     pub team: Team,
     pub dimension: i32,
@@ -349,9 +359,23 @@ pub(super) fn parse<T: serde::de::DeserializeOwned>(
 
 impl Config {
     pub(super) fn new(req: &Value) -> Result<Rc<Self>, String> {
-        if req.get("stage").is_some_and(|x| x != "pompom") {
-            return Err("Expected the Pom-Pom stage".into());
+        let stage = match req.get("stage") {
+            None => None,
+            Some(v) if v == "pompom" => None,
+            Some(v) => Some(hsr_stages::stage_for_party(
+                v.as_str().ok_or("Invalid stage")?,
+                parse(req, "nemesis", None)?,
+            )?),
+        };
+        let elite_energy = if stage.is_some() {
+            parse(req, "elite_energy", 15)?
+        } else {
+            15
+        };
+        if !matches!(elite_energy, 10 | 15) {
+            return Err("Elite defeat Energy must be 10 or 15".into());
         }
+        let trace = stage.is_some() && parse(req, "trace", false)?;
         let name = req["team"].as_str().ok_or("Supply a team")?;
         let team = match name {
             "silver-wolf" => Team::SilverWolf,
@@ -359,14 +383,18 @@ impl Config {
             "waveflair" => Team::Waveflair,
             _ => return Err("Expected silver-wolf, nova or waveflair".into()),
         };
-        let buff = match req.get("buff") {
-            None => Buff::Banana,
-            Some(v) => match v.as_str() {
-                Some("banana") => Buff::Banana,
-                Some("magic") => Buff::Magic,
-                Some("empire") => Buff::Empire,
-                _ => return Err("Choose magic, banana or empire".into()),
-            },
+        let buff = if stage.is_some() {
+            Buff::None
+        } else {
+            match req.get("buff") {
+                None => Buff::Banana,
+                Some(v) => match v.as_str() {
+                    Some("banana") => Buff::Banana,
+                    Some("magic") => Buff::Magic,
+                    Some("empire") => Buff::Empire,
+                    _ => return Err("Choose magic, banana or empire".into()),
+                },
+            }
         };
         let data: Value =
             serde_json::from_str(include_str!("../data.json")).map_err(|e| e.to_string())?;
@@ -398,8 +426,7 @@ impl Config {
             }
         }
         let global_aha = parse(&globals, "global_aha", false)?;
-        // Neither phase currently applies crowd control, so Firewall cannot fire.
-        let _: bool = parse(&globals, "global_sw", false)?;
+        let firewall = parse(&globals, "global_sw", false)? || team == Team::SilverWolf;
         let castorice = parse(&globals, "global_castorice", false)?;
         let base_speed: usize = parse(&globals, "global_aha_base_spd", 94)?;
         if ![94, 106, 108, 110, 112, 114].contains(&base_speed) {
@@ -419,6 +446,9 @@ impl Config {
         };
         if forced.iter().flatten().any(|&n| n > 3) || forced.len() > 512 {
             return Err("Forced hits are ally slots 0–3 or null, up to 512 entries".into());
+        }
+        if stage.is_some() && !forced.is_empty() {
+            return Err("Memory of Chaos requires natural enemy targets".into());
         }
         let tech = parse(req, "use_tech", [true; 4])?;
         let starter: usize = parse(req, "tech_starter", 0)?;
@@ -443,7 +473,11 @@ impl Config {
             return Err("Technique starter must be a slot from 0 to 3".into());
         }
         let all_targets = parse(req, "all_targets", false)?;
-        let max_av = parse(req, "max_av", 300.)?;
+        let max_av = if stage.is_some() {
+            150.
+        } else {
+            parse(req, "max_av", 300.)?
+        };
         if !(0.0..=2000.0).contains(&max_av) {
             return Err("Choose an AV budget from 0 to 2000".into());
         }
@@ -467,6 +501,10 @@ impl Config {
         let city = count(326) > 0.;
         let diviner = actors.iter().any(|u| u.cavern == 130);
         Ok(Rc::new(Config {
+            stage,
+            elite_energy: elite_energy as f64,
+            firewall,
+            trace,
             actors,
             team,
             dimension,

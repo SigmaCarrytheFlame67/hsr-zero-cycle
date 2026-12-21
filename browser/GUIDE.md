@@ -50,9 +50,11 @@ Start on [Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=h
 | Survival of the Fittest | Hoolay · Himeko Nova, Welt, Remembrance Trailblazer, Tingyun | Yabuli · Evanescia, Yao Guang, Aha, Pearl |
 | Echo of Darkness | Swarm Nightmare · Evanescia, Yao Guang, Aha, Pearl | Lance of Fury · Himeko Nova, Welt, Remembrance Trailblazer, Tingyun |
 
-You can try either lineup against all [four encounters](../docs/moc/STAGES_47.md). **Floor 12 · 0 cycles** appears after both teams clear both waves with eight distinct characters. Each side has its own seed and verification count. We do not have a measured joint probability. Check that you have enough copies of the selected cones and relics to equip both parties.
+All five presets work against all [four encounters](../docs/moc/STAGES_47.md). **Floor 12 · 0 cycles** appears after both teams clear both waves with eight distinct characters. Each side has its own seed and verification count. We do not have a measured joint probability. Check that you have enough copies of the selected cones and relics to equip both parties.
 
-[The Elation team](../solver/engine/pompom/MOC.md) deals full Elation damage to Yabuli’s barrier. Ordinary damage is reduced there. The Himeko Nova team can fall short of the second bar. The shield, enemy AI and several action priorities remain experimental. Share copies both setups when there’s a valid pair. On a shared link, press the other side’s Run button to search it too.
+Try [Silver Wolf with Sparxie](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=yabuli&team=silver-wolf) against Yabuli and [Waveflair](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&team=waveflair) against Hoolay for a second pairing. The [new preset notes](../solver/engine/teams/MOC.md) include investments and partial results. Himeko Nova with March 7th and Himeko Nova with Welt share Himeko and Tingyun, so they cannot form a pair.
+
+[The Evanescia team](../solver/engine/pompom/MOC.md) deals full Elation damage to Yabuli’s barrier. Ordinary damage is reduced there. The Himeko Nova team can fall short of the second bar. The shield, enemy AI and several action priorities remain experimental. Share copies both setups when there’s a valid pair. On a shared link, press the other side’s Run button to search it too.
 
 ## Builds and relics
 

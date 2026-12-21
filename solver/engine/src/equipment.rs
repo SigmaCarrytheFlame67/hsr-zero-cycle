@@ -44,11 +44,12 @@ pub fn variants(req: &Value) -> Result<Value, String> {
         req["stage"].as_str(),
         Some("hoolay" | "yabuli" | "swarm-nightmare" | "lance-of-fury")
     );
-    if req["stage"] != "pompom" && !(moc && req["team"] == "evanescia") {
-        return Err(
-            "Relic construction is available on King Pom-Pom and the Floor 12 Evanescia team."
-                .into(),
-        );
+    let can_build = matches!(
+        req["team"].as_str(),
+        Some("evanescia" | "silver-wolf" | "nova" | "waveflair")
+    );
+    if req["stage"] != "pompom" && !(moc && can_build) {
+        return Err("This encounter and team do not support relic tuning.".into());
     }
     let units = req["units"]
         .as_array()

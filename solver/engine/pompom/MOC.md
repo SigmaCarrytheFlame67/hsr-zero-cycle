@@ -37,7 +37,7 @@ These are sample outputs for planning seed 1, width 10 and the default panels. V
 | Stage | Wave 1 AV | Wave 2 AV | Expanded actions | Replays that clear |
 |---|---:|---:|---:|---:|
 | Hoolay | 60.241 | 64.236 | 638 | 349 / 1000 |
-| Yabuli | 60.241 | 128.580 | 1,636 | 169 / 1000 |
+| Yabuli | 60.241 | 128.580 | 1,636 | 91 / 1000 |
 | Swarm Nightmare | 60.241 | 72.464 | 905 | 396 / 1000 |
 | Lance of Fury | 72.464 | 115.626 | 1,358 | 12 / 1000 |
 

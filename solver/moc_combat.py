@@ -38,6 +38,10 @@ class EnemyState:
     burn_left: int = 0
     inherited_break: bool = False
     enraged: bool = False
+    frenzy: bool = False
+    exposed: int = 0
+    revelry: bool = False
+    speed_bonus: float = 0.
 
     @property
     def data(self):
@@ -119,6 +123,8 @@ class Combat(KitEngine):
                 bonus += self.sees * .18
         m["cd"] = m.get("cd", 0.) + self.sacerdos[actor] * .18
         m["dmg"] = m.get("dmg", 0.) + bonus
+        if isinstance(target, EnemyState) and target.exposed:
+            m["vuln"] = m.get("vuln", 0.) + target.data.skills["Skill03"].params[2]
         if target and (self.enemy_code(target), HOLIDAY) in self.debuffs:
             m["vuln"] = m.get("vuln", 0.) + self.cones[W][2]
         return m
@@ -151,6 +157,8 @@ class Combat(KitEngine):
             if actor == R and kind in ("basic", "skill") and self.units[R].cavern_id == "127":
                 self.deliverer = self.kits[R].present
         self._notify_kits(event, **kw)
+        if event == "turn_start" and not kw["extra"] and self.wave == 2:
+            self._lycan_turn(actor)
 
     def _notify_kits(self, event, **kw):
         slots = _RECIPIENTS.get(event)
@@ -268,7 +276,8 @@ class Combat(KitEngine):
                 m[k] = m.get(k, 0.) + v
         self.emit("before_hit", actor=actor, target=t, tag=tag, mods=m)
         chance = u.cr + m.get("crit", 0.)
-        dice = self.display_rng if t.dead else self.rng
+        limbo = t.dead
+        dice = self.display_rng if limbo else self.rng
         crit = bool(can_crit and (m.get("force_crit") or chance >= 1 or dice.random() < chance))
         cd = u.cd + m.get("cd", 0.)
         atk = u.atk + u.base_atk * m.get("atk", 0.) + m.get("flat_atk", 0.)
@@ -291,6 +300,8 @@ class Combat(KitEngine):
                 self._break(t, actor, element, m)
         self.emit("hit", actor=actor, target=t, tag=tag, damage=normal, crit=crit,
                   is_summon=bool(m.get("summon")), is_ult=tag == "ult", is_true=False)
+        if not limbo and t.mid == HOOLAY and tag != "summon":
+            self._dispel_terror(actor)
         return normal + true
 
     def _post_attack_procs(self, actor, targets, *, tag, spent_sp=False, is_summon=False, **kw):
@@ -309,4 +320,6 @@ class Combat(KitEngine):
                 reward = self.elite_energy if t.data.rank == "Elite" else t.data.kill_energy
                 self.gain_energy(t.killer, reward)
                 self.emit("kill", actor=t.killer, target=t)
+            if self.wave == 2 and t.mid != HOOLAY:
+                self._end_if_unmarked()
         self.kills.clear()

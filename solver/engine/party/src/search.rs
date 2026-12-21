@@ -11,7 +11,7 @@ fn diagnostic(s: &mut State) -> Value {
         "hp":s.hp,"max_hp":s.max_hp,"gauge":s.gauge,"spd":s.spd,"energy":s.energy,
         "sp":s.sp,"cap":s.sp_cap,"pl":s.points,"pommy":s.pommy,"bliss":s.bliss,
         "draw":rng.getrandbits(32),"legal":s.legal(),"cleared":s.cleared,"wiped":s.wiped,
-        "debuffs":s.debuffs,"targets":s.targets,"packets":packet,
+        "debuffs":s.debuffs,"targets":s.targets,"packets":packet,"gear":s.gear.snapshot(),
     });
     d["kits"] = json!(SLOTS.map(|i| s.role(i).counters(s, i)).collect::<Vec<_>>());
     d

@@ -29,16 +29,20 @@ Send the following request to the browser engine.
 }
 ```
 
-The current model found **206.189 AV** from these panels and controls. Phase 1 took 92.412 AV and phase 2 took 113.777 AV. It searched from battle entry with no supplied route or forced hits. The selected planning seed is favorable. Replaying all 94 inputs and eight holds exactly cleared **0 of 1,000** other trials on seeds 1001–2000. A user could respond to different enemies, damage or Energy by changing the rotation. Strict replay disallows those adaptations.
+The current model found **209.708 AV** from these panels and controls. Phase 1 took 95.931 AV and phase 2 took 113.777 AV. It searched from battle entry with no supplied route or forced hits. The selected planning seed is favorable. Replaying all 95 inputs and 25 holds exactly cleared **0 of 1,000** other trials on seeds 1001–2000. A user could respond to different enemies, damage or Energy by changing the rotation. Strict replay disallows those adaptations.
 
-This result describes the Python combat model and its Rust port. Game accuracy still depends on the underlying character, gear and stage models. A modeled 206 AV clear spends 206 AV. The same stage also supports a separate 0 AV challenge.
+The earliest visible RNG requirement is Tribbie’s Ultimate after Archer’s first Skill, Freeform and Mind’s Eye. Tribbie needs the first Soulmend Shears in this rotation. Her 100 aggro out of 350 gives a 28.57% chance. In those 1,000 other trials the attack hit her 290 times. The other 710 fell short at 114.131 out of 120 Energy. Later inputs diverged even on the 290 favorable openings.
+
+This result describes the Python combat model and its Rust port. Game accuracy still depends on the underlying character, gear and stage models. A modeled 209.708 AV clear spends 209.708 AV. The same stage also supports a separate 0 AV challenge.
 
 | Slot | Character | ID | Investment | Light Cone | Cavern and planar | SPD |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Archer | 1015 | E1S1 | Baptism of Pure Thought | Eagle and Vonwacq | 148 |
-| 1 | Rin Tohsaka | 1508 | E1S1 | Flickering Stars | Genius and Rutilant | 145 |
+| 1 | Rin Tohsaka | 1508 | E1S1 | Flickering Stars | Genius and Rutilant | 148 |
 | 2 | Tribbie | 1403 | E1S5 | Dance! Dance! Dance! | Eagle and Vonwacq | 120 |
 | 3 | Sparkle | 1306 | E1S5 | Dance! Dance! Dance! | Eagle and Vonwacq | 175 |
+
+Rin’s preset uses a planner target of 95% CR and reaches 86.728% with 40 or fewer useful rolls. Rutilant checks her live CR against 70%.
 
 The other registered characters are Dan Heng • Imbibitor Lunae (1213), Pela (1106), Huohuo (1217) and Tingyun (1202). Check [examples/party_requests.json](examples/party_requests.json) for seven search inputs. Each example includes a request object only. The first five should find a clear. The final two exercise progress reporting, different slot orders and forced hits.
 
@@ -46,9 +50,9 @@ For a slower team with healing, keep Archer and Rin, then try the following slot
 
 | Slot 2 | Slot 3 | AV budget | Modeled clear |
 | --- | --- | --- | --- |
-| Sparkle | Huohuo | 500 | 429.181 AV |
-| Tribbie | Huohuo | 500 | 429.950 AV |
-| Tingyun | Huohuo | 700 | 657.935 AV |
+| Sparkle | Huohuo | 500 | 434.149 AV |
+| Tribbie | Huohuo | 500 | 420.169 AV |
+| Tingyun | Huohuo | 700 | 615.138 AV |
 
 ## Controls
 
@@ -91,7 +95,21 @@ Verification replays the path without replanning. `verification.openings` counts
 
 The 24-cone catalog lists the modeled `effects` on each cone. Empty effect lists provide only base and panel values. The Python Light Cone model simplifies several conditional effects into static bonuses. Changing `cone_id` updates the modeled cone effects and base stats. Supply matching panel stats too, since the solver cannot infer a new relic loadout from the old panel alone.
 
-Modeled set effects follow the current Python reference. Eagle (110) advances the wearer after an Ultimate. Diviner (130) checks pre-battle SPD for CR. Vonwacq (308) checks opening speed, Keel (310) adds party CD and Penacony (312) buffs other allies of the wearer’s element. Each Lushaka (317) wearer outside slot 0 contributes 12% of slot 0’s base ATK to that slot. Punklorde (325) and City of Converging Stars (326) use their modeled CD rules. Other sets contribute panel stats only. Conditional effects such as Genius DEF ignore and Rutilant’s in-battle damage threshold still require independent verification and implementation.
+The planner already applies unconditional properties from the pinned [4.7 relic tables](../../data/starrailres/relic_sets.json). These include Genius’s 10% Quantum DMG and Rutilant’s 8% CR. The combat host adds only the conditional effects below.
+
+| Set IDs | Implemented combat effects for this roster |
+| --- | --- |
+| 101, 102, 110 | Passerby’s starting SP, Musketeer’s Basic bonus and Eagle’s Ultimate advance |
+| 108, 112 | Genius ignores 10% DEF and another 10% against a currently Quantum-weak defender, including implanted weakness. Wastelander grants target-specific CR against debuffed enemies. This roster cannot inflict Imprisonment. |
+| 114, 121 | Messenger grants party SPD on allied Ultimates. Sacerdos applies separate two-stack CD grants per wearer on single-target allied casts. |
+| 122, 131 | Scholar tracks the next Skill after an Ultimate. Navigator gains a stack at entry and on a Skill, then loses one on turn start or after an Ultimate. |
+| 124, 130 | Poet and Diviner check the wearer’s pre-battle SPD. |
+| 301, 302, 311 | Space Sealing Station, Fleet and Glamoth check current SPD. |
+| 306, 309 | Salsotto checks current CR for Ultimates and follow-ups. Rutilant checks current CR for Basic ATKs and Skills. Target-only crit bonuses cannot activate these effects. |
+| 308, 310, 312, 317 | Vonwacq’s opening advance, Keel’s party CD, Penacony’s damage for other same-type allies and Lushaka’s 12% of slot 0 base ATK per wearer outside that slot |
+| 314, 319, 320, 328 | Izumo checks another character’s Path, Bone Collection checks current Max HP, Giant Tree checks SPD for outgoing healing and Cosmic Life Sciences checks Max Energy. |
+
+City of Converging Stars (326) currently gives the party CD after an enemy falls. Its personal follow-up ATK effect remains unmodeled. Punklorde (325) has no activation on these eight non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
 
 ## Extend and verify
 

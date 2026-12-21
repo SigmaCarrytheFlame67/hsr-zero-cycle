@@ -60,9 +60,12 @@ class MoonRageTests(unittest.TestCase):
         self.assertFalse(boss.enraged)
         self.assertTrue(s.enemies[1].enraged)
         self.assertEqual((s.irate, boss.flag, boss.gauge), (0, 1, 7500.))
-        s._moon_end()
+        self.assertIsNotNone(s.rage_gauge)
+        spawn = s.wolf_gauge
+        s._remove_rage(s.enemies[1])
         self.assertIsNone(s.rage_gauge)
         self.assertFalse(s.enemies[1].enraged)
+        self.assertEqual(s.wolf_gauge, spawn)
 
     def test_skill04_uses_player_coefficient_and_adds_distance(self):
         s, boss = self.s, self.b
@@ -82,9 +85,11 @@ class MoonRageTests(unittest.TestCase):
                                .5 * boss.data.atk * 1150 / (1150 + s.live_stat(H, "def")))
         self.assertEqual(s.irate, 5)
 
-    def test_cap_and_unresolved_interrupt_are_not_ordinary_turns(self):
+    def test_irate_cap_adds_terror_and_only_hitting_hoolay_removes_it(self):
         s, boss = self.s, self.b
         s._next_phase()
+        s._new_enemy(WOLF_2)
+        s.pins = (H,)
         s._moon_start()
         s.irate = 7
         s._dark_attack(boss, "Skill02")
@@ -92,8 +97,37 @@ class MoonRageTests(unittest.TestCase):
         s._rage_reaction(mid_pair=False)
         self.assertEqual(s.irate, 0)
         self.assertTrue(any(row["label"].startswith("Hoolay Skill05") for row in s.trace))
-        self.assertTrue(s.stop)
-        self.assertFalse(s.legal_actions())
+        self.assertFalse(s.stop)
+        self.assertEqual(s.terror[H], 2)
+        s._begin(H, extra=True)
+        self.assertEqual(s.terror[H], 2)
+        s._begin(H)
+        s._deal_hit(H, s.enemies[1], .1, tag="skill")
+        self.assertEqual(s.terror[H], 1)
+        blocked = s.clone()
+        blocked._begin(H)
+        self.assertIn("Terrified", blocked.stop)
+        s._deal_hit(H, boss, .1, tag="skill")
+        s._begin(H)
+        self.assertFalse(s.stop)
+        self.assertEqual(s.terror[H], 0)
+
+    def test_enraged_bleed_uses_hp_and_caster_atk_for_two_regular_turns(self):
+        s = self.s
+        s._new_enemy(WOLF_1)
+        wolf = s.enemies[1]
+        s.pins = (H,)
+        s._moon_start()
+        s._enemy_turn(wolf)
+        hp = s.ally_hp[H]
+        damage = min(.30 * s.ally_max_hp[H], 5. * wolf.data.atk)
+        damage *= 1150 / (1150 + s.live_stat(H, "def"))
+        s._begin(H, extra=True)
+        self.assertEqual(hp, s.ally_hp[H])
+        for n in (1, 2, 2):
+            s._begin(H)
+            self.assertAlmostEqual(hp - s.ally_hp[H], n * damage)
+        self.assertFalse(s.stop)
 
     def test_sixth_attack_changes_the_rejected_plan(self):
         s, n, blocked = try_path(self.units, 9, self.path, record=True)

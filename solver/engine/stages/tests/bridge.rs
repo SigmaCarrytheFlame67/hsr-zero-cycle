@@ -16,6 +16,11 @@ struct Party {
     advances: Vec<(usize, f64)>,
     ticks: Vec<(usize, usize, f64)>,
     effect_res: f64,
+    summon: Option<usize>,
+    no_elation: bool,
+    immune: bool,
+    controlled: Vec<usize>,
+    last_kill: Option<usize>,
 }
 impl PartyHost for Party {
     fn rng(&mut self) -> &mut PyRng {
@@ -29,15 +34,47 @@ impl PartyHost for Party {
         self.state.hp[hit.slot] -= hit.raw;
         self.state.energy[hit.slot] += hit.energy;
     }
+    fn summon_aggro(&self) -> Option<f64> {
+        self.summon.map(|_| 100.)
+    }
+    fn summon_owner(&self) -> usize {
+        self.summon.unwrap_or(2)
+    }
+    fn summon_name(&self) -> &'static str {
+        "Bird"
+    }
+    fn receive_summon(&mut self, hit: IncomingHit) {
+        assert_eq!(hit.slot, 4);
+        self.hits.push(hit);
+    }
+    fn advance_summon(&mut self, g: f64) {
+        self.advances.push((4, g));
+    }
+    fn is_elation(&self, _: usize) -> bool {
+        !self.no_elation
+    }
+    fn cc_immune(&self, _: usize) -> bool {
+        self.immune
+    }
+    fn controlled(&mut self, slot: usize) {
+        self.controlled.push(slot);
+    }
     fn gain_energy(&mut self, slot: usize, base: f64, fixed: f64, bonus: f64) {
         let change = base * (1. + bonus) + fixed;
         self.gains.push((slot, change));
         self.state.energy[slot] += change;
     }
+    fn enemy_killed(&mut self, slot: usize, _: f64) {
+        self.last_kill = Some(slot);
+    }
     fn advance_ally(&mut self, slot: usize, gauge: f64) {
         self.advances.push((slot, gauge))
     }
-    fn effect_res(&self, _: usize) -> f64 {
+    fn effect_res(&self, slot: usize) -> f64 {
+        assert!(slot < 4);
+        if self.summon.is_some() && self.state.aggro == [0.; 4] {
+            assert_eq!(slot, self.summon_owner());
+        }
         self.effect_res
     }
     fn break_tick(&mut self, actor: usize, target: usize, _: f64, hp: f64, _: f64) {
@@ -79,6 +116,11 @@ fn game(slug: &str, nemesis: Option<usize>) -> (StageBoard, Party) {
         advances: vec![],
         ticks: vec![],
         effect_res: 0.,
+        summon: None,
+        no_elation: false,
+        immune: false,
+        controlled: vec![],
+        last_kill: None,
     };
     board.start(&mut party);
     (board, party)
@@ -136,6 +178,7 @@ fn external_entry_has_no_default_techniques_or_neutral_aha() {
     let (mut board, mut party) = new_game();
     assert_eq!(board.level(), 95);
     assert_eq!(board.pl_per_ult(), 5);
+    close(board.instant_base(), 9398.516);
     assert_eq!(board.basic_bonus(), 0.);
     assert_eq!((board.wave(), board.phase()), (1, 1));
     for enemy in board.enemies() {
@@ -157,6 +200,70 @@ fn external_entry_has_no_default_techniques_or_neutral_aha() {
         board.with_host(&mut party, |t| t.finish()),
         BoardOutcome::Stopped(_)
     ));
+}
+
+#[test]
+fn neutral_aha_bypasses_the_barrier_reduction_without_earning_kill_energy() {
+    let (mut b, mut p) = new_game();
+    to_boss(&mut b, &mut p);
+    assert_eq!(p.last_kill.take(), Some(1));
+    let hp = b.enemy_hp();
+    b.with_host(&mut p, |t| {
+        t.neutral_aha_damage(0, hp * 0.4);
+        t.neutral_aha_damage(1, 1e8);
+        t.settle_kills();
+        t.after_aha();
+    });
+    assert_eq!(p.gains.len(), 2);
+    assert_eq!(p.last_kill, None);
+    close(b.enemy_hp(), hp * 0.58);
+    close(b.barrier(), hp * 0.65);
+    b.with_host(&mut p, |t| t.neutral_aha_damage(0, 100.));
+    close(b.barrier(), hp * 0.65 - 100.);
+}
+
+#[test]
+fn extra_summon_uses_formation_aggro_and_nemesis_without_avatar_indexing() {
+    let (mut b, mut p) = game("hoolay", None);
+    p.summon = Some(1);
+    p.state.aggro = [0.; 4];
+    assert_eq!(next(&mut b, &mut p), Some(0));
+    assert_eq!(
+        p.hits.iter().map(|h| h.slot).collect::<Vec<_>>(),
+        vec![4, 2, 3]
+    );
+    assert!(p.notes.iter().any(|n| n.contains("Bird Aha Pearl")));
+    assert_eq!(next(&mut b, &mut p), Some(1));
+    assert_eq!(p.hits.last().unwrap().slot, 4);
+    assert!(p.controlled.is_empty());
+    let (mut b, mut p) = game("swarm-nightmare", Some(1));
+    p.summon = Some(1);
+    discard_opening(&mut b, &mut p);
+    close(b.break_effect_bonus(1), 0.);
+    assert_eq!(next(&mut b, &mut p), Some(0));
+    close(b.break_effect_bonus(1), 2.);
+    close(b.break_effect_bonus(0), 0.);
+    assert_eq!(p.advances, vec![(1, 100000.), (4, 100000.)]);
+}
+
+#[test]
+fn warrior_checks_summon_owners_res_and_logs_the_actual_target() {
+    for resist in [false, true] {
+        let (mut b, mut p) = game("lance-of-fury", None);
+        p.summon = Some(1);
+        p.state.aggro = [0.; 4];
+        p.effect_res = if resist { 1. } else { 0. };
+        while !matches!(b.next_event().unwrap().enemy, Some(2 | 3)) {
+            next(&mut b, &mut p);
+        }
+        p.rng = PyRng::new(4);
+        next(&mut b, &mut p);
+        assert_eq!(p.hits.last().unwrap().slot, 4);
+        assert_eq!(
+            p.notes.iter().any(|s| s == "Reverberation applied to Bird"),
+            !resist
+        );
+    }
 }
 
 #[test]
@@ -251,6 +358,44 @@ fn barrier_separates_player_elation_from_ordinary_attacks_and_pays_kill_energy()
         BoardOutcome::Victory
     );
     assert_eq!(board.remaining(), 0.);
+}
+
+#[test]
+fn yabuli_checks_one_more_before_the_no_germ_fallback_and_eyes() {
+    let (mut b, mut p) = new_game();
+    to_boss(&mut b, &mut p);
+    p.state.aggro = [0., 0., 0., 100.];
+    for _ in 0..3 {
+        attack(&mut b, &mut p, packet(0, 1e8));
+    }
+    assert_eq!(b.with_host(&mut p, |t| t.finish()), BoardOutcome::NewPhase);
+    // First pair is Mark, Howl. The actor and Lysisgenesis are both due.
+    assert_eq!(next(&mut b, &mut p), Some(0));
+    assert_eq!(p.hits.len(), 5);
+    assert_eq!(next(&mut b, &mut p), None);
+    // Remove both sets of Germs before either conditional decision.
+    for i in b.live_targets() {
+        if i != 0 {
+            attack(&mut b, &mut p, packet(i, 1e8));
+        }
+    }
+    assert_eq!(b.live_targets(), vec![0]);
+    for (round, total) in [(2, 5), (3, 9)] {
+        b.with_host(&mut p, |t| t.on_skill(3)); // clear the previous Decay
+        p.hits.clear();
+        assert_eq!(next(&mut b, &mut p), Some(0));
+        // Round two begins with flag 3 (OneMore active). Round three
+        // reaches flag 3 on action 2, then discharges six Eyes.
+        assert_eq!(p.hits.len(), total, "round {round}");
+        assert_eq!(
+            p.hits[..5].iter().map(|x| x.slot).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 3]
+        );
+        assert!(p.hits[..5].iter().all(|x| x.energy == 10.));
+        assert!(p.hits[5..].iter().all(|x| x.energy == 20.));
+        assert!(p.hits[4].raw > p.hits[0].raw);
+    }
+    assert_eq!(p.hits.iter().map(|h| h.energy).sum::<f64>(), 130.);
 }
 
 #[test]
@@ -366,12 +511,22 @@ fn hoolay_host_handles_rebel_shadow_and_initial_wolf_clock() {
         let mut b = b.clone();
         let mut p = p.clone();
         p.rng = PyRng::new(seed);
+        let (mut protected, mut alt_p) = (b.clone(), p.clone());
+        alt_p.immune = true;
+        next(&mut protected, &mut alt_p);
+        assert!(alt_p.controlled.is_empty() && alt_p.advances.is_empty());
         assert_eq!(next(&mut b, &mut p), Some(1));
         close(b.av(), 10_000. / 227.04);
         let slot = p.hits.last().unwrap().slot;
         assert_eq!(b.can_act(slot), !should_hit);
         if should_hit {
             close(b.ally_speed_ratio(slot), -0.1);
+            assert_eq!(p.controlled, vec![slot]);
+            let mut mixed = b.clone();
+            p.no_elation = true;
+            mixed.with_host(&mut p, |t| t.on_aha());
+            assert!(!mixed.can_act(slot));
+            p.no_elation = false;
             assert_eq!(p.advances, vec![(slot, -5000.)]);
             let mut dispelled = b.clone();
             assert!(dispelled.with_host(&mut p, |t| t.cleanse(slot)));

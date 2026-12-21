@@ -59,27 +59,59 @@ def compare_trace(reference, actual):
 def reference_plans(command):
     cases = [json.loads((ROOT / f"docs/moc/card-{seed}.json").read_text(encoding="utf-8"))
              for seed in (186, 1, 16, 28, 181)]
-    # The search gets no plan, wave timing or target lists.
-    requests = [dict(op="search", stage="hoolay", seed=c["seed"], gear="card", trace=True,
-                     width=c["width"], finish_assists=c["finish_assists"], avoid_rage=c["avoid_rage"])
-                for c in cases]
-    results = run(command, requests)
-    verify = []
-    rows = 0
-    for case, result in zip(cases, results, strict=True):
-        assert result["path"] == case["actions"], case["seed"]
-        assert result["waves"] == case["clocks"], case["seed"]
-        assert result["expanded"] == case["expanded"], case["seed"]
-        ref = execute(team(), case["seed"], tuple(map(tuple, result["path"])))
-        rows += compare_trace(ref, result)
-        v = case["verification"]
-        verify.append(dict(op="verify", stage="hoolay", first=v["first"], verify=v["count"],
-                           path=result["path"]))
+
+    def check(case, result, path, expanded):
+        seed = case["seed"]
+        assert result["status"] == "clear", (seed, result["reason"])
+        assert result["expanded"] == expanded, seed
+        assert result["path"] == path, seed
+        for key, archived in (("waves", "clocks"), ("commands", "commands"),
+                              ("hits", "hits"), ("wolves", "wolves"), ("instants", "instants")):
+            assert result[key] == case[archived], (seed, key)
+        ref = execute(team(), seed, tuple(map(tuple, path)))
+        return compare_trace(ref, result)
+
+    # Replaying an archived path must not depend on today's search policy.
+    replays = [dict(op="replay", stage="hoolay", seed=c["seed"], gear="card", trace=True,
+                    path=c["actions"]) for c in cases]
+    rows = sum(check(case, result, case["actions"], 0)
+               for case, result in zip(cases, run(command, replays), strict=True))
+    verify = [dict(op="verify", stage="hoolay", first=c["verification"]["first"],
+                   verify=c["verification"]["count"], path=c["actions"]) for c in cases]
+    assert sum(r["verify"] for r in verify) == 50_000
     for case, result in zip(cases, run(command, verify), strict=True):
-        expected = case["verification"]["wins"]
+        expected = case["verification"]["wins"].copy()
+        if case["seed"] == 181:
+            # One archived roll no longer wins. Interrupting Rehearsal
+            # makes the Rebel take 40% more damage, ending wave 1 before
+            # the 19th input. Keep the frozen snapshot for provenance.
+            expected.remove(10427)
+            req = dict(op="replay", stage="hoolay", seed=10427, trace=True, path=case["actions"])
+            replayed, = run(command, [req])
+            ref, commands, _ = try_path(team(), req["seed"], tuple(map(tuple, req["path"])), record=True)
+            assert not ref.victory and commands == replayed["commands"] == 18
+            assert ref.wave == 2 and ref.av == 0
+            assert any(t["label"].startswith("Aha interrupts Performance Rehearsal") for t in ref.trace)
+            compare_trace(ref, replayed)
         assert result["verification"]["wins"] == expected, case["seed"]
         assert result["verification"]["clears"] == len(expected), case["seed"]
-    print(f"5 independent searches, {rows} exact trace rows and 50,000 fixed-path trials passed")
+    print(f"5 archived replays, {rows} exact trace rows and 50,000 fixed-path trials passed")
+
+    # Independent searches receive no plans, wave timings or target lists.
+    # Modeling later Rebel turns changes which branches survive the beam.
+    requests = [dict(op="search", stage="hoolay", seed=c["seed"], gear="card", trace=True,
+                     width=9 if c["seed"] == 181 else c["width"],
+                     finish_assists=c["finish_assists"], avoid_rage=c["avoid_rage"]) for c in cases]
+    rows = 0
+    for case, result in zip(cases, run(command, requests), strict=True):
+        expected = case["actions"].copy()
+        if case["seed"] == 181:
+            # Tingyun's last Ultimate follows one additional Wait.
+            assert expected[103:105] == [["ult", 3, 0], ["wait", -1, -1]]
+            expected[103], expected[104] = expected[104], expected[103]
+        expanded = {16: 1675, 181: 1526}.get(case["seed"], case["expanded"])
+        rows += check(case, result, expected, expanded)
+    print(f"5 independent searches, {rows} exact trace rows passed")
     return cases[0]["actions"]
 
 

@@ -127,6 +127,7 @@ name = "hsr_teams"
 version = "0.1.0"
 dependencies = [
  "hsr_common",
+ "hsr_stages",
  "serde",
  "serde_json",
 ]

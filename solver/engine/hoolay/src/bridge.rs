@@ -35,8 +35,32 @@ pub trait PartyHost {
     fn view(&self) -> PartyView;
     /// Handle Energy and incoming damage together, including shields and saves.
     fn receive(&mut self, hit: IncomingHit);
+    /// Optional fifth target, inserted next to its owner in formation.
+    /// Return None while it is absent, knocked out or untargetable.
+    fn summon_aggro(&self) -> Option<f64> {
+        None
+    }
+    fn summon_owner(&self) -> usize {
+        R
+    }
+    fn summon_name(&self) -> &'static str {
+        "Summon"
+    }
+    /// Host slot 4 is the summon. It never indexes the avatar arrays.
+    fn receive_summon(&mut self, _hit: IncomingHit) {}
+    fn advance_summon(&mut self, _gauge: f64) {}
+    /// Aha only clears control on characters of the Elation path.
+    fn is_elation(&self, _slot: usize) -> bool {
+        true
+    }
+    fn cc_immune(&self, _slot: usize) -> bool {
+        false
+    }
+    fn controlled(&mut self, _slot: usize) {}
     /// Energy from kills and other stage procs, separate from incoming hits.
     fn gain_energy(&mut self, slot: usize, base: f64, fixed: f64, err_bonus: f64);
+    /// Distinguish kill-only kit listeners from other stage Energy gains.
+    fn enemy_killed(&mut self, _slot: usize, _err_bonus: f64) {}
     /// Absolute gauge distance, e.g. 10_000 = a whole action.
     fn advance_ally(&mut self, slot: usize, gauge: f64);
     /// Direct HP caps or drains bypass ordinary damage defenses.
@@ -148,7 +172,34 @@ impl Battle<'_> {
     pub fn has_party_host(&self) -> bool {
         self.is_external()
     }
+    pub fn cc_immune(&self, slot: usize) -> bool {
+        slot < 4 && self.bridge.host.as_ref().is_some_and(|h| h.cc_immune(slot))
+    }
+    pub fn controlled(&mut self, slot: usize) {
+        if slot < 4 {
+            self.push_party();
+            if let Some(host) = &mut self.bridge.host {
+                host.controlled(slot);
+            }
+            self.pull_party();
+        }
+    }
+    pub fn is_elation(&self, slot: usize) -> bool {
+        slot < 4
+            && self
+                .bridge
+                .host
+                .as_ref()
+                .is_some_and(|host| host.is_elation(slot))
+    }
     pub fn effect_res(&self, slot: usize) -> f64 {
+        // A summoned ally inherits its owner's RES. The internal MEM
+        // target is never a valid index in the host's four actor panels.
+        let slot = if slot == MEM {
+            self.summon_owner()
+        } else {
+            slot
+        };
         self.bridge
             .host
             .as_ref()
@@ -163,6 +214,13 @@ impl Battle<'_> {
         }
     }
     pub fn actor_name(&self, slot: usize, default: &'static str) -> &'static str {
+        if slot == MEM {
+            return self
+                .bridge
+                .host
+                .as_ref()
+                .map_or(default, |host| host.summon_name());
+        }
         self.bridge
             .view
             .as_ref()
@@ -309,8 +367,16 @@ impl StageBoard {
     pub fn basic_bonus(&self) -> f64 {
         self.b().stage.basic_bonus()
     }
+    pub fn instant_base(&self) -> f64 {
+        self.b().stage.instant_base()
+    }
     pub fn can_crit(&self, i: usize, actor: usize) -> bool {
         self.targetable(i) && self.b().stage.can_crit(self.b(), i, actor)
+    }
+    /// Included automatically in ordinary Break packets. Only add this
+    /// manually for a separate damage formula such as Super Break.
+    pub fn break_effect_bonus(&self, actor: usize) -> f64 {
+        self.b().stage.break_effect_bonus(self.b(), actor)
     }
     pub fn ally_atk_ratio(&self, actor: usize) -> f64 {
         self.b().stage.ally_atk_ratio(self.b(), actor)
@@ -397,6 +463,16 @@ impl StageBoard {
 }
 
 impl BoardTurn<'_, '_> {
+    /// One enemy bounce of a neutral Aha Instant. The party owns the roll,
+    /// mitigation and ally bounces. Use settle_kills and after_aha once the
+    /// sequence is complete. The event actor earns no kill Energy.
+    pub fn neutral_aha_damage(&mut self, i: usize, damage: f64) {
+        if i >= self.b.enemies.len() || !damage.is_finite() || damage < 0. {
+            self.b.interrupt("Invalid neutral Aha packet");
+        } else if self.b.stop.is_empty() {
+            self.b.subtract(i, damage, -1);
+        }
+    }
     pub fn resolve(&mut self, event: BoardClock) {
         let b = &mut *self.b;
         if !b.stop.is_empty() || b.victory {

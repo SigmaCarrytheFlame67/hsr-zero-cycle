@@ -25,7 +25,7 @@ import light_cones
 import roster
 import skill_data
 import relic_builds
-from kits.engine import KitEngine
+from kits.relics import RelicEngine
 from kits.globals import Account, GlobalEngine, KEYS as GLOBAL_KEYS
 from kits.revels import RevelsEngine
 from kits.nova import NovaEngine
@@ -267,7 +267,7 @@ SPECIAL_DIMENSION_CHARS = {
 }
 
 
-class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEngine, PearlEngine, KitEngine):
+class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEngine, PearlEngine, RelicEngine):
     """Action-steppable King Pom-Pom Difficulty IV simulator for any 4 UnitSpecs."""
 
     stage_atk, stage_def = BIG_ATK, BIG_DEF
@@ -888,7 +888,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             cd += self.kits[self.sp_slot].team_cd(self)
         if self.converging and any(x.planar_name == "City of Converging Stars" for x in self.units):
             cd += 0.12
-        if u.planar_name == "Punklorde Stage Zero":
+        if self.n_elation and u.planar_name == "Punklorde Stage Zero":
             cd += 0.32
         if u.cavern_name == "Diviner of Distant Reach":
             cr += 0.18 if u.panel_spd >= 160.0 else (0.10 if u.panel_spd >= 120.0 else 0.0)

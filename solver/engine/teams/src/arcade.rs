@@ -130,7 +130,7 @@ impl State {
     }
     pub(super) fn sparx_actions(&self, out: &mut Vec<Act>) {
         let mut codes = self.t_codes();
-        if !self.cfg.all_targets {
+        if !self.cfg.all_targets && self.moc.is_none() {
             codes.truncate(1);
         }
         if self.arcade.thrill + self.sp > 0 {
@@ -390,7 +390,11 @@ impl State {
         if self.sp > 0 {
             out.push(Act::new("skill", SW, -1));
         }
-        let n = if self.cfg.all_targets { 5 } else { 2 };
+        let n = if self.cfg.all_targets || self.moc.is_some() {
+            usize::MAX
+        } else {
+            2
+        };
         out.extend(
             self.t_codes()
                 .into_iter()
@@ -574,13 +578,7 @@ impl State {
         if let Some(sum) = self.arcade.sword.take() {
             let dmg = sum * self.p(SW, 3, 4);
             if dmg > 0. {
-                let hp = |t: usize| {
-                    if t == KING {
-                        self.boss.hp
-                    } else {
-                        self.adds[t - 1].hp
-                    }
-                };
+                let hp = |t: usize| self.enemy_hp(t);
                 // Python max selects the first largest target, even on ties.
                 let top = self
                     .live()

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from moc_builds import R, W
 from moc_combat import EnemyState, HOLIDAY
-from moc_rage import MoonRage
+from moc_rage import ALLY_NAMES, MoonRage
 from moc_data import (AHA_PUNCHLINE, AI, CYCLE_AV, ENEMIES, HOOLAY, REBEL,
                       INSTANT_BASE, INSTANT_COEF, INSTANT_ENERGY, INSTANT_HITS, INSTANT_ODDS, INSTANT_SPD,
                       RAGE_EVENT_SPD, SHADOW, SUMMONS, SUMMON_EVENT_SPD, WAVES, WOLF_1, WOLF_2,
@@ -17,7 +17,6 @@ from universal_sim import punchline_mult
 
 NAMES = {REBEL: "Rebel", SHADOW: "Shadow", HOOLAY: "Hoolay",
          WOLF_1: "Sableclaw", WOLF_2: "Eclipse"}
-ALLY_NAMES = {0: "H", 1: "W", 2: "R", 3: "T", 12: "Mem"}
 
 
 class Stage(MoonRage):
@@ -32,6 +31,8 @@ class Stage(MoonRage):
         self.phase = 1
         self.av = 0.
         self.enemies = []
+        self.terror = [0] * 4
+        self.bleed = {}
         self.moon_entries = 0
         self._reset_moon()
         self.gauge = [10000.] * 4
@@ -92,7 +93,9 @@ class Stage(MoonRage):
             yield "spawn", 0, self.wolf_gauge, SUMMON_EVENT_SPD, 250
         if self.rage_gauge is not None:
             yield "rage", 0, self.rage_gauge, RAGE_EVENT_SPD, 240
-        yield "instant", 0, self.instant_gauge, INSTANT_SPD, 300
+        # Event 70001 appears on positive Punchline and pauses at zero.
+        if self.points > 0:
+            yield "instant", 0, self.instant_gauge, INSTANT_SPD, 300
 
     def _advance_clock(self):
         items = list(self._clock_items())
@@ -165,6 +168,8 @@ class Stage(MoonRage):
         defense = t.data.defense * max(0., 1. - mods.get("ignore", 0.))
         elem = 1. - t.data.res.get("Quantum", 0.) + mods.get("pen", 0.)
         vulnerable = self.cones[W][2] if (self.enemy_code(t), HOLIDAY) in self.debuffs else 0.
+        if t.exposed:
+            vulnerable += t.data.skills["Skill03"].params[2]
         return (INSTANT_BASE * INSTANT_COEF * punchline_mult(points) * elem *
                 toughness_multiplier(t.broken, t.inherited_break) *
                 self.defense_constant / (self.defense_constant + defense) * (1 + vulnerable))
@@ -173,6 +178,18 @@ class Stage(MoonRage):
         # BattleEventSkillConfig 7000103, StageAbility_Elation.Skill41_Phase2.
         # Ally Energy and enemy damage are separate outcomes on each bounce.
         points = AHA_PUNCHLINE if extra else self.points
+        if self.wave == 1 and not self.enemies[0].dead:
+            t = self.enemies[0]
+            t.frenzy = True
+            if t.flag == 4 and not t.broken:
+                if (self.enemy_code(t), self.kits[W].IMPRISON) in self.debuffs:
+                    self.stop = "Rebel's Aha interruption needs a pending control recovery"
+                    self._note(self.stop)
+                else:
+                    _, bonus, _, life = t.data.skills["Skill03"].params
+                    t.flag, t.exposed = 2, int(life)
+                    self.points += int(bonus)
+                    self._note("Aha interrupts Performance Rehearsal, +10 Punchline and +40% damage taken")
         hits = []
         k = len(self.instants)
         choices = self.instant_pins[k] if k < len(self.instant_pins) else ()
@@ -207,7 +224,7 @@ class Stage(MoonRage):
                 self._subtract(t, damage, -1)
         self.instants.append(tuple(hits))
         if not extra:
-            self.points = 0
+            self.points -= points
         self._settle_kills()
         self._note(f"Aha {points} PL  " + " ".join(ALLY_NAMES[i] for i in hits if i >= 0))
 
@@ -262,9 +279,56 @@ class Stage(MoonRage):
                 heal = t.data.skills["Skill02"].params[1] * t.data.raw_hp
                 t.hp = min(t.data.raw_hp, t.hp + heal)
             self._dark_attack(t, key)
-        self._note(f"{NAMES[t.mid]} {key} -> " + " ".join(ALLY_NAMES[j] for j in struck))
+        label = ({"Skill02": "Sweep the Right!", "Skill04": "Time to Rock!"}.get(key, key)
+                 if t.mid == REBEL else key)
+        self._note(f"{NAMES[t.mid]} {label} -> " + " ".join(ALLY_NAMES[j] for j in struck))
         if any(hp <= 0 for hp in self.ally_hp):
             self.stop = "Ally defeated"
+        elif t.enraged and t.mid == WOLF_1:
+            self._sableclaw_bleed(t, struck)
+        return center
+
+    def _rebel_turn(self, t):
+        # The charge disables OneMorePerTurn until released or interrupted.
+        if t.flag == 1:
+            self._strike(t, "Skill01")
+            if not self.stop:
+                self._strike(t, "Skill03")
+                t.flag = 4
+        elif t.flag == 4:
+            self._strike(t, "Skill04")
+            t.flag = 2
+        elif t.flag == 2:
+            self._strike(t, "Skill02")
+            if not self.stop:
+                self._get_hyped(t)
+                t.flag = 1
+        else:
+            self.stop = "Unsupported Rocking Rebel decision"
+            self._note(self.stop)
+        t.exposed = max(0, t.exposed - 1)
+
+    def _get_hyped(self, t):
+        speed, chance, _, _, _, ratio, _, bonus = t.data.skills["Skill05"].params
+        for target in self.live_targets():
+            if target is t:
+                continue
+            if not t.frenzy:
+                target.speed_bonus = speed
+                continue
+            damage = (ratio * t.data.raw_hp * self.defense_constant /
+                      (self.defense_constant + target.data.defense) *
+                      (1 - target.data.res.get("Imaginary", 0.)) *
+                      toughness_multiplier(target.broken, target.inherited_break))
+            self._subtract(target, damage, -1)
+            if not target.dead and self.rng.random() < chance:
+                target.revelry = True
+        if t.frenzy:
+            self.points += int(bonus)
+            t.frenzy = False
+            self._note("Get Hyped! hits the other enemies and grants 10 Punchline")
+        else:
+            self._note("Get Hyped! increases the other enemies' SPD")
 
     def _enemy_turn(self, t):
         t.gauge = 10000.
@@ -281,12 +345,10 @@ class Stage(MoonRage):
             self._note(f"{NAMES[t.mid]} recovers")
         t.turns += 1
         if t.mid == REBEL:
-            if t.turns > 1:
-                self.stop = "Rebel's next marked sequence is outside the model"
-                self._note(self.stop)
-                return
-            self._strike(t, "Skill01")
-            self._strike(t, "Skill03")
+            self._rebel_turn(t)
+        elif t.mid == SHADOW and t.revelry:
+            t.revelry = False
+            self._note("Shadow loses its turn to Revelry")
         else:
             for j in range(2 if t.mid == HOOLAY else 1):
                 options = AI[t.mid].get(t.flag, ())
@@ -296,11 +358,8 @@ class Stage(MoonRage):
                     break
                 decision, = options
                 t.flag = decision.next_flag or t.flag
-                if t.enraged and t.mid == WOLF_1:
-                    self.stop = "Unmodeled Sableclaw Bleed"
-                    self._note(self.stop)
-                    break
                 self._strike(t, decision.skill)
+                t.speed_bonus = 0.
                 self._rage_reaction(mid_pair=t.mid == HOOLAY and j == 0)
                 if self.stop:
                     break

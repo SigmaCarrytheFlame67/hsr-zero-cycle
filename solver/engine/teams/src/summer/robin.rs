@@ -91,6 +91,12 @@ impl State {
         self.chord(source);
         self.audition();
     }
+    pub(super) fn robin_wave(&mut self) {
+        self.summer.robin.queued = false;
+        if !self.summer.robin.fever {
+            self.audition();
+        }
+    }
     fn audition(&mut self) {
         if !self.summer.robin.present {
             return;
@@ -175,6 +181,9 @@ impl State {
         }
         self.energy(ROBIN, 10., 0.);
         let damage = raw * 1100. / (1100. + self.live_def(ROBIN));
+        self.bird_damage(damage);
+    }
+    pub(crate) fn bird_damage(&mut self, damage: f64) {
         let total = self.bird_max();
         let loss = damage.min(self.summer.robin.fraction * total);
         self.summer.robin.fraction = (self.summer.robin.fraction - loss / total).max(0.);
@@ -228,13 +237,7 @@ impl State {
             );
         }
         if self.eid(ROBIN) >= 1 && self.summer.robin.tally > 0. {
-            let hp = |t: usize| {
-                if t == KING {
-                    self.boss.hp
-                } else {
-                    self.adds[t - 1].hp
-                }
-            };
+            let hp = |t: usize| self.enemy_hp(t);
             if let Some(t) = self
                 .live()
                 .into_iter()

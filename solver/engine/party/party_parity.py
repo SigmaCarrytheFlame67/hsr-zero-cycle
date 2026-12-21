@@ -93,6 +93,14 @@ def resources(k):
     raise ValueError(k.cid)
 
 
+def equipment(s):
+    g = s._gear
+    return dict(navigator=[g.get(("navigator", j), 0) for j in range(4)],
+                scholar=[g.get(("scholar", j), False) for j in range(4)],
+                messenger=[g.get(("messenger", j), 0) for j in range(4)],
+                sacred=[[g.get(("sacerdos", j, k), (0, 0)) for k in range(4)] for j in range(4)])
+
+
 def snapshot(s):
     rng = Random()
     rng.setstate(s.rng.getstate())
@@ -105,7 +113,7 @@ def snapshot(s):
         sp=s.sp, cap=s.sp_cap, pl=s.points, pommy=s.pommy, bliss=s.work_bliss,
         draw=rng.getrandbits(32), cleared=s.cleared, wiped=s.wiped,
         legal=[] if s.wiped or s.cleared or s.av >= s.max_av else s.legal_actions(),
-        kits=[resources(k) for k in s.kits], packets=list(s.hit_log),
+        kits=[resources(k) for k in s.kits], packets=list(s.hit_log), gear=equipment(s),
         debuffs=[[min(65535,s.debuffs.get((-10-t, name), 0)) for name in DEBUFFS] for t in range(5)],
     )
     s.hit_log.clear()
@@ -229,9 +237,9 @@ def requests(start=0, count=120, varied=False, max_av=300, seed=1):
                 choices = [c["cone_id"] for c in CATALOG["cones"]
                            if c["path"] == PANELS[p["char_id"]]["path"]]
                 p.update(eidolon=rng.randrange(7), superimposition=rng.randrange(1, 6),
-                         cone_id=rng.choice(choices), cavern_id=rng.choice(["102", "110", "130", "mixed"]),
-                         planar_id=rng.choice(["310", "312", "317", "325", "326", "308", "mixed"]),
-                         spd=rng.uniform(95, 210), res=rng.choice([10, 29.99, 30, 44]),
+                         cone_id=rng.choice(choices), cavern_id=rng.choice(["101", "102", "108", "110", "112", "114", "121", "122", "124", "130", "131", "mixed"]),
+                         planar_id=rng.choice(["301", "302", "306", "308", "309", "310", "311", "312", "314", "317", "319", "320", "325", "326", "328", "mixed"]),
+                         spd=rng.uniform(80, 210), res=rng.choice([10, 29.99, 30, 44]),
                          ehr=rng.uniform(0, 120), cr=rng.uniform(5, 100), cd=rng.uniform(50, 240),
                          dmg_bonus=rng.choice([0, 38.88]), err=rng.choice([100, 124.44]),
                          healing=rng.choice([0, 34.56]), generated=bool(rng.randrange(2)))

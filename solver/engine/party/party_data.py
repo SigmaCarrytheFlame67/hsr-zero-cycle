@@ -23,7 +23,7 @@ from relic_builds import report
 # engine accepts independently supplied fixed panels and tuned panels.
 PARTY = [
     ("1015", "23020", 1, 1, "110", "308", 148),
-    ("1508", "23061", 1, 1, "108", "309", 145),
+    ("1508", "23061", 1, 1, "108", "309", 148),
     ("1403", "21018", 1, 5, "110", "308", 120),
     ("1306", "21018", 1, 5, "110", "308", 175),
     ("1213", "23015", 2, 1, "102", "309", 135),
@@ -40,7 +40,12 @@ def unit_data(cid, cone, e, s, cavern, planar, speed):
     character = roster.character_by_id(cid)
     options = dict(char_id=cid, cone_id=cone, eidolon=e, superimposition=s,
                    cavern_id=cavern, planar_id=planar)
-    unit = UnitSpec.from_ui(0, dict(options, auto_spd=True, spd=speed), 40)
+    # Give Rin a CR goal high enough to activate Rutilant. Keep only the
+    # resulting equippable panel, never the planner's requested value.
+    goal = {"cr": 95} if cid == "1508" else {}
+    unit = UnitSpec.from_ui(0, dict(options, auto_spd=True, spd=speed, **goal), 40)
+    if cid == "1508":
+        assert unit.cr >= .70 and unit.gear.useful <= 40
     panel = {}
     for key, value in report(unit)["panel"].items():
         if key == "panel_spd":

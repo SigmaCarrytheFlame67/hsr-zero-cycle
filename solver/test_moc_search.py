@@ -51,6 +51,15 @@ class PlanningTests(unittest.TestCase):
                              sample["count"])
             for check in [seed, *sample["wins"]]:
                 s, n, blocked = try_path(self.units, check, path, record=True)
+                if (seed, check) == (181, 10427):
+                    # Frozen snapshot from before the Rebel's interruption
+                    # applied vulnerability. Wave 1 now ends one input early.
+                    self.assertFalse(s.victory)
+                    self.assertEqual((n, blocked), (18, ("skill", R, -1)))
+                    self.assertEqual((s.wave, s.av), (2, 0.))
+                    self.assertTrue(any(row["label"].startswith("Aha interrupts Performance Rehearsal")
+                                        for row in s.trace))
+                    continue
                 self.assertIsNone(blocked)
                 self.assertTrue(s.victory)
                 self.assertEqual(n, settings["commands"])

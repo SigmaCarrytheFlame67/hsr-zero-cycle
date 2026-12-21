@@ -172,4 +172,9 @@ async function init(){
     $("activity").hidden=false;
   }else search(false);
 }
+// A pasted setup can change only the fragment of an already open page.
+// Start a fresh session for that link, leaving normal #results navigation alone.
+window.addEventListener("hashchange",()=>{
+  if(new URLSearchParams(location.hash.slice(1)).has("setup"))location.reload();
+});
 init().catch(error=>{switchBusy(false);showError(error.message)});

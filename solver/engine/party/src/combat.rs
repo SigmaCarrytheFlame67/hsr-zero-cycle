@@ -157,6 +157,7 @@ impl State {
                 );
             }
         }
+        self.gear_mods(q, &mut mods);
         mods
     }
     pub(super) fn heal(&mut self, source: usize, j: usize, mut amount: f64) {
@@ -204,9 +205,6 @@ impl State {
         cd += self.cfg.keel;
         if self.converging && self.cfg.city {
             cd += 0.12;
-        }
-        if u.planar == 325 {
-            cd += 0.32;
         }
         (cr.min(1.), cd)
     }

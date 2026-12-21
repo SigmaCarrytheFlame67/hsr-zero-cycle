@@ -56,16 +56,7 @@ impl Stage for Swarm {
             return;
         }
         if let Some(i) = first(b, REBEL.id) {
-            let e = &mut b.enemies[i];
-            e.custom[0] = 1.; // Frenzied Rendition
-            if e.flag == 4 && !e.broken() {
-                let s = skill(501301003);
-                e.flag = 2;
-                e.vulnerability = s.p[2];
-                e.custom[1] = s.p[3];
-                b.points += s.p[1] as i32;
-                b.note("Aha interrupts Performance Rehearsal, +10 Punchline and +40% damage taken");
-            }
+            b.rebel_instant(i);
         }
     }
 
@@ -73,10 +64,8 @@ impl Stage for Swarm {
         let e = &mut b.enemies[i];
         if e.data.id == DARK.id {
             e.flag = 1;
-        } else if e.data.id == REBEL.id && e.flag == 4 {
-            // Removing Aim restores the second sweep. An ordinary Break
-            // does not pay the Aha-only Punchline reward.
-            e.flag = 2;
+        } else if e.data.id == REBEL.id {
+            b.cancel_rehearsal(i);
         } else if e.data.id == SWARM.id {
             e.flag = if b.custom[GENE] != 0. { 3 } else { 1 };
         }
@@ -85,7 +74,7 @@ impl Stage for Swarm {
     fn enemy_turn(&self, b: &mut Battle, i: usize) {
         let id = b.enemies[i].data.id;
         if id == REBEL.id {
-            rebel(b, i);
+            b.rocking_rebel(i);
         } else if id == DARK.id {
             dark_gryphon(b, i);
         } else if id == SWARM.id {
@@ -180,65 +169,6 @@ impl Stage for Swarm {
     }
 }
 
-pub(super) fn rebel(b: &mut Battle, i: usize) {
-    if b.enemies[i].turns == 1 {
-        b.rocking_rebel(i);
-        b.enemies[i].flag = 4;
-        return;
-    }
-    match b.enemies[i].flag {
-        4 => {
-            skill(501301004).attack(b, i, "Time to Rock!", Target::All);
-            b.enemies[i].flag = 2;
-        }
-        2 => {
-            let party = b.party();
-            let Some(&center) = party.get(1) else {
-                b.interrupt("Too few allies to sweep");
-                return;
-            };
-            let s = skill(501301002);
-            s.attack(b, i, "Sweep the Right!", Target::FixedBlast(center, s.p[0]));
-            if !b.stop.is_empty() {
-                return;
-            }
-            let hyped = skill(501301005);
-            if b.enemies[i].custom[0] != 0. {
-                b.points += hyped.p[7] as i32;
-                for j in b.live_targets() {
-                    if j == i {
-                        continue;
-                    }
-                    let damage = b.enemies[i].data.hp * hyped.p[5];
-                    let amount = monster_damage(b, j, damage, Element::Imaginary);
-                    b.direct_damage(j, amount, -1);
-                    if b.random_stream().random() < hyped.p[1] {
-                        b.enemies[j].custom[6] = hyped.p[3];
-                    }
-                }
-                b.note("Get Hyped! hits the other enemies and grants 10 Punchline");
-            } else {
-                for j in b.live_targets() {
-                    if j == i {
-                        continue;
-                    }
-                    b.enemies[j].speed_bonus += hyped.p[0];
-                    b.enemies[j].custom[7] = hyped.p[4];
-                }
-                b.note("Get Hyped! increases the other enemies' SPD");
-            }
-            b.enemies[i].flag = 1;
-        }
-        _ => b.interrupt("Rebel reached a further sweep outside the modeled cycle"),
-    }
-    if b.enemies[i].custom[1] > 0. {
-        b.enemies[i].custom[1] -= 1.;
-        if b.enemies[i].custom[1] == 0. {
-            b.enemies[i].vulnerability = 0.;
-        }
-    }
-}
-
 fn dark_gryphon(b: &mut Battle, i: usize) {
     if b.enemies[i].custom[6] > 0. {
         b.enemies[i].custom[6] -= 1.;
@@ -280,12 +210,7 @@ fn dark_gryphon(b: &mut Battle, i: usize) {
         b.enemies[i].flag = 5;
         b.note("Prophecy of the Eclipse charges Carol of Heat Death");
     }
-    if b.enemies[i].custom[7] > 0. {
-        b.enemies[i].custom[7] -= 1.;
-        if b.enemies[i].custom[7] == 0. {
-            b.enemies[i].speed_bonus -= skill(501301005).p[0];
-        }
-    }
+    b.expire_rebel_speed(i);
 }
 
 impl Swarm {
@@ -310,7 +235,7 @@ impl Swarm {
                     let choices: Vec<_> = b
                         .party()
                         .into_iter()
-                        .filter(|&who| unit(who) != self.0)
+                        .filter(|&who| who != self.0 && (who != MEM || b.summon_owner() != self.0))
                         .collect();
                     if choices.is_empty() {
                         Target::Single
@@ -400,7 +325,7 @@ impl Swarm {
             b.enemies[j].gauge = FULL * (passive.p[2] + n as f64 * passive.p[3]);
         }
         b.adv_gauge(self.0, FULL * 10.);
-        if self.0 == R && b.mem_present() {
+        if self.0 == b.summon_owner() && b.mem_present() {
             b.adv_gauge(MEM, FULL * 10.);
         }
         b.note(format!(

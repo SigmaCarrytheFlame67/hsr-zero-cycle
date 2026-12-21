@@ -22,7 +22,7 @@ The host supplies one planning seed per call. It can call the engine with anothe
 
 - `stage` is `pompom` for Apocalyptic Shadow IV. [4.7 MoC Floor 12](../../docs/moc/STAGES_47.md) accepts `hoolay`, `yabuli`, `swarm-nightmare` or `lance-of-fury`. Run each side separately.
 - `team: "party"` on King Pom-Pom uses the [reorderable roster](party/README.md). Use `op: "catalog"` with this team to list panels and cones. Supply four distinct `char_id` strings in the unit records. Each object overrides its matching catalog panel. All percentage inputs in this roster use percentage points.
-- `team` for a preset is `evanescia`, `silver-wolf`, `nova` for Himeko/March, `waveflair`, or `nova-moc` for Himeko/Welt. The low-level API defaults to Evanescia in AS and Nova with Welt in MoC. The [web presets](../../browser/profiles.js) explicitly choose complementary teams for each MoC pair. The [Evanescia adapter](pompom/MOC.md) accepts the same player builds across all five fights. A preset carries all its equipment, techniques and team order. If supported, `units` overrides the preset with four unit records from solver/roster.py. Reject overrides that cannot be modeled faithfully.
+- `team` for a preset is `evanescia`, `silver-wolf`, `nova` for Himeko/March, `waveflair`, or `nova-moc` for Himeko/Welt. The low-level API defaults to Evanescia in AS and Nova with Welt in MoC. The [web presets](../../browser/profiles.js) explicitly choose complementary teams for each MoC pair. The [Evanescia adapter](pompom/MOC.md) and [three other featured teams](teams/MOC.md) accept the same player builds across all five fights. A preset carries all its equipment, techniques and team order. If supported, `units` overrides the preset with four unit records from solver/roster.py. Reject overrides that cannot be modeled faithfully.
 - `seed` is an integer in 0–2147483647. `width` bounds search. `buff` is banana, magic or empire. `max_av` is AV spent in AS (0 for strict 0 AV). MoC uses a strict 150 AV per wave. `forced` is an optional ordered list of targets, zero-based ally slots or null for natural targeting.
 - MoC settings are `gear` (card or hands), `elite_energy` (10 or 15), `finish_assists`, `avoid_rage`. For Hoolay video playback support `condition` and `carry` as in the current site.
 - `op` search plans without a rotation, then independently replays the best path. The request may include `verify` fresh trials from `first`. Use 0 as default verification count.
@@ -37,7 +37,7 @@ The [alignment rule](common/src/audit.rs) sees the current legal actions only. I
 
 ## Equipment
 
-The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For King Pom-Pom and Evanescia on Floor 12, `variants` takes four `units` and the `gear` controls from the planner. It returns a pool of unit panels and their individual pieces, plus a list of four-index combinations. The planner searches with the actual generated panels and returns the selected builds. Imported fixed panels do not prove that such pieces exist.
+The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For King Pom-Pom and all Floor 12 teams except Nova with Welt, `variants` takes four `units` and the `gear` controls from the planner. It returns a pool of unit panels and their individual pieces, plus a list of four-index combinations. The planner searches with the actual generated panels and returns the selected builds. Imported fixed panels do not prove that such pieces exist.
 
 ## Search and replay responses
 

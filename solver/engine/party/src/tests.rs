@@ -242,3 +242,118 @@ fn unforced_quartet_search_clears_before_three_hundred() {
         .count();
     assert_eq!(inputs, actions);
 }
+
+fn set_squad(cavern: &str, planar: &str, cr: f64, spd: f64) -> State {
+    let mut req = request(FATE);
+    let actor = &mut req["units"][0];
+    actor["cavern_id"] = json!(cavern);
+    actor["planar_id"] = json!(planar);
+    actor["cr"] = json!(cr);
+    actor["spd"] = json!(spd);
+    State::new(Config::new(&req).unwrap(), 5, false)
+}
+fn packet(s: &State, i: usize, t: usize, tag: &'static str) -> Mods {
+    s.mods(Query {
+        actor: i,
+        target: Some(t),
+        tag,
+        reading: 0,
+    })
+}
+
+#[test]
+fn genius_checks_target_and_rutilant_checks_current_crit() {
+    let mut s = set_squad("108", "309", 69.99, 140.);
+    assert_eq!(packet(&s, 0, KING, "basic").ignore, 0.20);
+    assert_eq!(packet(&s, 0, 1, "basic").ignore, 0.10);
+    s.debuff(0, 1, Debuff::Quantum, 2, f64::INFINITY);
+    assert_eq!(packet(&s, 0, 1, "basic").ignore, 0.20);
+    assert_eq!(packet(&s, 0, 1, "basic").dmg, 0.);
+    let at = set_squad("108", "309", 70., 140.);
+    for tag in ["basic", "skill", "ult", "fua", "additional"] {
+        let expected = if matches!(tag, "basic" | "skill") {
+            0.20
+        } else {
+            0.
+        };
+        assert_eq!(packet(&at, 0, KING, tag).dmg, expected, "{tag}");
+    }
+    let mut against = set_squad("112", "309", 69.99, 140.);
+    against.debuff(0, KING, Debuff::Quantum, 2, f64::INFINITY);
+    let conditional = packet(&against, 0, KING, "skill");
+    assert_eq!(conditional.crit, 0.10);
+    assert_eq!(conditional.dmg, 0.);
+    let poet = set_squad("124", "309", 40., 94.);
+    assert_eq!(packet(&poet, 0, KING, "skill").dmg, 0.20);
+    let slower = set_squad("124", "309", 40., 95.);
+    assert_eq!(packet(&slower, 0, KING, "skill").dmg, 0.);
+}
+
+#[test]
+fn scholar_and_navigator_follow_action_boundaries() {
+    let mut s = set_squad("122", "306", 50., 140.);
+    assert_eq!(packet(&s, 0, KING, "skill").dmg, 0.20);
+    assert_eq!(packet(&s, 0, KING, "ult").dmg, 0.35);
+    assert_eq!(packet(&s, 0, KING, "fua").dmg, 0.15);
+    s.emit(Event::AfterAction(Act("ult", 0, -10)));
+    let saved = s.clone();
+    for _ in 0..2 {
+        assert_eq!(packet(&s, 0, KING, "skill").dmg, 0.45);
+    }
+    s.emit(Event::AfterAction(Act("skill", 0, -10)));
+    assert_eq!(packet(&s, 0, KING, "skill").dmg, 0.20);
+    assert_eq!(packet(&saved, 0, KING, "skill").dmg, 0.45);
+    let mut nav = set_squad("131", "mixed", 70., 140.);
+    assert_eq!(packet(&nav, 0, KING, "skill").dmg, 0.18);
+    nav.emit(Event::TurnStart {
+        actor: 0,
+        extra: false,
+    });
+    assert_eq!(packet(&nav, 0, KING, "skill").dmg, 0.);
+    for _ in 0..4 {
+        nav.emit(Event::BeforeAction(Act("skill", 0, -10)));
+    }
+    assert_eq!(packet(&nav, 0, KING, "ult").dmg, 0.54);
+    nav.emit(Event::AfterAction(Act("ult", 0, -10)));
+    assert_eq!(packet(&nav, 0, KING, "skill").dmg, 0.36);
+}
+
+#[test]
+fn messenger_reads_live_speed_and_sacerdos_tracks_the_caster() {
+    let mut req = request(["1015", "1202", "1306", "1217"]);
+    req["units"][0] = json!({"char_id":"1015","planar_id":"311","spd":140});
+    req["units"][1]["cavern_id"] = json!("121");
+    req["units"][2]["cavern_id"] = json!("121");
+    req["units"][3]["cavern_id"] = json!("114");
+    req["units"][3]["eidolon"] = json!(0);
+    req["use_tech"] = json!([false, false, false, false]);
+    let mut s = State::new(Config::new(&req).unwrap(), 10, false);
+    let before = s.spd[0];
+    assert_eq!(packet(&s, 0, KING, "basic").dmg, 0.12);
+    for _ in 0..2 {
+        s.emit(Event::BeforeAction(Act("ult", 3, 3)));
+    }
+    s.refresh();
+    assert_eq!(s.spd[0], before + s.u(0).base_spd * 0.12);
+    assert_eq!(packet(&s, 0, KING, "basic").dmg, 0.18);
+    for _ in 0..3 {
+        s.emit(Event::BeforeAction(Act("skill", 2, 0)));
+    }
+    s.emit(Event::BeforeAction(Act("ult", 1, 0)));
+    assert_eq!(s.mods(Query::panel(0)).cd, 0.54);
+    s.emit(Event::TurnEnd {
+        actor: 0,
+        extra: true,
+    });
+    s.refresh();
+    assert!(s.spd[0] > before);
+    for _ in 0..2 {
+        s.emit(Event::TurnEnd {
+            actor: 0,
+            extra: false,
+        });
+    }
+    s.refresh();
+    assert_eq!(s.spd[0], before);
+    assert_eq!(s.mods(Query::panel(0)).cd, 0.);
+}

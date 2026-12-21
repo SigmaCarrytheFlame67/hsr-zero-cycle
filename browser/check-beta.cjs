@@ -125,13 +125,13 @@ function checkJob(job,attempts,mustClear){
   }
   console.log(job.stage,job.team,result.status,result.seed,result.waves,result.verification.clears+"/"+result.verification.count,stats.elapsed.toFixed(1)+" ms");
 }
-const {setupFor,stages,teamOptions,overlap,partner,putMember,panelOptions}=require("./profiles.js");
+const {setupFor,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
 assert.equal(hero.result.status,"clear");
 assert.equal(hero.job.seed,16);
-assert(Math.abs(hero.result.av-206.1892468464)<1e-7);
+assert(Math.abs(hero.result.av-209.70782834528814)<1e-7);
 const partyAudit=audit(hero.job,hero.result,1001,1000);
 assert.equal(partyAudit.failures[0].count,710);
 assert.match(partyAudit.failures[0].example,/Tribbie had 114.131/);
@@ -191,7 +191,11 @@ for (const [stage,s] of Object.entries(stages)) {
   assert.equal(overlap(base.job,setupFor(db,s.other,base.job.team).job).length,4);
   for(const team of Object.keys(teamOptions(stage))){
     const {job,attempts}=setupFor(db,stage,team);
-    checkJob(job,attempts,stage!=="yabuli"||team==="evanescia");
+    const otherTeam=partnerPreset(db,job);
+    const pair=setupFor(db,s.other,otherTeam);
+    assert.equal(overlap(pair.job,job).length,0);
+    if(s.other==="yabuli"&&team!=="evanescia")assert(!otherTeam.startsWith("nova"));
+    checkJob(job,attempts,stage!=="yabuli"||!team.startsWith("nova"));
     if(team==="evanescia") {
       const {result,builds}=plan({task:"plan",job,goal:"first",attempts:1,trials:25,gear:{...gear,mode:"target"}});
       assert.equal(builds.flatMap(b=>b.pieces).length,24);

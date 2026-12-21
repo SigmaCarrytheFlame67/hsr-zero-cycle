@@ -16,7 +16,7 @@ def fight(cid="1506", e=0, *, allies=("1001", "1002", "1003"), cone="20000", sup
         units.append(UnitSpec.from_ui(slot, dict(
             char_id=key, eidolon=e if slot == 0 else aha_e if key == "1511" else 0,
             cone_id=cone if not slot else "20000", superimposition=sup if not slot else 1,
-            cavern_id="102", planar_id="301", spd=160., err=err if not slot else 100.,
+            cavern_id="102", planar_id="mixed", spd=160., err=err if not slot else 100.,
             cr=100., cd=100., atk=3000.,
         )))
     s = UniversalSim(units, tech_starter=starter, use_tech=[tech, False, False, False],

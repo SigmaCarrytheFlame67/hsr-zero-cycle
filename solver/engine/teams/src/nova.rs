@@ -111,7 +111,7 @@ impl State {
                 _ => {}
             }
         }
-        if self.hp[HIME] > 0. && (i == HIME || self.nova.uses > 0) {
+        if self.hp[HIME] > 0. && self.can_act(HIME) && (i == HIME || self.nova.uses > 0) {
             out.push(Act::new("assist", i, -1));
         }
     }
@@ -195,6 +195,9 @@ impl State {
         self.energy(HIME, 30., 0.);
     }
     fn living(&self) -> Vec<usize> {
+        if self.moc.is_some() {
+            return self.live();
+        }
         self.live()
             .into_iter()
             .filter(|&t| t == KING || self.adds[t - 1].hp > 0.)
@@ -211,6 +214,7 @@ impl State {
     fn trigger(&mut self) {
         let n = &self.nova;
         if !n.protocol
+            || !self.can_act(HIME)
             || n.auto_pending
             || n.remaining <= 0
             || n.driving
@@ -223,6 +227,11 @@ impl State {
         self.nova.auto_pending = true;
         self.q
             .enqueue(Act::new("nova_decimation", HIME, HIME as i32));
+    }
+    pub(super) fn nova_wave(&mut self) {
+        self.nova.auto_pending = false;
+        self.nova.pending = false;
+        self.nova.selected = -1;
     }
     pub(super) fn nova_phase(&mut self) {
         if self.nova.continuation.is_some() {
@@ -245,6 +254,9 @@ impl State {
                 }
             }
             "nova_entry" => {
+                if self.moc.is_some() {
+                    self.on_board(|t| t.on_skill(HIME));
+                }
                 self.nova_before(HIME, "skill", -1);
                 self.semaphore(true);
                 self.nova_after(HIME, "skill");
@@ -278,6 +290,9 @@ impl State {
         }
         let sid = if auto || caller == MARCH { 26 } else { 22 };
         self.nova.co_drive = true;
+        if self.moc.is_some() {
+            self.on_board(|t| t.on_skill(HIME));
+        }
         self.nova.in_assist = true;
         self.nova.suppress = auto;
         self.nova_before(HIME, "skill", -1);
@@ -454,7 +469,9 @@ impl State {
             }
             if let (Some(j), Some(target)) = (master, t) {
                 let elem = self.u(j).elem;
-                if target == KING {
+                if let Some(board) = self.board() {
+                    out.ignore_weak = board.enemies()[target].data.weak.contains(&elem.element());
+                } else if target == KING {
                     out.ignore_weak = elem.weak();
                 } else {
                     let a = &self.adds[target - 1];
@@ -467,6 +484,7 @@ impl State {
         }
         if n.buffs[i] > 0 {
             out.cd += m.t(103, 0);
+            out.be += m.t(103, 1);
         }
 
         if n.numinosity > 0 {
@@ -480,7 +498,7 @@ impl State {
             if i == TRI && tag == "panel" {
                 let total: f64 = SLOTS
                     .filter(|&j| self.hp[j] > 0.)
-                    .map(|j| self.u(j).hp + 600.)
+                    .map(|j| self.u(j).hp + if self.moc.is_some() { 0. } else { 600. })
                     .sum();
                 out.flat_hp = b.t(102, 0) * total;
             }
@@ -621,18 +639,12 @@ impl State {
         }
     }
     pub(super) fn nova_attack(&mut self, i: usize, tag: &str, targets: &[usize]) {
-        let mut seen = 0u8;
-        let unique: Vec<_> = targets
-            .iter()
-            .copied()
-            .filter(|&t| {
-                if seen & (1 << t) != 0 {
-                    return false;
-                }
-                seen |= 1 << t;
-                true
-            })
-            .collect();
+        let mut unique = Vec::with_capacity(targets.len());
+        for &t in targets {
+            if !unique.contains(&t) {
+                unique.push(t);
+            }
+        }
         if self.nova.protocol && !self.nova.suppress {
             self.nova.charge =
                 (self.nova.charge + unique.len() as i32).min(self.p(HIME, 26, 8) as i32);
@@ -698,10 +710,11 @@ impl State {
             }
         }
     }
-    pub(super) fn nova_kill(&mut self, i: usize) {
+    pub(super) fn nova_kill(&mut self, i: usize, err_bonus: f64) {
         if self.nova.bene == Some(i) && self.eid(TING) >= 2 && !self.nova.e2_kill[i] {
             self.nova.e2_kill[i] = true;
-            self.energy(i, self.u(TING).rank(2, 0), 0.);
+            let base = self.u(TING).rank(2, 0);
+            self.energy(i, base, base * err_bonus);
         }
     }
 
@@ -861,11 +874,7 @@ impl State {
         let mut max = 0.;
         let mut tied = Vec::new();
         for &t in unique {
-            let hp = if t == KING {
-                self.boss.hp
-            } else {
-                self.adds[t - 1].hp
-            };
+            let hp = self.enemy_hp(t);
             if hp <= 0. || !self.alive(t) {
                 continue;
             }

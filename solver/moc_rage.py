@@ -8,7 +8,9 @@ from __future__ import annotations
 from moc_builds import W
 from moc_combat import Combat
 from moc_data import (BLOOD_RAGE_LIMIT, HOOLAY, IRATE_DELAY, IRATE_INITIAL, IRATE_RESET,
-                      IRATE_TOUGHNESS, RAGE_ATTACK_LIMIT, RAGE_SPEED_BONUS, WOLF_RAGE_SPEED)
+                      IRATE_TOUGHNESS, RAGE_ATTACK_LIMIT, RAGE_SPEED_BONUS, REBEL, WOLF_RAGE_SPEED)
+
+ALLY_NAMES = {0: "H", 1: "W", 2: "R", 3: "T", 12: "Mem"}
 
 
 class MoonRage(Combat):
@@ -20,6 +22,8 @@ class MoonRage(Combat):
 
     def enemy_speed(self, target, base):
         if not target.enraged:
+            if target.speed_bonus:
+                return max(1., base * (1. + target.speed_bonus + self.enemy_speed_mod(target)))
             return super().enemy_speed(target, base)
         bonus = (RAGE_SPEED_BONUS[self.phase] if target.mid == HOOLAY
                  else WOLF_RAGE_SPEED[target.mid])
@@ -56,16 +60,60 @@ class MoonRage(Combat):
         self._note("Moon Rage ends")
 
     def _remove_rage(self, t):
-        # The personal mark disappears on break. Other wolves and the
-        # countdown remain separate. The boss resets AIFlag on any break.
+        # Removing a mark on Break only ends Moon Rage if it was the last.
         t.enraged = False
         if t.mid == HOOLAY:
             self.irate = 0
             t.flag = 1
+        self._end_if_unmarked()
+
+    def _end_if_unmarked(self):
+        if self.rage_gauge is not None and not any(t.enraged for t in self.live_targets()):
+            self._moon_end()
 
     def _break(self, t, actor, element, m):
         super()._break(t, actor, element, m)
+        if t.mid == REBEL and t.flag == 4:
+            t.flag = 2
         self._remove_rage(t)
+
+    def _lycan_debuff(self, slot):
+        chance = 1.36 * (1 - self.units[slot].res)
+        return chance >= 1 or (chance > 0 and self.rng.random() < chance)
+
+    def _sableclaw_bleed(self, t, struck):
+        for j in struck:
+            if j == 12:
+                self.stop = "Sableclaw Bleed on a summoned ally needs its own DoT clock"
+                self._note(self.stop)
+                return
+            if self._lycan_debuff(j):
+                self.bleed[t.index, j] = 2
+                self._note(f"Sableclaw inflicts Bleed on {ALLY_NAMES[j]}")
+
+    def _dispel_terror(self, actor):
+        if self.terror[actor]:
+            self.terror[actor] = 0
+            self._note(f"{ALLY_NAMES[actor]} dispels Terror Grip by hitting Hoolay")
+
+    def _lycan_turn(self, actor):
+        if self.terror[actor] == 1:
+            self.stop = "Terrified would skip the second turn after Terror Grip"
+            self._note(self.stop)
+            return
+        self.terror[actor] = max(0, self.terror[actor] - 1)
+        # Each original Sableclaw owns its own two-turn Bleed.
+        for t in self.enemies[1:]:
+            if not self.bleed.get((t.index, actor)):
+                continue
+            self.bleed[t.index, actor] -= 1
+            raw = min(.30 * self.ally_max_hp[actor], 5. * t.data.atk)
+            self.receive_single(actor, raw, 0., t)
+            self._note(f"Sableclaw Bleed on {ALLY_NAMES[actor]}")
+            if self.ally_hp[actor] <= 0:
+                self.stop = "Ally defeated by Sableclaw Bleed"
+                self._note(self.stop)
+                return
 
     def _dark_attack(self, t, key):
         """Record the attack once, before emitting its trace row."""
@@ -92,10 +140,10 @@ class MoonRage(Combat):
                 self.stop = "Unmodeled Irate interrupt"
                 self._note(self.stop)
                 return
-            self._strike(boss, "Skill05")
-            if not self.stop:
-                self.stop = "Unmodeled Fear after Hoolay Skill05"
-                self._note(self.stop)
+            j = self._strike(boss, "Skill05")
+            if not self.stop and j < 4 and self._lycan_debuff(j):
+                self.terror[j] = 2
+                self._note(f"Terror Grip on {ALLY_NAMES[j]}. Hit Hoolay before the second turn")
 
     def _post_attack_procs(self, actor, targets, **kw):
         super()._post_attack_procs(actor, targets, **kw)

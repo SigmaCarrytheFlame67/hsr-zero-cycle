@@ -78,9 +78,10 @@ function renderForm() {
     const hasSw=j.team==="silver-wolf";
     settings+=toggle("global_castorice","Castorice",j.global_castorice);
     if(j.team==="party")settings+='<p class="hint">Silver Wolf and Aha have no party effect in this encounter for these eight characters.</p>';
-    if(as&&j.team!=="party")settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
-    if((as||hasAha)&&j.team!=="party")settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
-    if (!hasAha&&j.global_aha&&j.team!=="party") settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
+    const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team);
+    if(supportsGlobals)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
+    if(supportsGlobals||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
+    if (!hasAha&&j.global_aha&&supportsGlobals) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
     if(["silver-wolf","nova"].includes(j.team))settings+=toggle("all_targets","Explore more target combinations",j.all_targets);
   }else{
     settings+=toggle("max_traces","Max traces",j.max_traces);

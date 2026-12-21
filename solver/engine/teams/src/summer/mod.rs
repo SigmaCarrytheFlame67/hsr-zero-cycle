@@ -49,6 +49,10 @@ impl State {
     pub(crate) fn summer_after_entry(&mut self) {
         self.dahlia_after_entry();
     }
+    pub(crate) fn summer_wave(&mut self) {
+        self.summer_new_turn();
+        self.robin_wave();
+    }
     pub(crate) fn summer_targets(&self, i: usize) -> Vec<i32> {
         if i == ROBIN {
             SLOTS
@@ -111,7 +115,7 @@ impl State {
         if i != WAVE {
             self.avent_a6();
         }
-        self.summer.dahlia.marks = 0;
+        self.summer.dahlia.marks.clear();
     }
     pub(crate) fn summer_attack(&mut self, i: usize, tag: &str, targets: &[usize]) {
         let summon = tag == "summon";
@@ -225,6 +229,7 @@ impl State {
         } else {
             fixed
         };
+        self.moc_instant_start();
         self.summer.aha.instant = Some(0.);
         self.summer_new_turn();
         if self.events.is_some() {
@@ -233,8 +238,10 @@ impl State {
         }
         self.avent_elation(n);
         self.revel.diviner |= self.u(AHA).cavern == 130;
+        self.continue_instant();
         self.aha_elation(n);
         self.summer.aha.instant = None;
+        self.moc_instant_end();
         for i in [WAVE, AHA] {
             self.add_cb(i, n as f64, false);
         }

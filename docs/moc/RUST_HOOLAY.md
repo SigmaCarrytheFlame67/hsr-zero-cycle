@@ -50,7 +50,9 @@ A panel SPD override tests timing while keeping every other relic stat unchanged
 
 ## Model limits
 
-The engine uses the public [stage reconstruction](../MOC_DATA.md). In particular, Rebel's first sweep uses the inferred formation. Later unsupported Rebel, Shadow and Moon Rage branches stop explicitly, including unmodeled Bleed, Fear and some interrupts. Damage and enemy choices in the original footage are partially uncertain. Default phase behavior clears the Toughness reduction on a new bar and preserves Weightless. The optional carry experiment permits late Toughness damage and inherited Break. Nova's automatic Pulse policy is fixed. The planner does not enumerate manual Pulse masks.
+The engine uses the public [stage reconstruction](../MOC_DATA.md). Rebel's first sweep uses the inferred formation. The [stage notes](STAGES_47.md#hoolay) describe the charge interruption, Wolftrooper Bleed and Hoolay's Terror Grip. A skipped turn from Fear, Bleed on Mem and some interrupts stop the branch. The Nova reference omits Shadow's Fleeting Veil and Imprisonment. Damage and enemy choices in the original footage are partially uncertain.
+
+Default phase behavior clears the Toughness reduction on a new bar and preserves Weightless. The optional carry experiment permits late Toughness damage and inherited Break. Nova's automatic Pulse policy is fixed. The planner does not enumerate manual Pulse masks.
 
 Each recorded action contains `input`, `actor`, `action` and the target where applicable. The event `hp` field sums all current enemies. `enemy_hp` counts the wave-one enemies or just the current boss bar. `remaining` also counts future bars. `barrier` tracks separate shields where applicable. Use `trace` for separate enemy bars and delayed hits. Simulated damage includes overkill. Display-only late packets use a separate random stream.
 
@@ -65,4 +67,6 @@ cargo build --manifest-path solver/engine/hoolay/Cargo.toml --release --target w
 python tools/hoolay_parity.py
 ```
 
-The parity script sends JSON to the site's own Wasm runner. It checks the five independent plans, all 50,000 saved verification outcomes, successful and interrupted showcase scripts, E/S and speed variations, and replays under changed random rolls. Use `--wasm path/to/hsr_engine.wasm` to check the combined browser build. Use `--native path/to/cli` with the release `cli` example to test a native executable. The trace comparison uses every logged field, with no damage or time tolerance.
+The parity script sends JSON to the site's own Wasm runner. It checks five archived replays, five fresh searches, 50,000 fixed-path trials, showcase scripts, E/S and speed variations, and replays under changed rolls. The corrected Rebel interruption changes one archived outcome. On route 181, seed 10427 now ends wave one before the 19th input. The test checks that transition against Python. Searching seed 181 at width 9 finds the same commands with one Wait moved before Tingyun's last Ultimate.
+
+Use `--wasm path/to/hsr_engine.wasm` to check the combined browser build. Use `--native path/to/cli` with the release `cli` example to test a native executable. The trace comparison uses every logged field, with no damage or time tolerance.

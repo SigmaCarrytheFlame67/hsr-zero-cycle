@@ -161,6 +161,9 @@ impl State {
         }
     }
     pub(super) fn alive(&self, t: usize) -> bool {
+        if let Some(board) = self.board() {
+            return board.targetable(t);
+        }
         if t == KING {
             self.boss.hp > 0.
         } else {
@@ -168,6 +171,9 @@ impl State {
         }
     }
     pub(super) fn live(&self) -> Vec<usize> {
+        if let Some(board) = self.board() {
+            return board.live_targets();
+        }
         (0..=self.adds.len()).filter(|&t| self.alive(t)).collect()
     }
     pub(super) fn t_codes(&self) -> Vec<i32> {
@@ -178,6 +184,12 @@ impl State {
         v
     }
     pub(super) fn target(&self, arg: i32) -> Option<usize> {
+        if let Some(board) = self.board() {
+            if arg <= -10 && board.targetable((-10 - arg) as usize) {
+                return Some((-10 - arg) as usize);
+            }
+            return board.live_targets().first().copied();
+        }
         if (-14..=-10).contains(&arg) {
             let t = (-10 - arg) as usize;
             if self.alive(t) {
@@ -190,10 +202,16 @@ impl State {
         let Some(center) = self.target(arg) else {
             return Vec::new();
         };
-        let layout: &[usize] = match self.adds.len() {
-            2 => &[1, 0, 2],
-            4 => &[1, 2, 0, 3, 4],
-            _ => &[0],
+        let formation;
+        let layout: &[usize] = if let Some(board) = self.board() {
+            formation = board.live_targets();
+            &formation
+        } else {
+            match self.adds.len() {
+                2 => &[1, 0, 2],
+                4 => &[1, 2, 0, 3, 4],
+                _ => &[0],
+            }
         };
         let k = layout.iter().position(|&t| t == center).unwrap();
         let mut out = vec![center];
@@ -227,6 +245,10 @@ impl State {
         killer: usize,
         elation: bool,
     ) {
+        if self.moc.is_some() {
+            self.moc_ally_damage(killer, t, damage, tough);
+            return;
+        }
         if self.events.is_some() {
             self.damage += damage;
         }
@@ -295,6 +317,11 @@ impl State {
         }
     }
     pub(super) fn settle_kills(&mut self) {
+        if self.moc.is_some() {
+            self.on_board(|t| t.settle_kills());
+            self.refresh_board();
+            return;
+        }
         if self.refills_pending {
             for a in &mut self.adds {
                 a.refill();
@@ -304,7 +331,7 @@ impl State {
         for (i, _) in std::mem::take(&mut self.credits) {
             self.energy(i, 10., 0.);
             if self.is_nova() {
-                self.nova_kill(i);
+                self.nova_kill(i, 0.);
             }
         }
     }
@@ -356,6 +383,10 @@ impl State {
             }
         }
         self.refresh();
+        if self.moc.is_some() {
+            self.finish_board();
+            return;
+        }
         self.settle_kills();
         if self.boss.hp > 0. {
             return;
@@ -455,7 +486,8 @@ impl State {
         if amount <= 0. {
             return;
         }
-        self.hp[i] = (self.hp[i] + amount).min(self.max_hp[i]);
+        let limit = self.board().map_or(1., |b| b.ally_hp_limit(i));
+        self.hp[i] = (self.hp[i] + amount).min(self.max_hp[i] * limit);
         if self.cfg.castorice {
             self.check_moon(i, false);
         }
@@ -464,7 +496,12 @@ impl State {
         if self.wiped || self.cleared {
             return;
         }
-        let mut dmg = raw * (1100. / (1100. + self.live_def(i)));
+        self.take_damage(i, raw * (1100. / (1100. + self.live_def(i))));
+    }
+    pub(super) fn take_damage(&mut self, i: usize, mut dmg: f64) {
+        if self.wiped || self.cleared {
+            return;
+        }
         if self.sw() {
             dmg = self.pearl_protect(dmg, self.hp[i] / self.max_hp[i]);
         }

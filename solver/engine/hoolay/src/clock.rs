@@ -210,7 +210,12 @@ impl Battle<'_> {
                 }
             }
         }
-        items.push((Clock::Instant, self.instant_gauge, 80., 300));
+        // StageAbility_Elation only creates the neutral event on a positive
+        // Punchline change. ActionStateFalse suspends it while PL is zero.
+        // Fixed, no-consume Instants are separately requested by the stage.
+        if self.points > 0 {
+            items.push((Clock::Instant, self.instant_gauge, 80., 300));
+        }
         let &(kind, distance, speed, _) = items
             .iter()
             .min_by(|a, b| (a.1 / a.2).total_cmp(&(b.1 / b.2)).then(a.3.cmp(&b.3)))
@@ -519,5 +524,32 @@ impl Battle<'_> {
             row["extra"] = json!(extra);
             row["pending"] = json!(pending);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn first_punchline_starts_the_neutral_instant_clock() {
+        let mut b = Battle::fresh(&Hoolay, Config::default(), 1, false);
+        b.wave = 2;
+        b.spawn(Hoolay.wave(2)[0]);
+        b.enemies[0].gauge = 1e8;
+        b.gauge.fill(1e8);
+        b.gauge[H] = 10. * b.spd[H];
+        b.next_clock();
+        assert_eq!(b.av, 10.);
+        assert_eq!(b.instant_gauge, 10000.);
+        assert!(b.instants.is_empty());
+        b.active = None;
+        b.gauge[H] = 1e8;
+        b.points = 5;
+        b.next_clock();
+        assert_eq!(b.av, 135.);
+        assert_eq!(b.instants.len(), 1);
+        assert_eq!(b.points, 0);
+        b.next_clock();
+        assert_eq!(b.stop, "Cycle expired");
     }
 }

@@ -96,6 +96,7 @@ cone_fields! {
 pub(super) struct Unit {
     pub role: Role,
     pub name: String,
+    pub path: String,
     pub elem: Elem,
     pub eid: usize,
     pub cone: Cone,
@@ -210,6 +211,7 @@ impl Unit {
         Ok(Self {
             role,
             name: required(base, "name")?,
+            path: required(base, "path")?,
             elem: Elem::from(base["element"].as_str().unwrap())?,
             eid,
             cone: Cone::read(effect)?,
@@ -251,6 +253,9 @@ pub(super) struct Config {
     pub keel: f64,
     pub lushaka: f64,
     pub city: bool,
+    pub fleet: bool,
+    pub timed_gear: bool,
+    pub izumo: [bool; 4],
     pub lc_ign: f64,
     pub lc_cr: f64,
     pub lc_cd: f64,
@@ -333,6 +338,13 @@ impl Config {
             actors[i].bonus += 0.10 * peers as f64;
         }
         let city = actors.iter().any(|a| a.planar == 326);
+        let fleet = actors.iter().any(|u| u.planar == 302);
+        let timed_gear = actors
+            .iter()
+            .any(|u| matches!(u.cavern, 114 | 121 | 122 | 131));
+        let izumo = std::array::from_fn(|i| {
+            actors[i].planar == 314 && (0..4).any(|j| i != j && actors[j].path == actors[i].path)
+        });
         let lc_ign = actors.iter().map(|a| a.cone.team_def_ignore).sum();
         let lc_cr = actors.iter().map(|a| a.cone.team_cr).sum();
         let lc_cd = actors.iter().map(|a| a.cone.team_cd).sum();
@@ -348,6 +360,9 @@ impl Config {
             keel,
             lushaka,
             city,
+            fleet,
+            timed_gear,
+            izumo,
             lc_ign,
             lc_cr,
             lc_cd,

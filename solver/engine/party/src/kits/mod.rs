@@ -217,6 +217,9 @@ impl State {
             return;
         }
         self.depth += 1;
+        if self.cfg.timed_gear {
+            self.gear_event(&ev);
+        }
         for i in SLOTS {
             let role = self.role(i);
             if let Event::TurnStart {

@@ -12,7 +12,7 @@ def _battle(cid, e=0, *, allies=("1201", "1105", "1002"), starter=0, tech=False,
     units = []
     for i, key in enumerate((cid, *allies)):
         row = dict(char_id=key, eidolon=e if not i else ally_e, cone_id="20000",
-                   superimposition=1, cavern_id="102", planar_id="301", spd=100., err=100.)
+                   superimposition=1, cavern_id="mixed", planar_id="301", spd=100., err=100.)
         if i == 0:
             row.update(config)
         units.append(UnitSpec.from_ui(i, row))

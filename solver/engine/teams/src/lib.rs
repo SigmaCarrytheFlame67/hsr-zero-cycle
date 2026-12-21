@@ -1,4 +1,4 @@
-//! In-browser full-AV King Pom-Pom simulator for three fixed lineups.
+//! In-browser King Pom-Pom and Memory of Chaos simulator for three fixed lineups.
 //!
 //! Search and replay both drive State::step and State::settle. No rotation,
 //! timing, target or seed from a recorded clear is embedded in these teams.
@@ -10,6 +10,7 @@ use std::{collections::VecDeque, rc::Rc};
 mod arcade;
 mod combat;
 mod data;
+mod moc;
 mod nova;
 mod pearl;
 mod revels;
@@ -115,6 +116,7 @@ struct Turn {
 #[derive(Clone)]
 struct State {
     cfg: Rc<Config>,
+    moc: Option<Box<moc::Moc>>,
     rng: PyRng,
     av: f64,
     phase: u8,
@@ -173,8 +175,11 @@ impl State {
         let sw = cfg.team == Team::SilverWolf;
         let wave = cfg.team == Team::Waveflair;
         let actors = &cfg.actors;
-        let spd = std::array::from_fn(|i| actors[i].spd + 12.);
-        let hp = std::array::from_fn(|i| actors[i].hp + 600.);
+        let moc = cfg
+            .stage
+            .map(|stage| Box::new(moc::Moc::new(stage, cfg.elite_energy, cfg.firewall)));
+        let spd = std::array::from_fn(|i| actors[i].spd + if moc.is_some() { 0. } else { 12. });
+        let hp = std::array::from_fn(|i| actors[i].hp + if moc.is_some() { 0. } else { 600. });
         let energy = std::array::from_fn(|i| {
             if sw && i == SW || wave && i == AHA {
                 0.
@@ -203,7 +208,8 @@ impl State {
             av: 0.,
             phase: 1,
             phase_change: None,
-            opening: 1,
+            opening: u8::from(moc.is_none()),
+            moc,
             boss: Boss::new(1, false),
             adds: Vec::new(),
             cleared: false,
@@ -261,6 +267,9 @@ impl State {
             s.setup_nova();
         }
         s.refresh();
+        if s.moc.is_some() {
+            s.start_board();
+        }
         if s.is_nova() {
             s.nova_entry();
         }
@@ -289,7 +298,9 @@ impl State {
         } else if s.cfg.tech[HIME] && s.cfg.starter == HIME {
             s.q.enqueue(Act::new("nova_entry", HIME, -1));
         }
-        s.spawn_adds();
+        if s.moc.is_none() {
+            s.spawn_adds();
+        }
         if sw {
             s.arcade_after_entry();
         }
@@ -339,7 +350,13 @@ impl State {
         }
     }
     fn raw_atk(&self, i: usize) -> f64 {
-        self.u(i).atk + 300. + if i == 0 { self.cfg.lushaka } else { 0. }
+        let bonus = if self.moc.is_none() {
+            300.
+        } else {
+            self.board()
+                .map_or(0., |b| self.u(i).base_atk * b.ally_atk_ratio(i))
+        };
+        self.u(i).atk + bonus + if i == 0 { self.cfg.lushaka } else { 0. }
     }
     fn live_atk(&self, i: usize) -> f64 {
         let x = self.mods(i, None, "panel");
@@ -347,7 +364,13 @@ impl State {
     }
     fn live_def(&self, i: usize) -> f64 {
         let x = self.mods(i, None, "panel");
-        self.u(i).defense + 240. + self.u(i).base_def * x.def + x.flat_def
+        let bonus = if self.moc.is_none() {
+            240.
+        } else {
+            self.board()
+                .map_or(0., |b| self.u(i).base_def * b.ally_def_ratio(i))
+        };
+        self.u(i).defense + bonus + self.u(i).base_def * x.def + x.flat_def
     }
     fn refresh(&mut self) {
         let zone = if self.sw() && self.revel.zone > 0 && self.eid(YG) >= 2 {
@@ -360,8 +383,11 @@ impl State {
         for i in SLOTS {
             let u = self.u(i);
             let m = self.mods(i, None, "panel");
-            hp[i] = (u.hp + 600. + m.hp * u.base_hp + m.flat_hp).max(1.);
-            self.spd[i] = (u.spd + 12. + (zone + m.spd) * u.base_spd).max(1.);
+            let flat_hp = if self.moc.is_some() { 0. } else { 600. };
+            let flat_speed = if self.moc.is_some() { 0. } else { 12. };
+            let stage_speed = self.board().map_or(0., |b| b.ally_speed_ratio(i));
+            hp[i] = (u.hp + flat_hp + m.hp * u.base_hp + m.flat_hp).max(1.);
+            self.spd[i] = (u.spd + flat_speed + (zone + m.spd + stage_speed) * u.base_spd).max(1.);
         }
         for i in SLOTS {
             if hp[i] != self.max_hp[i] {
@@ -391,6 +417,7 @@ impl State {
             return;
         }
         let err = self.u(i).err
+            + self.board().map_or(0., |b| b.ally_err_bonus(i))
             + if self.sw() && i == YG && self.revel.fortune > 0 {
                 self.u(YG).cone[4]
             } else {
@@ -451,6 +478,9 @@ impl State {
         self.q.after.push(a);
     }
     fn charge(&mut self, n: i32, at_end: bool) {
+        if self.moc.is_some() {
+            return;
+        }
         self.pommy += n;
         if self.pommy >= 80 && !self.pending_pommy {
             self.pending_pommy = true;
@@ -463,6 +493,9 @@ impl State {
     }
 
     fn label(&self, t: i32) -> String {
+        if t <= -10 && self.moc.is_some() {
+            return self.board_label((-10 - t) as usize);
+        }
         match t {
             -10 => "King Pom-Pom".into(),
             11 => "Summer Songbirds".into(),
@@ -511,6 +544,9 @@ impl State {
         }
         if self.damage > 0. {
             e["damage"] = json!(self.damage);
+        }
+        if self.moc.is_some() {
+            self.board_event(&mut e);
         }
         self.damage = 0.;
         self.events.as_mut().unwrap().push(e);

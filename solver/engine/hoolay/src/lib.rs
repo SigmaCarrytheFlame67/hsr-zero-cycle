@@ -9,6 +9,7 @@ mod hoolay;
 mod kits;
 mod nova;
 mod playback;
+mod rebel;
 mod report;
 mod search;
 mod services;

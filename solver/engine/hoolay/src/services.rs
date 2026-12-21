@@ -19,7 +19,20 @@ impl Battle<'_> {
         self.stage.formation(self)
     }
     pub fn mem_present(&self) -> bool {
-        self.mem.present
+        self.summon_aggro().is_some()
+    }
+    fn summon_aggro(&self) -> Option<f64> {
+        if let Some(host) = &self.bridge.host {
+            host.summon_aggro().filter(|w| w.is_finite() && *w >= 0.)
+        } else {
+            self.mem.present.then_some(100.)
+        }
+    }
+    pub fn summon_owner(&self) -> usize {
+        self.bridge
+            .host
+            .as_ref()
+            .map_or(R, |h| h.summon_owner().min(3))
     }
     pub fn base_atk(&self, i: usize) -> f64 {
         if let Some(view) = &self.bridge.view {
@@ -38,7 +51,7 @@ impl Battle<'_> {
         for i in ALL {
             if self.ally_hp[i] > 0. {
                 v.push(i);
-                if i == R && self.mem.present {
+                if i == self.summon_owner() && self.mem_present() {
                     v.push(MEM)
                 }
             }
@@ -66,9 +79,9 @@ impl Battle<'_> {
                 );
             }
         }
-        if self.mem.present && available.contains(&MEM) {
+        if let Some(weight) = self.summon_aggro().filter(|_| available.contains(&MEM)) {
             slots.push(MEM);
-            weights.push(100.);
+            weights.push(weight);
         }
         if slots.is_empty() {
             self.interrupt("No eligible ally target");
@@ -138,7 +151,12 @@ impl Battle<'_> {
     pub fn adv_gauge(&mut self, i: usize, amount: f64) {
         if self.is_external() {
             self.push_party();
-            self.bridge.host.as_mut().unwrap().advance_ally(i, amount);
+            let host = self.bridge.host.as_mut().unwrap();
+            if i == MEM {
+                host.advance_summon(amount);
+            } else {
+                host.advance_ally(i, amount);
+            }
             self.pull_party();
             return;
         }
@@ -160,7 +178,7 @@ impl Battle<'_> {
         if self.is_external() {
             self.push_party();
             let hit = IncomingHit {
-                slot,
+                slot: if slot == MEM { 4 } else { slot },
                 raw,
                 energy,
                 err_bonus: self.stage.ally_err_bonus(self, slot),
@@ -168,7 +186,12 @@ impl Battle<'_> {
                 def_ratio: self.stage.ally_def_ratio(self, slot),
                 vulnerability: self.stage.ally_vulnerability(self, slot),
             };
-            self.bridge.host.as_mut().unwrap().receive(hit);
+            let host = self.bridge.host.as_mut().unwrap();
+            if slot == MEM {
+                host.receive_summon(hit);
+            } else {
+                host.receive(hit);
+            }
             self.pull_party();
             return;
         }
@@ -290,7 +313,11 @@ impl Battle<'_> {
                 };
                 let j = actor as usize;
                 self.gain_energy(j, reward, 0.);
-                if self.config.e[T] >= 2 && self.ting.bene == Some(j) && !self.ting.e2[j] {
+                if self.is_external() {
+                    let bonus = self.stage.ally_err_bonus(self, j);
+                    self.bridge.host.as_mut().unwrap().enemy_killed(j, bonus);
+                    self.pull_party();
+                } else if self.config.e[T] >= 2 && self.ting.bene == Some(j) && !self.ting.e2[j] {
                     self.ting.e2[j] = true;
                     self.gain_energy(j, 5., 0.);
                 }

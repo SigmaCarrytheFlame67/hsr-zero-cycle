@@ -77,7 +77,9 @@ bind the values used by [Skill41](https://github.com/DimbreathBot/TurnBasedGameD
 The replay uses ten bounces, a 50/50 team choice, 2 base Energy per ally
 hit and a coefficient of 3 for enemy Elation damage. The level 95
 [base](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/ExcelOutput/ElationBasicLevelDamage.json)
-is 9,398.516. The natural turn has 80 SPD here, placing it at 125 AV.
+is 9,398.516. At 80 SPD it takes 125 AV from gaining Punchline.
+[Event creation and suspension](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/BattleEvent/StageAbility_Elation.json#L1671-L2104)
+require positive Punchline for the neutral clock to run.
 Within a team the replay samples with replacement. This is an interpretation
 of [bounce selection](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalTaskListTemplate/GlobalTaskListTemplate.json#L3281-L3326).
 The [replay notes](moc/REPLAY.md) distinguish the visible enemy hit count
@@ -112,6 +114,13 @@ reverses that order for Skill02. Damage goes to left, center and right.
 Include eligible memosprites in formation order before applying that
 selection. Do not award SPHitBase separately for every animation frame.
 
+The Rebel's first sweep leads into Performance Rehearsal. An Aha Instant
+interrupts it, grants 10 Punchline and increases damage taken by 40% for
+two turns. Weakness Break also cancels the charge. Only the Instant grants
+the bonus. An uninterrupted rehearsal releases Skill04, granting each
+struck ally 20 Energy. The next sweep leads into Get Hyped! See the
+[shared Rebel script](../solver/engine/hoolay/src/rebel.rs).
+
 ## Bloodlust, Moon Rage and Irate
 
 The [wolf listener](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_Lycan_00_Ability.json#L3654-L4085) adds one Bloodlust per TeamDark attack. A blast, a multi-hit AoE and a single-target strike each count once. A wolf summon adds nothing. On the sixth attack, the normal Hoolay branch requests Skill07 at MonsterChangeState priority. [Changing bars](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L6920-L7050) clears this counter. The distinction matters because a 3 + 4 sequence across bars never reaches six.
@@ -122,7 +131,9 @@ The [wolf listener](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e0
 
 When allies reduce Irate to zero, the [reaction](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L9691-L9850) adds a 25% action delay, removes 180 internal stance units (60 displayed Toughness) and resets Irate to four unless the mark has ended. At eight, Hoolay can request Skill05. The [Skill04 script](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L5638-L5810) separately delays the player team by 20% and other enemies by 30%. It references parameter index 2 for player damage. Treating the first parameter as damage loses both the correct damage and the delay.
 
-The [implementation](../solver/moc_rage.py) applies the state change before the next input and permits an Ult before Hoolay spends the new turn. Native timing between paired attacks, friendly fire, break attribution on the stage reaction and countdown ties need clips. The simulator explicitly stops on unsupported interrupts, the enraged Sableclaw Bleed and unresolved Fear after Skill05. No published success in the [printed-gear sample](moc/SEARCH.md) enters Moon Rage. The [rejected route](moc/rejected-9.json) exercises it in a [regression test](../solver/test_moc_rage.py).
+The [implementation](../solver/moc_rage.py) applies the state change before the next input and permits an Ult before Hoolay spends the new turn. When the last mark disappears on Break or death, Moon Rage ends and the delayed pack summon keeps its clock. Enraged Sableclaw can apply a two-turn Bleed. Skill05 can inflict Terror Grip. A hit on Hoolay removes the status before the affected character's second regular turn. See the [stage notes and source links](moc/STAGES_47.md#hoolay).
+
+Native timing between paired attacks, friendly fire, break attribution on the stage reaction and countdown ties need clips. The simulator stops on unsupported interrupts, Bleed on a summoned ally or a turn skipped by Fear. No published success in the [printed-gear sample](moc/SEARCH.md) enters Moon Rage. The [rejected route](moc/rejected-9.json) exercises it in a [regression test](../solver/test_moc_rage.py).
 
 **Kill energy remains inferred.** GameCoreConstValue contains rank scores
 of 1, 1.5 and 2 for the corresponding enemy ranks. A working assumption
