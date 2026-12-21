@@ -74,7 +74,49 @@ pub fn alternatives(req: &Value) -> Result<Value, String> {
                 changes.push(json!({"max_subs":n,"mode":if rebuild { "nearby" }else { gear["mode"].as_str().unwrap() }}));
             }
         }
-        _ => return Err("Choose eidolons or rolls".into()),
+        Some("sets") => {
+            let slot = req["slot"]
+                .as_u64()
+                .filter(|&i| i < 4)
+                .ok_or("Choose a relic slot from 0 to 3")? as usize;
+            let group = match req["team"].as_str() {
+                Some("party") => "party",
+                Some("evanescia" | "nova" | "silver-wolf" | "waveflair") => "featured",
+                _ => return Err("This team has no set comparison".into()),
+            };
+            let u = &units[slot];
+            let id = u["char_id"].as_str().ok_or("Missing character ID")?;
+            let db: Value = serde_json::from_str(include_str!("../preferred_sets.json"))
+                .map_err(|e| e.to_string())?;
+            let row = &db[group][id];
+            let caverns = row[0]
+                .as_array()
+                .ok_or("No set shortlist for this character")?;
+            let planars = if row[1] == "support" {
+                &db["support"]
+            } else {
+                &row[1]
+            };
+            let planars = planars.as_array().ok_or("Missing planar shortlist")?;
+            let mut push = |c: &Value, p: &Value| {
+                let pair = json!({"slot":slot,"cavern_id":c,"planar_id":p,
+                    "current":*c==u["cavern_id"]&&*p==u["planar_id"]});
+                if !changes.contains(&pair) {
+                    changes.push(pair)
+                }
+            };
+            // Always include the player's current pair, including an explicitly
+            // selected off-list option. The comparison rebuilds that panel too.
+            if u["cavern_id"].is_string() && u["planar_id"].is_string() {
+                push(&u["cavern_id"], &u["planar_id"]);
+            }
+            for c in caverns {
+                for p in planars {
+                    push(c, p)
+                }
+            }
+        }
+        _ => return Err("Choose eidolons, rolls or sets".into()),
     }
     let count = changes.len();
     if start > count {

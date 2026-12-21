@@ -147,6 +147,7 @@ require("./check-branches.cjs")(run,db);
 require("./check-targets.cjs")(run,db,baseline);
 require("./check-damage.cjs")(run,db);
 require("./check-recovery.cjs")(run,db);
+require("./check-sets.cjs")(run,db);
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
 assert.equal(hero.result.status,"clear");

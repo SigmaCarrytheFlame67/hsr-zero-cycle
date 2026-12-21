@@ -18,6 +18,8 @@ Open the [Evanescia preset](https://sigmacarrytheflame67.github.io/hsr-zero-cycl
 
 [Try Waveflair on Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair). Choose **Plan by first hit → Try 32 searches**. The solver compares one fixed rotation with choosing a rotation when you see who gets hit. [See the controlled comparison](docs/OPENING_ROUTES.md), including a team where adapting lost more runs than it saved.
 
+Open **Compare investment → Test sets** on the default result to compare Pearl’s ten [relic combinations](docs/RELICS_WASM.md#character-set-lists) at the same roll budget. Open a row to see the pieces and replay that search.
+
 [Try AV breakpoints on Yabuli](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=yabuli&example=pace). The solver compares legal builds around a turn cutoff. Click **Preview six pieces** to see what it starts with, then open **Generated builds** to see which one won. [How speed tuning works](docs/RELICS_WASM.md).
 
 On Floor 12, open **Compare Floor 12 teams** to search the preset pairs or keep your team and find a compatible partner. **Open pair** loads both sides. For a quick second-side search, click **Run 12-2** below the first result. One side defaults to Himeko Nova, Welt, Remembrance Trailblazer and Tingyun. The other uses [Evanescia, Yao Guang, Aha and Pearl](solver/engine/pompom/MOC.md). You can also try [Silver Wolf, Himeko with March, or Waveflair](solver/engine/teams/MOC.md) on any side. Switch the team preset to compare them. The floor check requires eight distinct characters and both waves under 150 AV on each side. The two sides use independent searches. [Stage assumptions](docs/moc/STAGES_47.md) include barriers and enemy AI still under investigation.

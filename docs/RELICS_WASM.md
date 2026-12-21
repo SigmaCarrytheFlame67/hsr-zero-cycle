@@ -95,6 +95,12 @@ An Evanescia example illustrates why nearby speeds deserve a second look. Start 
 
 Choosing the slightly slower point frees two useful rolls. With seed 21, width 48 and the Banana buff, the second team found a 0 AV route from scratch against King Pom-Pom. Replaying that route on seeds 1001–2000 succeeded 11 times. The first build ran out of search budget. This is one simulated example, and its result can change as combat mechanics are refined.
 
+## Character set lists
+
+[preferred_sets.json](../solver/engine/preferred_sets.json) maps character IDs to cavern and planar choices for the featured and custom teams. These are editable suggestions, without usage statistics. The shared support list contains Sprightly Vonwacq, Broken Keel, Lushaka, Converging Stars and Penacony. Pearl compares two caverns against those five planars. Silver Wolf LV.999 has one recommended pair. A manually selected off-list pair remains available.
+
+Use **Compare investment → Test sets** to compare the pairs at the requested speed. Each row gets fresh legal pieces. A different set can change the rolls left for other stats. Check the [custom team model](../solver/engine/party/README.md) for conditional effects that are still missing. When changing the JSON, run `node browser/check-beta.cjs` after the build. It verifies that every listed choice can be equipped, shared and rebuilt.
+
 ## Relics that depend on combat
 
 The six-piece panel includes always-on properties. Conditional effects run during the search and replay, so a fixed panel must exclude those bonuses. Changing a fixed panel's set keeps its other numbers unchanged. Use **Build relics** to recalculate them.

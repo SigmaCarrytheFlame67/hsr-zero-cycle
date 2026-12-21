@@ -59,7 +59,9 @@ The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For K
 
 ### Compare investment
 
-`op: "alternatives"` takes the four editable `units`, `axis` of `eidolons` or `rolls`, zero-based `start` and `limit` from 1 to 64. It returns the requested page of `options`, its exclusive `end` and the full `count`. The roll axis requires `gear`. Fixed inputs switch to nearby legal SPD tuning for that axis. A previous result, path or winning panel never controls enumeration.
+`op: "alternatives"` takes the four editable `units`, `axis` of `eidolons`, `sets` or `rolls`, zero-based `start` and `limit` from 1 to 64. It returns the requested page of `options`, its exclusive `end` and the full `count`. The roll axis requires `gear`. Fixed inputs switch to nearby legal SPD tuning for that axis. A previous result, path or winning panel never controls enumeration.
+
+The set axis also takes `team` and a zero-based `slot`. Its rows give `slot`, `cavern_id`, `planar_id` and `current`. The current pair comes first. The other rows come from [preferred_sets.json](preferred_sets.json). The worker compares them in `target` mode. It rebuilds the requested slot along with the slots already selected for generation. Fixed teammates keep their panels.
 
 The [worker](../../browser/planner.js) applies each option to a separate copy of the source configuration. It runs the same planner, replay check and fresh trials as an ordinary search. Ranking uses a separate sample. Comparing the observed fresh rates across many rows can still introduce selection bias. Test another independent block before quoting a rate.
 

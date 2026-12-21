@@ -48,8 +48,8 @@ function panelOptions(db,team,u) {
     team==="evanescia"?[signature[u.char_id],"21064"]:
     team===moa?[u.cone_id]:(db.supported_cones?.[u.char_id]||[u.cone_id]);
   return {cones,
-    caverns:[...new Set([...(custom?["101","102","108","110","112","114","121","122","124","130","131",...(u.char_id==="1414"?["103","128"]:[]),"mixed"]:["110","129","130","133"]),u.cavern_id])],
-    planars:[...new Set([...(custom?["301","302","306","308","309","310","311","312","314","317","319","320","328","mixed"]:["308","310","312","317","325","326","329"]),u.planar_id])]};
+    caverns:[...new Set([...(custom?["101","102","108","110","112","114","121","122","124","130","131",...(u.char_id==="1414"?["103","128"]:[]),"mixed"]:["110","129","130","133",...(u.char_id==="1512"?["127"]:[])]),u.cavern_id])],
+    planars:[...new Set([...(custom?["301","302","306","308","309","310","311","312","314","317","319","320","326","328","mixed"]:["308","310","312","317","325","326","329"]),u.planar_id])]};
 }
 // Choosing a teammate already in another slot swaps both builds. Techniques
 // and tuning locks travel with them, while hit pins and initiators use slots.

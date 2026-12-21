@@ -143,9 +143,12 @@ A four-line piece has at most six rolls on any one substat. A three-line piece h
 
 Open **Compare investment** under the result. Each row is a new search with the original planning range, stage settings and Light Cones. Use **Open** to load a row, inspect the rotation or share its setup. **Back to comparison** restores the original result. You can stop a comparison and keep the rows that finished.
 
+- **Test sets** compares one character’s selected relic and planar pair with their [shortlist](../solver/engine/preferred_sets.json). Even the current pair gets six newly generated pieces. Start from **Fixed SPD** to keep all three teammates fixed. Otherwise, teammates marked for tuning also rebuild once at their requested SPD. Main stat locks, the roll cap and the Light Cones stay in place. The comparison turns off extra Eagle substitutions.
 - **Try fewer eidolons** leaves the selected equipment mode unchanged. It counts eidolons across the four slots. The count says nothing about the number of pulls spent. Large grids try single-rank changes first, then lower totals. **Test next** continues the grid.
 - **Test roll budgets** rebuilds the selected characters at a shared useful-roll cap. A fixed panel switches to **Tune SPD** for this experiment. The first batch steps down by five and includes zero. The remaining batches test the gaps. A lower cap can lead to a better turn order.
 - A miss is limited to the tested beam, seeds and settings. Results include planning wins with zero exact repeats. Even testing every rank or budget only covers the current build strategy.
+
+For example, select **Pearl → Test sets** on the default Evanescia result. That tests ten pairs. Only Dreamlit Actor with Broken Keel finds 0 AV in the first 32 seeds. Open that row to inspect Pearl’s 165.972 SPD build. The seed 21 route repeats on 13/500 fresh seeds. A blank result for another set means this search missed a clear.
 
 Try the default Evanescia setup. The 35-roll row clears at 0 AV on seed 27. The generated speeds are 111, 176.992, 138 and 165.972. That route repeats on 0/500 seeds 33–532 and 7/10,000 seeds 533–10,532. Use **Test next 10,000** and replay seed 1348. The original fixed panels have no successful lower eidolon total in the 11 alternatives on seeds 1–32.
 

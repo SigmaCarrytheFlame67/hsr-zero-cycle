@@ -388,16 +388,26 @@ function createPlanner(engine, notify = () => {}) {
       routes,rows:rows.filter(r=>r.count||r.slot!==null&&r.slot!==4),wins,gained,lost,
       examples,original:tested.get(0).size,single:tested.get(fixed).size,elapsed:performance.now()-start};
   }
-  function compare({config,axis,start=0,limit=12}){
+  function compare({config,axis,slot,start=0,limit=12}){
     // The input is the editable setup. Never pass a previous result, selected
     // panel, winning seed, path or diagnostic to the next optimization.
     const {job,gear}=config;
-    const {options,count,end}=invoke({op:"alternatives",axis,units:job.units,gear,start,limit});
+    const {options,count,end}=invoke({op:"alternatives",axis,slot,team:job.team,units:job.units,gear,start,limit});
     const rows=[];
     for(const option of options){
       const candidate=structuredClone(config);
       if(axis==="eidolons"){
         candidate.job.units.forEach((u,i)=>u.eidolon=option.eidolons[i]);
+      }else if(axis==="sets"){
+        // Only the named pair is tested on each row. Rebuild even the
+        // current pair under the same SPD targets and main-stat locks.
+        const u=candidate.job.units[slot];
+        u.cavern_id=option.cavern_id;
+        u.planar_id=option.planar_id;
+        if(gear.mode==="fixed")candidate.gear.active.fill(false);
+        candidate.gear.active[slot]=true;
+        candidate.gear.mode="target";
+        candidate.gear.compare_eagle=false;
       }else{
         Object.assign(candidate.gear,option);
       }
@@ -406,6 +416,8 @@ function createPlanner(engine, notify = () => {}) {
       progress(0);
       const p=plan(candidate,d=>progress(d.phase==="verify" ? 0.9+0.1*d.now/d.total : 0.9*d.now/d.total));
       const r=p.result,v=r.verification,ok=r.status==="clear";
+      if(axis==="sets"&&(!p.builds?.[slot]||p.job.units[slot].cavern_id!==option.cavern_id||p.job.units[slot].planar_id!==option.planar_id))
+        throw new Error("The requested set did not match the constructed panel.");
       const row={option,config:candidate,status:r.status,reason:r.reason,seed:p.job.seed,
         av:r.av,waves:r.waves,phase:r.phase,hp:r.remaining??r.enemy_hp??r.hp,
         checked:p.stats.checked,expanded:p.stats.expanded,elapsed:p.stats.elapsed,
