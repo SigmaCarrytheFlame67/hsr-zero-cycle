@@ -74,7 +74,10 @@ class MoonRage(Combat):
     def _break(self, t, actor, element, m):
         super()._break(t, actor, element, m)
         if t.mid == REBEL and t.flag == 4:
-            t.flag = 2
+            if t.rehearsal_armed:
+                self._interrupt_rehearsal(t)
+            else:
+                t.flag = 2
         self._remove_rage(t)
 
     def _lycan_debuff(self, slot):

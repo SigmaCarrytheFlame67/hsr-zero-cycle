@@ -174,6 +174,16 @@ class Stage(MoonRage):
                 toughness_multiplier(t.broken, t.inherited_break) *
                 self.defense_constant / (self.defense_constant + defense) * (1 + vulnerable))
 
+    def _interrupt_rehearsal(self, t):
+        _, bonus, _, life = t.data.skills["Skill03"].params
+        t.rehearsal_armed = False
+        t.flag, t.exposed = 2, int(life)
+        # A Break inside a multi-hit attack changes the vulnerability
+        # for subsequent packets, even when actor, target and tag repeat.
+        self._packet_mods.clear()
+        self.points += int(bonus)
+        self._note("Aha interrupts Performance Rehearsal, +10 Punchline and +40% damage taken")
+
     def _instant(self, extra=False):
         # BattleEventSkillConfig 7000103, StageAbility_Elation.Skill41_Phase2.
         # Ally Energy and enemy damage are separate outcomes on each bounce.
@@ -183,13 +193,10 @@ class Stage(MoonRage):
             t.frenzy = True
             if t.flag == 4 and not t.broken:
                 if (self.enemy_code(t), self.kits[W].IMPRISON) in self.debuffs:
-                    self.stop = "Rebel's Aha interruption needs a pending control recovery"
-                    self._note(self.stop)
+                    t.rehearsal_armed = True
+                    self._note("Rebel's Aha interruption waits for Imprisonment to end or Weakness Break")
                 else:
-                    _, bonus, _, life = t.data.skills["Skill03"].params
-                    t.flag, t.exposed = 2, int(life)
-                    self.points += int(bonus)
-                    self._note("Aha interrupts Performance Rehearsal, +10 Punchline and +40% damage taken")
+                    self._interrupt_rehearsal(t)
         hits = []
         k = len(self.instants)
         choices = self.instant_pins[k] if k < len(self.instant_pins) else ()
@@ -295,6 +302,10 @@ class Stage(MoonRage):
             if not self.stop:
                 self._strike(t, "Skill03")
                 t.flag = 4
+        elif t.flag == 4 and t.rehearsal_armed:
+            self.stop = "Rebel's control recovery overlaps its natural turn"
+            self._note(self.stop)
+            return
         elif t.flag == 4:
             self._strike(t, "Skill04")
             t.flag = 2

@@ -40,6 +40,23 @@ class HoolayTests(unittest.TestCase):
     def rows_for(self, name, wave=1):
         return [x for x in self.rows if x["wave"] == wave and x["label"].startswith(name)]
 
+    def test_rehearsal_under_control_waits_for_break_and_refreshes_packet_mods(self):
+        s = MocSim(self.units)
+        rebel = s.enemies[0]
+        rebel.flag = 4
+        rebel.toughness = 20.
+        s.debuffs[s.enemy_code(rebel), s.kits[W].IMPRISON] = 1
+        s._instant(extra=True)
+        self.assertTrue(rebel.rehearsal_armed)
+        self.assertFalse(s.stop)
+        self.assertEqual(rebel.exposed, 0)
+        before = s.points
+        s._packet_mods["sentinel"] = {}
+        s._break(rebel, H, "Fire", {})
+        self.assertEqual((s.points - before, rebel.flag, rebel.exposed), (10, 2, 2))
+        self.assertFalse(rebel.rehearsal_armed)
+        self.assertNotIn("sentinel", s._packet_mods)
+
     def test_end_card_inverts_the_second_turn(self):
         end = replay(1, condition="example")
         self.assertEqual(end.completed, 12)

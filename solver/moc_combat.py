@@ -39,6 +39,7 @@ class EnemyState:
     inherited_break: bool = False
     enraged: bool = False
     frenzy: bool = False
+    rehearsal_armed: bool = False
     exposed: int = 0
     revelry: bool = False
     speed_bonus: float = 0.

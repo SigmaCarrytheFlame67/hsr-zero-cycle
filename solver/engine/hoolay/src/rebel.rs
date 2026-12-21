@@ -4,6 +4,7 @@ use super::*;
 
 const FRENZY: usize = 0;
 const EXPOSED: usize = 1;
+const ARMED: usize = 2;
 const REVELRY: usize = 6;
 const HASTE: usize = 7;
 
@@ -13,21 +14,36 @@ impl Battle<'_> {
         e.custom[FRENZY] = 1.;
         if e.flag == 4 && !e.broken() {
             if e.imprisoned() {
-                self.interrupt("Rebel's Aha interruption needs a pending control recovery");
+                // Aim sets MDF_Trigger before requesting Skill042. Control
+                // aborts that insert and resets MDF_Insert only. Another
+                // Instant in the same charge cannot queue another reward.
+                e.custom[ARMED] = 1.;
+                self.note(
+                    "Rebel's Aha interruption waits for Imprisonment to end or Weakness Break",
+                );
                 return;
             }
-            e.flag = 2;
-            e.vulnerability = 0.4;
-            e.custom[EXPOSED] = 2.;
-            self.points += 10;
-            self.note("Aha interrupts Performance Rehearsal, +10 Punchline and +40% damage taken");
+            self.interrupt_rehearsal(i);
         }
     }
+    fn interrupt_rehearsal(&mut self, i: usize) {
+        let e = &mut self.enemies[i];
+        e.custom[ARMED] = 0.;
+        e.flag = 2;
+        e.vulnerability = 0.4;
+        e.custom[EXPOSED] = 2.;
+        self.points += 10;
+        self.note("Aha interrupts Performance Rehearsal, +10 Punchline and +40% damage taken");
+    }
     pub fn cancel_rehearsal(&mut self, i: usize) {
-        // Aim.OnDestroy restores OneMorePerTurn and sets AIFlag=2. An
-        // ordinary Break never pays the Aha-specific bonus on its own.
+        // Aim.OnBeingBreak pays the bonus only if MDF_Trigger was set.
+        // Aim.OnDestroy then restores OneMorePerTurn and sets AIFlag=2.
         if self.enemies[i].flag == 4 {
-            self.enemies[i].flag = 2;
+            if self.enemies[i].custom[ARMED] != 0. {
+                self.interrupt_rehearsal(i);
+            } else {
+                self.enemies[i].flag = 2;
+            }
         }
     }
     pub fn rocking_rebel(&mut self, i: usize) {
@@ -52,6 +68,12 @@ impl Battle<'_> {
                 // charges Skill03 and removes OneMorePerTurn until Aim ends.
                 self.strike(i, "Skill03", Target::SelfOnly, 0., 0.);
                 self.enemies[i].flag = 4;
+            }
+            4 if self.enemies[i].custom[ARMED] != 0. => {
+                // The last control removal retries a MonsterBuffSelf insert.
+                // Its order relative to a due natural action is unverified.
+                self.interrupt("Rebel's control recovery overlaps its natural turn");
+                return;
             }
             4 => {
                 self.strike(i, "Time to Rock!", Target::All, 5., 20.);
@@ -132,6 +154,32 @@ impl Battle<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn imprisoned_rehearsal_waits_and_break_pays_the_armed_bonus_only_once() {
+        let mut b = Battle::fresh(&Hoolay, Config::default(), 1, false);
+        b.start_wave(1);
+        b.ally_hp = [50_000.; 4];
+        b.enemy_turn(0);
+        b.enemies[0].debuffs[services::IMPRISON] = 1;
+        Hoolay.on_aha(&mut b);
+        Hoolay.on_aha(&mut b);
+        assert!(b.stop.is_empty());
+        assert_eq!(b.enemies[0].flag, 4);
+        assert_eq!(b.points, 0);
+        assert_eq!(b.enemies[0].vulnerability, 0.);
+        let mut overlap = b.clone();
+        overlap.enemy_turn(0);
+        assert!(overlap.stop.contains("control recovery"));
+        assert_eq!(overlap.points, 0);
+        Hoolay.on_break(&mut b, 0, H, Fire);
+        Hoolay.on_break(&mut b, 0, H, Fire);
+        assert_eq!(b.points, 10);
+        assert_eq!(b.enemies[0].flag, 2);
+        assert_eq!(b.enemies[0].custom[ARMED], 0.);
+        assert_eq!(b.enemies[0].vulnerability, 0.4);
+        assert_eq!(b.enemies[0].custom[EXPOSED], 2.);
+    }
+
     #[test]
     fn rehearsal_has_distinct_charge_release_break_and_aha_outcomes() {
         let mut b = Battle::fresh(&Hoolay, Config::default(), 1, false);

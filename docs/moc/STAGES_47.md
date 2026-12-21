@@ -83,6 +83,12 @@ See [stage evidence and assumptions](../MOC_DATA.md) and the [Rust implementatio
 - The sixth enemy attack triggers Moon Rage. Hoolay advances and starts at three Irate. [Rage ends early][rage-end] when the last living enemy loses its mark to Break or death. The previously delayed wolf summon stays on its clock. At [eight Irate][irate], Hoolay’s extra attack can apply [Terror Grip][fear]. Hit Hoolay with the affected character before its second regular turn. Hitting a wolf leaves the status active.
 - [Enraged Sableclaw][sable] can inflict [Bleed][bleed] on the blast targets. Its two regular-turn ticks use the lesser of 30% target max HP and five times the caster’s ATK before mitigation. The model stops if Bleed would need a summon’s independent turn clock, Terror Grip would skip a turn or a Rage interrupt would split a pair of Hoolay actions.
 
+### Imprisonment during Performance Rehearsal
+
+An Instant that occurs while the charging Rebel is Imprisoned arms the interruption. It grants no immediate Punchline or vulnerability. [The Aha listener and abort callback][rebel-block] retain the trigger when control blocks the action. [A subsequent Weakness Break][rebel-break] grants 10 Punchline and 40% vulnerability for two turns, once per charge. Later packets of the breaking attack see the vulnerability. The ordinary Break branch gives neither bonus.
+
+[Welt’s one-turn Imprisonment][rebel-welt] applies [both control flags][rebel-confine]. Removing the last one requests a retry. If it coincides with Rebel’s own scheduled action, the model reports the unresolved ordering. A recording could establish which action comes first.
+
 The five historical Nova plans still replay at their original seeds. In 50,000 additional trials the corrected Rebel interruption changes one former win. Route 181 on seed 10427 clears wave one before the 19th input, so the next Skill cannot be played as recorded. [The parity test](../../tools/hoolay_parity.py) checks that event and the four remaining successes on this route. It also searches all five seeds again without plans. Use width 9 for seed 181 and width 10 for the other four. Seed 181’s new path places Tingyun’s last Ultimate one Wait later.
 
 ### Swarm Nightmare
@@ -155,6 +161,10 @@ python tools/hoolay_parity.py --wasm browser/dist/engine.wasm
 [elation-cc]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/BattleEvent/StageAbility_Elation.json#L461-L470
 [shadow]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_XP_Elite02_01_Ability.json
 [rebel]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_02_Ability.json
+[rebel-block]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_02_Ability.json#L3540-L3743
+[rebel-break]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_02_Ability.json#L3416-L3537
+[rebel-welt]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Advanced/Avatar_Advanced_Welt_00_Ability.json#L1306-L1331
+[rebel-confine]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json#L3334-L3349
 [barrier]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W5_Fallen_00_Ability.json#L6810-L7465
 [mem]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Servant/Servant_PlayerBoyServant_30_Ability.json#L2701-L2780
 [aha]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Avatar_Nihilux_10_Ability.json#L12100-L12190
