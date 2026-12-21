@@ -351,3 +351,68 @@ fn unsupported_transition_is_identified_separately_from_deadline() {
     assert_eq!(result["av"], 150.);
     assert!(result["barrier"].as_f64().unwrap() > 0.);
 }
+
+fn welt_wave_triggers(s: &State) -> usize {
+    s.events
+        .as_ref()
+        .unwrap()
+        .iter()
+        .filter(|e| e["action"] == "Gravitational Imprisonment" && e["wave"] == 2)
+        .count()
+}
+
+#[test]
+fn welt_dimension_rolls_against_the_new_wave_without_repeating_entry_energy() {
+    let mut req = request("hoolay", ["1213", "1004", "1509", "1014"]);
+    req["use_tech"] = json!([false, true, false, false]);
+    let mut original = branch(&req);
+    original.energy[1] = 0.;
+    for (seed, success) in [(1, true), (2, false)] {
+        let mut s = original.clone();
+        // First draws 0.134 and 0.956 bracket this Welt's chance against
+        // Hoolay, who has 75% Imprisonment RES in addition to Effect RES.
+        s.rng = PyRng::new(seed);
+        force_wave_two(&mut s);
+        assert_eq!(welt_wave_triggers(&s), 1);
+        close(s.energy[1], 0.);
+        assert_eq!(s.has(0, Debuff::Gravity), success);
+        let enemies = s.board().unwrap().enemies();
+        close(enemies[0].gauge, if success { 12000. } else { 10000. });
+        close(s.enemy_modifier(0), if success { -0.10 } else { 0. });
+        assert_eq!(enemies.len(), 2);
+        assert!(!s.has(1, Debuff::Gravity)); // Sableclaw summoned afterwards.
+        let mut next_turn = s.clone();
+        next_turn.enemy_end(0);
+        close(next_turn.enemy_modifier(0), 0.);
+
+        s.hit(
+            0,
+            0,
+            Hit {
+                true_damage: Some(1e9),
+                ..Hit::new("true", 0., 0.)
+            },
+        );
+        s.finish_action();
+        assert_eq!(s.board().unwrap().phase(), 2);
+        assert!(!s.has(0, Debuff::Gravity));
+        assert_eq!(welt_wave_triggers(&s), 1);
+    }
+}
+
+#[test]
+fn only_the_active_welt_dimension_applies_on_each_floor_twelve_side() {
+    for stage in STAGES {
+        for (enabled, selected, expected) in [(true, 1, 1), (true, 2, 0), (false, -1, 0)] {
+            let mut req = request(stage, ["1213", "1004", "1509", "1014"]);
+            req["use_tech"] = json!([false, enabled, enabled, false]);
+            req["active_dim_slot"] = json!(selected);
+            let mut s = branch(&req);
+            force_wave_two(&mut s);
+            assert_eq!(welt_wave_triggers(&s), expected);
+            if expected == 0 {
+                assert!(s.live().iter().all(|&t| !s.has(t, Debuff::Gravity)));
+            }
+        }
+    }
+}

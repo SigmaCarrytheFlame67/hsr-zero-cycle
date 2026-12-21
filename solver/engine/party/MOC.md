@@ -54,6 +54,10 @@ The [party controls](README.md#controls) apply with the following changes.
 
 The 1036 sides grant 5 Punchline per Ultimate. The two 1037 sides grant 50% Basic ATK damage. The neutral Aha clock is inactive at zero Punchline. None of the 14 kits generates Punchline independently here.
 
+**Welt’s Dimension.** When selected, Gravitational Imprisonment rolls separately for each enemy at the start of each wave. Its 100% base chance uses Welt’s Effect Hit Rate and each target’s Effect RES and Imprisonment RES. A successful roll delays the enemy by 20% and lowers its SPD by 10% for one turn. The 30 Energy trace triggers once per battle. A new boss HP bar never restarts the Dimension.
+
+The [Novaflare script](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Advanced/Avatar_Advanced_Welt_00_Ability.json#L1860-L1921) checks `ByIsMazeSkillAffectCurrentWave` before applying one turn of `MCommon_Confine` to all enemies. [KQM’s Welt guide](https://hsr.keqingmains.com/welt/) confirms the per-wave trigger. We assume the Dimension resolves before queued AV-zero summons, following the [shared stage clock](../hoolay/src/clock.rs). The exact ordering against those summons still needs an in-game check.
+
 Use `path` from a search with `op: "replay"` and the original seed to check the event sequence. Keep every hold and the original party order. Negative enemy codes start at −10 for enemy ID 0. IDs stay stable within a wave even when enemies die or new targets enter. Use the trace formation for adjacency and the displayed target for the current position.
 
 | Result | Meaning |

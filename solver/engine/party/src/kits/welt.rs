@@ -52,18 +52,26 @@ impl Welt {
         }
     }
 }
+impl State {
+    // StageAbility_Maze_Welt_Modifier checks each wave independently.
+    // His trace's battle-entry Energy is separate and does not repeat.
+    pub(crate) fn welt_dimension(&mut self, i: usize, label: &str) {
+        if !self.zone_tech(i) {
+            return;
+        }
+        for t in self.live() {
+            if self.debuff(i, t, Debuff::Gravity, 1, self.p(i, 7, 0)) {
+                self.delay(t, self.p(i, 7, 1));
+            }
+        }
+        self.actor_event(i, label, -1, false);
+    }
+}
 impl Kit for Welt {
     fn entry(s: &mut State, i: usize) {
         s.energy(i, s.u(i).trace(101, 3), 0.);
         Self::refresh(s, i);
-        if s.zone_tech(i) {
-            for t in s.live() {
-                if s.debuff(i, t, Debuff::Gravity, 1, s.p(i, 7, 0)) {
-                    s.delay(t, s.p(i, 7, 1));
-                }
-            }
-            s.actor_event(i, "Technique", -1, false);
-        }
+        s.welt_dimension(i, "Technique");
     }
     fn enemy_speed(s: &State, i: usize, t: usize) -> f64 {
         let mut slow = 0.;

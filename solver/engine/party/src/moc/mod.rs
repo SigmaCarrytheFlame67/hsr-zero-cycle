@@ -247,6 +247,16 @@ impl State {
                 self.q = Inserts::default();
                 self.declined = 0;
                 self.debuffs.clear();
+                // The Dimension checks the wave's initial formation before
+                // queued summons. A fresh boss HP bar isn't a new wave.
+                if let Some(i) = self
+                    .cfg
+                    .dimension
+                    .filter(|&i| matches!(self.role(i), Role::Welt))
+                {
+                    self.sync_board();
+                    self.welt_dimension(i, "Gravitational Imprisonment");
+                }
                 self.on_board(|t| t.resolve_due_clocks());
                 Some("Wave 2 begins")
             }
