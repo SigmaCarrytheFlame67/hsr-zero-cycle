@@ -2,6 +2,18 @@
 
 // The site and the packaged-worker checks use the same starting panels,
 // search limits and stage choices. None of these presets include commands.
+const labels = {
+  ehr:"Effect Hit Rate %", res:"Effect RES %", healing:"Healing %", be:"Break Effect %", spd:"SPD", cr:"CRIT Rate %", cd:"CRIT DMG %", err:"Energy Regen %", atk:"ATK", hp:"HP",
+  defense:"DEF", dmg_bonus:"DMG bonus %", eidolon:"Eidolon", superimposition:"Superimposition",
+};
+const gearModes={fixed:"Fixed SPD",target:"Build relics",nearby:"Tune SPD",wide:"Wide tuning"};
+const commonMains={auto:"Auto",atk:"ATK %",hp:"HP %",def:"DEF %"};
+const lockable={
+  body:{...commonMains,cr:"CRIT Rate",cd:"CRIT DMG",heal:"Healing",ehr:"Effect Hit Rate"},
+  feet:{...commonMains,spd:"SPD"},sphere:{...commonMains,element:"Elemental DMG"},
+  rope:{...commonMains,err:"Energy Regen",be:"Break Effect"},
+};
+
 const moa = "nova-moc";
 const stages = {
   pompom: {name:"King Pom-Pom", label:"King Pom-Pom · Difficulty IV"},
@@ -15,9 +27,39 @@ const teams = {
   "silver-wolf":"Silver Wolf LV.999 · Elation",
   nova:"Himeko Nova · March 7th",
   waveflair:"Aventurine · Waveflair",
+  party:"Build a team · 8 characters",
 };
 function teamOptions(stage) {
   return stage==="pompom" ? teams : {[moa]:"Himeko Nova · Welt",evanescia:teams.evanescia};
+}
+function partner(db,id) {
+  const panel=db.party.units.find(u=>u.char_id===id);
+  if(!panel)throw new Error("This character is unavailable for custom parties.");
+  return {...panel,percent_points:true};
+}
+function panelOptions(db,team,u) {
+  const custom=team==="party";
+  const signature={"1505":"23058","1502":"23054","1511":"23065","1503":"23055"};
+  const cones=custom?db.party.cones.filter(c=>c.path===u.path).map(c=>c.cone_id):
+    team==="evanescia"?[signature[u.char_id],"21064"]:[u.cone_id];
+  return {cones,
+    caverns:[...new Set([...(custom?["102","108","110"]:["110","129","130","133"]),u.cavern_id])],
+    planars:[...new Set([...(custom?["308","309","310","312","317"]:["308","310","312","317","325","326","329"]),u.planar_id])]};
+}
+// Choosing a teammate already in another slot swaps both builds. Techniques
+// and tuning locks travel with them, while hit pins and initiators use slots.
+function putMember(config,slot,panel) {
+  const j=config.job;
+  if(j.team==="party"){
+    const from=j.units.findIndex(u=>u.char_id===panel.char_id);
+    if(from>=0&&from!==slot) {
+      j.units[from]=j.units[slot];
+      for(const values of [j.use_tech,config.gear.active]){
+        [values[from],values[slot]]=[values[slot],values[from]];
+      }
+    }
+  }
+  j.units[slot]=panel;
 }
 function gearDefaults(){
   return {mode:"fixed",active:[true,true,true,true],max_subs:40,initial_substats:4,substat_tier:1,speed_tier:-1,compare_eagle:false};
@@ -40,16 +82,19 @@ function setupFor(catalog,stage="pompom",team,gear) {
     if(stage==="swarm-nightmare")job.nemesis=0;
     return {job,first:1,attempts:32,trials:2000,goal:"repeat"};
   }
-  const zero=as&&team==="evanescia";
-  const job={stage,team,units:structuredClone(catalog.presets[team]),width:as?48:10,
+  const zero=as&&team==="evanescia", custom=team==="party";
+  const units=custom?catalog.party.default_ids.map(id=>partner(catalog,id)):structuredClone(catalog.presets[team]);
+  const job={stage,team,units,width:custom?24:as?48:10,
     tech_starter:0,use_tech:[true,true,true,true],global_castorice:false,
     global_sw:false,global_aha:false,global_aha_base_spd:94};
+  for(const unit of job.units)unit.percent_points=true;
   if(as)Object.assign(job,{buff:"banana",max_av:zero?0:300,forced:[]});
   else {
     job.elite_energy=15;
     if(stage==="swarm-nightmare")job.nemesis=0;
   }
   if(team==="waveflair")job.active_dim_slot=3;
+  if(custom)return {job,gear:gearDefaults(),first:1,attempts:16,trials:500,goal:"fast"};
   return {job,gear:gearDefaults(),first:1,attempts:as?(zero?32:8):16,trials:as?500:2000,goal:zero?"first":"repeat"};
 }
-if(typeof module==="object")module.exports={setupFor,stages,teamOptions,overlap};
+if(typeof module==="object")module.exports={setupFor,stages,teamOptions,overlap,putMember,partner,panelOptions,gearModes,lockable,labels,moa};

@@ -1,13 +1,5 @@
 "use strict";
 
-const gearModes={fixed:"Fixed SPD",target:"Build relics",nearby:"Tune SPD",wide:"Wide tuning"};
-const commonMains={auto:"Auto",atk:"ATK %",hp:"HP %",def:"DEF %"};
-const lockable={
-  body:{...commonMains,cr:"CRIT Rate",cd:"CRIT DMG",heal:"Healing",ehr:"Effect Hit Rate"},
-  feet:{...commonMains,spd:"SPD"},sphere:{...commonMains,element:"Elemental DMG"},
-  rope:{...commonMains,err:"Energy Regen",be:"Break Effect"},
-};
-
 function tuning(i){
   return config.gear&&config.gear.mode!=="fixed"&&(i===undefined||config.gear.active[i]);
 }

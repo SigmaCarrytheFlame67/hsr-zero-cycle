@@ -1,0 +1,23 @@
+[package]
+name = "hsr_party"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+hsr_common = {path = "../common"}
+serde = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[features]
+parity = []
+
+[[example]]
+name = "party_wasm"
+crate-type = ["cdylib"]
+required-features = ["parity"]
+
+[[example]]
+name = "party_native"
+path = "examples/party_native.rs"
+required-features = ["parity"]

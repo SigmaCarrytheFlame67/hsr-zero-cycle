@@ -2,10 +2,6 @@
 
 const $ = id => document.getElementById(id);
 const revision = new URL(document.currentScript.src).search;
-const labels = {
-  spd:"SPD", cr:"CRIT Rate %", cd:"CRIT DMG %", err:"Energy Regen %", atk:"ATK", hp:"HP",
-  defense:"DEF", dmg_bonus:"DMG bonus %", eidolon:"Eidolon", superimposition:"Superimposition",
-};
 const escapeText = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const fmt = (v,d=1) => Number(v).toLocaleString("en-US",{maximumFractionDigits:d});
@@ -30,6 +26,7 @@ let lastMoc = "hoolay";
 const defaults=(stage,team,gear)=>setupFor(db,stage,team,gear);
 
 function renderTeam() {
+  $("party-help").hidden=config.job.team!=="party";
   $("party").innerHTML=config.job.units.map((u,i)=>`
     <button type="button" data-edit="${i}" class="member" title="Edit ${escapeText(nameOf(u))}’s build">
       ${portrait(u)}
@@ -80,9 +77,10 @@ function renderForm() {
     const hasAha=j.units.some(u=>u.char_id==="1511");
     const hasSw=j.team==="silver-wolf";
     settings+=toggle("global_castorice","Castorice",j.global_castorice);
-    if(as)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
-    if(as||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
-    if (!hasAha&&j.global_aha) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
+    if(j.team==="party")settings+='<p class="hint">Silver Wolf and Aha have no party effect in this encounter for these eight characters.</p>';
+    if(as&&j.team!=="party")settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
+    if((as||hasAha)&&j.team!=="party")settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
+    if (!hasAha&&j.global_aha&&j.team!=="party") settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);
     if(["silver-wolf","nova"].includes(j.team))settings+=toggle("all_targets","Explore more target combinations",j.all_targets);
   }else{
     settings+=toggle("max_traces","Max traces",j.max_traces);
@@ -147,40 +145,69 @@ function changeSetting(e) {
   changed();
 }
 
-function edit(i) {
+let editedPanel;
+function edit(i, selected=config.job.units[i]) {
   if(busy)return;
   editorSlot=i;
-  const u=config.job.units[i], as=config.job.team!==moa;
+  const {team,units}=config.job, as=team!==moa, custom=team==="party";
+  const u=editedPanel=clone(selected);
+  const {cones,caverns,planars}=panelOptions(db,team,u);
   const body=`<div class="head">${portrait(u)}<div><h2 id="editor-title">${escapeText(nameOf(u))}</h2><small>${escapeText(u.cone||db.cones[u.cone_id])}</small></div>
     <button type="button" class="icon-button" id="close-modal" aria-label="Close">${icon("x")}</button></div>`;
   const auto=tuning(i);
   const stats = as?["spd","err","cr","cd","atk","defense","hp","dmg_bonus"]:["spd"];
-  const min={cr:0,cd:0,dmg_bonus:0,spd:u.min_spd??30,err:100};
-  const max={cr:300,cd:1000,dmg_bonus:500,spd:u.max_spd??400,err:300};
+  if(custom)stats.push("ehr","res","healing","be");
+  const min={ehr:0,res:0,healing:0,be:0,cr:0,cd:0,dmg_bonus:0,spd:u.min_spd??30,err:100};
+  const max={ehr:1000,res:1000,healing:1000,be:1000,cr:300,cd:1000,dmg_bonus:500,spd:u.max_spd??400,err:300};
   const choices=(catalog,ids)=>Object.fromEntries([...new Set(ids)].map(id=>[id,catalog[id]||"Mixed"]));
   let fields=field("eidolon","Eidolon",range(0,6,"E"),u.eidolon)+field("superimposition","Light Cone rank",range(1,5,"S"),u.superimposition);
   if(as){
-    fields+=field("cavern_id","Cavern set",choices(db.caverns,["110","129","130","133",u.cavern_id]),u.cavern_id);
-    fields+=field("planar_id","Planar set",choices(db.planars,["308","310","312","317","325","326","329",u.planar_id]),u.planar_id);
+    fields+=field("cavern_id","Cavern set",choices(db.caverns,caverns),u.cavern_id);
+    fields+=field("planar_id","Planar set",choices(db.planars,planars),u.planar_id);
   }
+  const swap=custom?field("char_id","Character · slot "+(i+1),Object.fromEntries(db.party.units.map(c=>{
+    const pos=units.findIndex(v=>v.char_id===c.char_id);
+    return [c.char_id,shortName(c.name)+(pos>=0&&pos!==i?" · swap with slot "+(pos+1):"")];
+  })),u.char_id):"";
+  const lc=cones.length>1?field("cone_id","Light Cone",choices(db.cones,cones),u.cone_id):"";
   fields+=stats.map(k=>numberBox(k,k==="spd"&&auto?"Target SPD":labels[k],u[k],min[k]??1,max[k]??50000)).join("");
-  $("edit-body").innerHTML=body+`<div class="pair">${fields}</div>${auto?mainStats(u):""}<p class="hint">${auto?"These stats are preferences. The search builds six legal pieces and calculates the actual panel.":as?
-    "Use out-of-combat panel stats, including passive stat bonuses. Changing a set or Light Cone rank keeps those numbers fixed. Adjust them to match your build.":
+  $("edit-body").innerHTML=body+swap+lc+`<p class="hint" id="cone-note" hidden></p><div class="pair">${fields}</div>${auto?mainStats(u):""}<p class="hint">${auto?"These stats are preferences. The search builds six legal pieces and calculates the actual panel.":as?
+    "Use out-of-combat panel stats, including passive stat bonuses. Changing equipment keeps those numbers fixed. Adjust the panel to match your build, or choose Build relics to recalculate it.":
     "SPD is a fixed panel value. The other stats use this party’s relics. Changing SPD tests turn order without checking every roll."}</p>`;
   $("close-modal").onclick=()=>$("editor").close();
-  $("editor").showModal();
+  if(custom)$("char_id").onchange=e=>{
+    const next=units.find(v=>v.char_id===e.target.value)||partner(db,e.target.value);
+    edit(i,next);
+    $("char_id").focus();
+  };
+  if(lc){
+    const note=()=>{
+      const id=$("cone_id").value;
+      const panelOnly=custom&&!db.party.cones.find(c=>c.cone_id===id).effects.length;
+      $("cone-note").hidden=!panelOnly;
+      $("cone-note").textContent=panelOnly?"Only base and panel stats are modeled for this Light Cone.":"";
+    };
+    $("cone_id").onchange=e=>{
+      const id=e.target.value;
+      $("superimposition").value=id===u.cone_id?u.superimposition:(id.startsWith("23")?1:5);
+      note();
+    };
+    note();
+  }
+  if(!$("editor").open)$("editor").showModal();
 }
 
 $("edit-form").onsubmit=e=>{
   e.preventDefault();
-  const u=config.job.units[editorSlot];
+  const u=editedPanel;
   for(const [k,v] of new FormData(e.target)){
     if(k.startsWith("main_")){
       u.relic_mains||={};u.relic_mains[k.slice(5)]=v;
     }else u[k]=k.endsWith("_id")?v:Number(v);
   }
+  putMember(config,editorSlot,u);
   $("editor").close();
-  renderTeam();changed();
+  renderForm();changed();
 };
 $("cancel-edit").onclick=()=>$("editor").close();
 $("party").onclick=e=>{const b=e.target.closest("[data-edit]");if(b)edit(Number(b.dataset.edit))};

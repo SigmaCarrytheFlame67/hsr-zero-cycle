@@ -110,10 +110,12 @@ class UnitSpec:
         c = roster.character_by_id(raw["char_id"])
         lc = roster.light_cone_by_id(raw["cone_id"])
         cavs, plns = roster.all_relic_sets()
-        cav = next((x for x in cavs if x["id"] == str(raw["cavern_id"])), cavs[0])
-        pln = next((x for x in plns if x["id"] == str(raw["planar_id"])), plns[0])
-        if str(raw["planar_id"]) == "mixed":
-            pln = {"name": "Mixed planars", "id": "mixed"}
+        # Mixed and unrecognized sets have no modeled bonus. Falling back
+        # to the first catalog entry could silently grant Diviner or Keel.
+        cav = next((x for x in cavs if x["id"] == str(raw["cavern_id"])),
+                   {"name": "Mixed caverns", "id": "mixed"})
+        pln = next((x for x in plns if x["id"] == str(raw["planar_id"])),
+                   {"name": "Mixed planars", "id": "mixed"})
 
         sup = max(1, min(5, int(raw.get("superimposition", 1))))
         eid = max(0, min(6, int(raw.get("eidolon", 0))))
@@ -155,7 +157,7 @@ class UnitSpec:
                 err /= 100.0
         else:
             err = 1.0
-            if pln["name"] in ("Sprightly Vonwacq", "Lushaka, the Sunken Seas"):
+            if pln["name"] in ("Sprightly Vonwacq", "Lushaka, the Sunken Seas", "Penacony, Land of the Dreams"):
                 err += 0.05
             if c["id"] in ("1502", "1503", "1505") or c["path"] in ("Harmony", "Preservation", "Abundance"):
                 err += 0.1944
@@ -350,7 +352,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.punchline_total = 0
         self.pommy = 0
         self.energy = [
-            0.0 if u.char_id in ("1506", "1511") else (0.5 * u.max_energy + (15.0 if u.cone_name == "When She Decided to See" else 0.0))
+            0.0 if u.char_id in ("1506", "1511") else 0.5 * u.max_energy
             for u in units
         ]
         self.mmr = 0
@@ -395,7 +397,12 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.dream_turns = [0, 0, 0, 0]
         self.keel_count = sum(1 for u in units if u.planar_name == "Broken Keel"
                               and (not u.auto_spd or u.res >= .30 - 1e-8))
-        self.lushaka_count = sum(1 for u in units if u.planar_name == "Lushaka, the Sunken Seas")
+        # Only a wearer to the right of the first slot can buff the leader.
+        self.lushaka_count = sum(1 for u in units[1:] if u.planar_name == "Lushaka, the Sunken Seas")
+        self.penacony = tuple(.10 * sum(
+            1 for j, ally in enumerate(units) if j != i and ally.element == u.element
+            and ally.planar_name == "Penacony, Land of the Dreams"
+        ) for i, u in enumerate(units))
         self.respen = [0, 0, 0, 0]
         self.woe = 0
         self.fox_vuln = 0
@@ -581,8 +588,12 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         if ev >= 0:
             self.eva_fox_acc = self.energy[ev]
             self.gain_cb(ev, self.energy[ev], couple=False)
+        # Equip40 / MEquip_23054_Sub2. The modifier grants its fixed Energy on
+        # creation. The recurring listener only fires on waves after the first.
         if self.fortune_owner >= 0:
-            self.gain_energy(self.fortune_owner, fixed=self.great_fortune[5])
+            for u in self.units:
+                if u.path == "Elation" and u.cone_id == "23054":
+                    self.gain_energy(u.slot, fixed=self.great_fortune[5])
         # Stage -90 precedes Eva's marks (-85). Only Eva's own +20 converts
         # to Energy. The initiating hit 150507 has no separate SPBase.
         for i in self.elation_slots:
@@ -879,11 +890,11 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             cd += 0.12
         if u.planar_name == "Punklorde Stage Zero":
             cd += 0.32
+        if u.cavern_name == "Diviner of Distant Reach":
+            cr += 0.18 if u.panel_spd >= 160.0 else (0.10 if u.panel_spd >= 120.0 else 0.0)
         if i == self.sw_slot:
             cr, cd = self.kits[i].crit(self, cr, cd)
         elif i == self.yg_slot:
-            if u.cavern_name == "Diviner of Distant Reach":
-                cr += 0.18 if u.panel_spd >= 160.0 else (0.10 if u.panel_spd >= 120.0 else 0.0)
             cd += 0.60
         elif i == self.eva_slot:
             cr += 0.30
@@ -1031,7 +1042,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             if is_skill:
                 vuln += 0.25
             boost = (
-                u.dmg_bonus
+                u.dmg_bonus + self.penacony[su]
                 + eff_su.dmg_bonus
                 + self.lc_team_dmg
                 + (eff_su.skill_dmg if is_skill else 0.0)
@@ -1368,7 +1379,6 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         elif i == self.pe_slot:
             self._pearl_elation()
         elif i == self.yg_slot:
-            self.diviner = True
             self.woe = int(self.yao.elation[3])
             live = self.live_targets()
             if live:

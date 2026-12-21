@@ -29,6 +29,22 @@ fn blind_evanescia_plan_replays_and_holds_out_combat_rolls() {
 }
 
 #[test]
+fn opening_energy_and_small_percentage_inputs() {
+    let mut data: Value = serde_json::from_str(include_str!("../pompom/src/data.json")).unwrap();
+    let units = &mut data["units"];
+    units[1]["cone_id"] = json!("23054");
+    units[1]["superimposition"] = json!(1);
+    units[0]["percent_points"] = json!(true);
+    units[0]["cr"] = json!(1.);
+    let entry = run(json!({"op":"replay","path":[],"units":units,"seed":21,"trace":true}));
+    assert_eq!(entry["events"][0]["energy"][1], 105.);
+    units[0]["percent_points"] = json!(false);
+    units[0]["cr"] = json!(0.01);
+    let legacy = run(json!({"op":"replay","path":[],"units":units,"seed":21,"trace":true}));
+    assert_eq!(entry["packets"], legacy["packets"]);
+}
+
+#[test]
 fn no_auto_completed_or_illegal_replays() {
     for path in [
         json!([]),

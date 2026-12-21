@@ -1,5 +1,6 @@
 "use strict";
 
+let parseShared,serializeSetup;
 function showError(message) {
   $("error").textContent=message;
   $("error").hidden=false;
@@ -115,17 +116,6 @@ async function copyText(text,message) {
   }
 }
 
-// Link only edited setup fields. Preset data stays in the versioned catalog.
-function serializeSetup(source) {
-  const j=source.job;
-  const origin=defaults(j.stage,j.team,j.gear);
-  const delta=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>
-    JSON.stringify(v)!==JSON.stringify(b?.[k])));
-  const out=delta(source,origin);
-  out.job={...delta(j,origin.job),stage:j.stage,team:j.team,gear:j.gear,
-    units:j.units.map((u,i)=>({...delta(u,origin.job.units[i]),char_id:u.char_id,cone_id:u.cone_id}))};
-  return JSON.stringify(out);
-}
 function share() {
   const url=new URL("./",location.href);
   const shared=new URLSearchParams({setup:serializeSetup(last.config)});
@@ -146,57 +136,6 @@ function download() {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-function parseShared(raw) {
-  if(raw.length>24000)throw new Error("The shared setup is too long.");
-  const saved=JSON.parse(raw);
-  const j=saved.job;
-  if(!j||!Object.hasOwn(stages,j.stage)||!Object.hasOwn(teamOptions(j.stage),j.team)) throw new Error("Unknown shared encounter or team.");
-  const fresh=defaults(j.stage,j.team,["card","hands"].includes(j.gear)?j.gear:undefined);
-  // Only round-trip editable scalar controls. Never import paths or results.
-  for(const key of ["attempts","first","trials"])if(Number.isInteger(saved[key]))fresh[key]=saved[key];
-  if(["first","fast","repeat"].includes(saved.goal))fresh.goal=saved.goal;
-  for(const key of Object.keys(fresh.job)){
-    if(["units","stage","team","gear"].includes(key))continue;
-    const v=j[key];
-    if(typeof fresh.job[key]==="boolean"&&typeof v==="boolean")fresh.job[key]=v;
-    if(typeof fresh.job[key]==="number"&&Number.isFinite(v))fresh.job[key]=v;
-  }
-  if(j.team!==moa){
-    if(j.stage==="pompom"&&["banana","magic","empire","auto"].includes(j.buff))fresh.job.buff=j.buff;
-    if(Array.isArray(j.use_tech)&&j.use_tech.length===4&&j.use_tech.every(v=>typeof v==="boolean"))fresh.job.use_tech=j.use_tech;
-    if(j.stage==="pompom"&&Array.isArray(j.forced)&&[0,1,2,3].includes(j.forced[0]))fresh.job.forced=[j.forced[0]];
-    if(j.all_targets===true)fresh.job.all_targets=true;
-    const g=saved.gear;
-    if(g&&Object.hasOwn(gearModes,g.mode)){
-      fresh.gear.mode=g.mode;
-      for(const key of ["max_subs","initial_substats","speed_tier","substat_tier"]){
-        if(Number.isInteger(g[key]))fresh.gear[key]=g[key];
-      }
-      if(Array.isArray(g.active)&&g.active.length===4&&g.active.every(x=>typeof x==="boolean"))fresh.gear.active=g.active;
-      fresh.gear.compare_eagle=g.compare_eagle===true;
-    }
-  }
-  fresh.job.units.forEach((u,i)=>{
-    const v=j.units?.[i];
-    if(v?.char_id!==u.char_id||v?.cone_id!==u.cone_id)throw new Error("This link uses a different lineup.");
-    for(const k of Object.keys(labels)){
-      if(Object.hasOwn(u,k)&&Number.isFinite(v[k]))u[k]=v[k];
-    }
-    if(j.team!==moa){
-      if(["110","129","130","133"].includes(v.cavern_id))u.cavern_id=v.cavern_id;
-      if(["308","310","312","317","325","326","329"].includes(v.planar_id))u.planar_id=v.planar_id;
-      if(v.relic_mains){
-        u.relic_mains={};
-        for(const [slot,opts] of Object.entries(lockable)){
-          const value=v.relic_mains[slot];
-          if(Object.hasOwn(opts,value))u.relic_mains[slot]=value;
-        }
-      }
-    }
-  });
-  return fresh;
-}
-
 $("setup").onsubmit=e=>{e.preventDefault();search()};
 $("stop").onclick=()=>stop();
 function largeSetup(c){
@@ -207,6 +146,7 @@ async function init(){
   const response=await fetch("beta.json"+revision);
   if(!response.ok)throw new Error("Could not load the team catalog. Please reload the page.");
   db=await response.json();
+  ({parseShared,serializeSetup}=setupCodec(db,{stages,teamOptions,partner,panelOptions,setupFor,labels,gearModes,lockable,moa}));
   const qs=new URLSearchParams(location.search);
   const shared=new URLSearchParams(location.hash.slice(1)).get("setup");
   const stage=Object.hasOwn(stages,qs.get("stage"))?qs.get("stage"):"pompom";

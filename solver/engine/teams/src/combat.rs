@@ -103,6 +103,15 @@ impl State {
         if self.converging && self.cfg.city {
             cd += 0.12;
         }
+        if u.cavern == 130 {
+            cr += if u.spd >= 160. {
+                0.18
+            } else if u.spd >= 120. {
+                0.10
+            } else {
+                0.
+            };
+        }
         if u.planar == 325 {
             cd += 0.32;
         }
@@ -110,15 +119,6 @@ impl State {
             if i == SW {
                 (cr, cd) = self.sw_crit(cr, cd);
             } else if i == YG {
-                if u.cavern == 130 {
-                    cr += if u.spd >= 160. {
-                        0.18
-                    } else if u.spd >= 120. {
-                        0.10
-                    } else {
-                        0.
-                    };
-                }
                 cd += 0.60;
             }
         }

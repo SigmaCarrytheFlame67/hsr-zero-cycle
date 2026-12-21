@@ -68,6 +68,7 @@ name = "hsr_engine"
 version = "0.1.0"
 dependencies = [
  "hsr_hoolay",
+ "hsr_party",
  "hsr_pompom",
  "hsr_relics",
  "hsr_stages",
@@ -83,6 +84,15 @@ dependencies = [
  "serde_core",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "hsr_party"
+version = "0.1.0"
+dependencies = [
+ "hsr_common",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

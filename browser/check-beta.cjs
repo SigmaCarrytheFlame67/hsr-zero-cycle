@@ -25,7 +25,7 @@ const plan = require("./dist/planner.js")(req=>{
   return run(req);
 });
 const db=JSON.parse(read("beta.json"));
-for(const u of [...Object.values(db.presets).flat(),...db.moc.card]){
+for(const u of [...Object.values(db.presets).flat(),...db.moc.card,...db.party.units]){
   assert(db.names[u.char_id] && db.cones[u.cone_id]);
   assert(fs.statSync(join(root,"icons",u.char_id+".png")).size>1024);
 }
@@ -125,8 +125,59 @@ function checkJob(job,attempts,mustClear){
   }
   console.log(job.stage,job.team,result.status,result.seed,result.waves,result.verification.clears+"/"+result.verification.count,stats.elapsed.toFixed(1)+" ms");
 }
-const {setupFor,stages,teamOptions,overlap}=require("./profiles.js");
+const {setupFor,stages,teamOptions,overlap,partner,putMember,panelOptions}=require("./profiles.js");
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
+const cfg=setupFor(db,"pompom","party");
+const hero=plan({task:"plan",...cfg});
+assert.equal(hero.result.status,"clear");
+assert.equal(hero.job.seed,16);
+assert(Math.abs(hero.result.av-206.1892468464)<1e-7);
+const partyAudit=audit(hero.job,hero.result,1001,1000);
+assert.equal(partyAudit.failures[0].count,710);
+assert.match(partyAudit.failures[0].example,/Tribbie had 114.131/);
+const partyPreview=plan({task:"preview",job:cfg.job,gear:cfg.gear});
+assert.equal(partyPreview.builds.flatMap(b=>b.pieces).length,24);
+assert.equal(run({op:"search",...cfg.job,units:partyPreview.units,width:2}).error,undefined);
+console.log("8-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
+const {parseShared,serializeSetup}=require("./setups.js")(db,require("./profiles.js"));
+function roundtrip(c) {
+  const raw=serializeSetup(c);
+  assert(!raw.includes('"path"'));
+  assert.deepEqual(parseShared(raw),c);
+  return JSON.parse(raw);
+}
+for(const stage of Object.keys(stages))for(const team of Object.keys(teamOptions(stage)))roundtrip(setupFor(db,stage,team));
+const edits=structuredClone(cfg);
+edits.job.use_tech[3]=false;
+edits.gear.active[3]=false;
+putMember(edits,0,edits.job.units[3]);
+assert.equal(edits.job.units[3].char_id,"1015");
+assert.equal(edits.job.use_tech[0],false);
+assert.equal(edits.gear.active[0],false);
+putMember(edits,3,partner(db,"1217"));
+edits.job.units[3].cone_id="21021";
+edits.job.units[3].healing=22.24;
+edits.job.units[0].relic_mains={feet:"spd"};
+const saved=roundtrip(edits);
+assert(!run({...edits.job,op:"search",width:1}).error);
+const injected=structuredClone(saved);
+injected.job.path=[["wait",-1,-1]];
+injected.job.units[0].name="Unknown";
+assert.deepEqual(parseShared(JSON.stringify(injected)),edits);
+for(const mutate of [x=>x.units[0].char_id=x.units[2].char_id,x=>x.units[0].cone_id="23061",
+  x=>x.width=0,x=>x.units[0].spd=700,x=>x.stage="moc-11",x=>x.team="constructor"]){
+  const invalid=structuredClone(saved);
+  mutate(invalid.job);
+  assert.throws(()=>parseShared(JSON.stringify(invalid)));
+}
+const yt=setupFor(db);
+for(const u of yt.job.units){
+  for(const id of panelOptions(db,yt.job.team,u).cones){
+    u.cone_id=id;u.superimposition=id==="21064"?5:1;
+    roundtrip(yt);
+    assert(!run({...yt.job,op:"replay",seed:21,path:[]}).error);
+  }
+}
 for(const team of ["silver-wolf","nova","waveflair"]){
   const {job,attempts}=setupFor(db,"pompom",team);
   checkJob(job,attempts,true);

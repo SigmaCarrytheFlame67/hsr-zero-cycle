@@ -1,0 +1,308 @@
+"""Differential party tests. Each path can use any four registered characters.
+Commands come from a Python-only RNG or an independent Rust beam search.
+Every combat packet is compared against UniversalSim, together with the next
+RNG word and state at each input boundary.
+"""
+from __future__ import annotations
+
+import argparse
+from copy import deepcopy
+from itertools import permutations
+import json
+import math
+import os
+from pathlib import Path
+from random import Random
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+SOLVER = HERE.parent.parent
+ROOT = SOLVER.parent
+TARGET = Path(os.environ.get("CARGO_TARGET_DIR", HERE.parent / "target")).resolve()
+sys.path.insert(0, str(SOLVER))
+
+from universal_sim import UniversalSim, units_from_payload
+
+CATALOG = json.loads((HERE / "catalog.json").read_text(encoding="utf8"))
+PANELS = {p["char_id"]: p for p in CATALOG["units"]}
+DEBUFFS = ("Figment", "Preemptive Strike", "Exposed", "Full Analysis", "Horror-Struck", "Archer: Quantum Weakness", "An Gal Ta Ki Gal Šè")
+
+
+class Packets(list):
+    """Capture each original hit before the stage can change its formation."""
+    def __init__(self, sim):
+        self.sim = sim
+
+    def append(self, item):
+        actor, name, kind, coef, crit, dmg, tough = item
+        assert kind == "ordinary"
+        target = 0 if name == "King" else next(j + 1 for j, a in enumerate(self.sim.adds) if a.elem == name)
+        super().append([actor, target, coef, crit, dmg, tough])
+
+
+def simulate(req, record=True):
+    rows = req.get("units", CATALOG["units"][:4])
+    panels = [dict(PANELS[r["char_id"]], **r) for r in rows]
+    units = units_from_payload(dict(units=panels, global_castorice=req.get("global_castorice", False),
+                                    speed_mode="fixed"))
+    for u, panel in zip(units, panels):
+        # Rust receives generated panels already rolled. Flag in Python only
+        # after parsing to exercise the same Broken Keel eligibility check.
+        u.auto_spd = panel["generated"]
+        for key in ("cr", "cd", "dmg_bonus", "err"):
+            setattr(u, key, panel[key] / 100.)
+    sim = UniversalSim(units, seed=req.get("seed", 1), max_av=math.nextafter(req.get("max_av", 300), math.inf),
+                       as_buff=req.get("buff", "banana"), use_tech=req.get("use_tech", [p.get("use_tech", True) for p in panels]),
+                       tech_starter=req.get("tech_starter", 0), forced_hits=req.get("forced"))
+    sim.record = record
+    if record:
+        sim.hit_log = Packets(sim)
+    return sim
+
+
+def resources(k):
+    def ttl(key, actor=None):
+        return k.timers.get((key, k.i if actor is None else actor), 0)
+
+    def clock(key):
+        return [ttl(key, j) for j in range(4)]
+
+    if k.cid == "1213":
+        return dict(heart=k.heart, squama=k.squama, pen=k.pen, outroar=k.outroar, turns=k.outroar_turns)
+    if k.cid == "1306":
+        return dict(reserve=k.reserve, figment=k.figment, spent=k.spent,
+                   free=k.free, speed=ttl("speed"), aura=ttl("figment"), dream=clock("dream"),
+                   cipher=clock("cipher"), bonus=k.dream_cd[:4])
+    if k.cid == "1106":
+        return dict(wipe=k.wipe, charge=ttl("charge"))
+    if k.cid == "1217":
+        return dict(provision=k.provision, cleanses=k.cleanses, revives=k.revives,
+                    woven=clock("woven"), tail=clock("tail"))
+    if k.cid == "1015":
+        return dict(charges=k.charges, casts=k.casts, turn_casts=k.turn_casts, guardian=k.guardian, pending=k.pending)
+    if k.cid == "1508":
+        return dict(gems=k.gems, shadow=k.shadow, haste=k.haste, bounces=k.last_bounces,
+                    stacks=k.buff_stacks, turns=k.buff_turns, pending=k.joint_pending, used=k.joint_used)
+    if k.cid == "1403":
+        return dict(numinosity=k.numinosity, zone=k.zone, stacks=k.stacks, stack_time=k.stack_time,
+                    used=sum(1 << x for x in k.used), damage=[k.damage.get((j, False), 0.) for j in range(4)])
+    if k.cid == "1202":
+        return dict(bene=None if k.bene<0 else k.bene, turns=k.bene_turns, haste=k.haste, atk=k.bonus_atk,
+                    ult=k.ult_turns, e1=k.e1_turns, e2=k.e2_used)
+    raise ValueError(k.cid)
+
+
+def snapshot(s):
+    rng = Random()
+    rng.setstate(s.rng.getstate())
+    row = dict(
+        av=min(s.av, math.nextafter(s.max_av, 0.)), phase=s.phase,
+        first_hit=s.hit_seq[0] if s.hit_seq else None, targets=s.hit_seq,
+        boss=[s.boss_hp, s.boss_tough, s.stacks, s.broken, s.inherited_break, s.boss_gauge],
+        adds=[[a.hp, a.max_hp, a.tally, a.ff, a.dead, a.second_bar, a.suppressed, a.gauge] for a in s.adds],
+        hp=s.ally_hp, max_hp=s.ally_max_hp, gauge=s.gauge, spd=s.spd, energy=s.energy,
+        sp=s.sp, cap=s.sp_cap, pl=s.points, pommy=s.pommy, bliss=s.work_bliss,
+        draw=rng.getrandbits(32), cleared=s.cleared, wiped=s.wiped,
+        legal=[] if s.wiped or s.cleared or s.av >= s.max_av else s.legal_actions(),
+        kits=[resources(k) for k in s.kits], packets=list(s.hit_log),
+        debuffs=[[min(65535,s.debuffs.get((-10-t, name), 0)) for name in DEBUFFS] for t in range(5)],
+    )
+    s.hit_log.clear()
+    return deepcopy(row)
+
+
+def trace(req, path=None):
+    s = simulate(req)
+    choices = Random(req["seed"] * 333 + 7)
+    actions, states = [], []
+    for n in range(640 if path is None else len(path) + 1):
+        s.settle(s.max_av)
+        states.append(snapshot(s))
+        opts = states[-1]["legal"]
+        if path is not None:
+            if n >= len(path):
+                break
+            action = tuple(path[n])
+            assert action in opts, (n, action, opts)
+        elif opts:
+            action = choices.choice(opts)
+        else:
+            break
+        actions.append(action)
+        s.step(action)
+    return dict(req, op="probe", path=actions), states
+
+
+def compare(want, got, key=""):
+    if isinstance(want, dict):
+        if not isinstance(got, dict) or got.keys() != want.keys():
+            raise AssertionError(f"{key} keys {list(want)} != {got}")
+        for k, v in want.items():
+            compare(v, got[k], f"{key}.{k}")
+    elif isinstance(want, (list, tuple)):
+        if not isinstance(got, list) or len(want) != len(got):
+            raise AssertionError(f"{key} Python {want} != Rust {got}")
+        for j, (v, value) in enumerate(zip(want, got)):
+            compare(v, value, f"{key}[{j}]")
+    elif isinstance(want, float):
+        if not math.isclose(want, got, rel_tol=1e-11, abs_tol=1e-8):
+            raise AssertionError(f"{key} Python {want} != Rust {got}")
+    elif want != got:
+        raise AssertionError(f"{key} Python {want} != Rust {got}")
+
+
+def batch(cmd, reqs):
+    payload = "".join(json.dumps(r) + "\n" for r in reqs)
+    proc = subprocess.run(cmd, cwd=ROOT, text=True, encoding="utf-8", input=payload,
+                          stdout=subprocess.PIPE, check=True)
+    results = [json.loads(line) for line in proc.stdout.splitlines()]
+    if len(results) != len(reqs):
+        raise RuntimeError(f"Expected {len(reqs)} outputs, received {len(results)}")
+    return results
+
+
+def check(cmd, trials):
+    completed = packets = 0
+    for chunk in range(0, len(trials), 8):
+        group = trials[chunk:chunk + 8]
+        results = batch(cmd, [req for req, _ in group])
+        for result, (req, expected) in zip(results, group):
+            if isinstance(result, dict):
+                raise ValueError(result)
+            for i, (want, got) in enumerate(zip(expected, result)):
+                try:
+                    compare(want, got)
+                except AssertionError:
+                    print(json.dumps(dict(req, path=req["path"][max(0, i - 5):i])))
+                    print("Decision", i)
+                    for k in want:
+                        try:
+                            compare(want[k], got[k], k)
+                        except AssertionError as error:
+                            print(error)
+                    raise
+                completed += 1
+                packets += len(want["packets"])
+            assert len(expected) == len(result), (len(expected), len(result))
+    print(f"{len(trials)} paths, {completed} decision boundaries, {packets} packets passed on {cmd[0]}.")
+
+
+def verify(req, path):
+    """Stop each fresh trial as soon as the exact requested action is unavailable."""
+    first, count = req["first"], req["verify"]
+    wins, openings, by_opening = [], [0] * 4, [0] * 4
+    for seed in range(first, first + count):
+        sim = simulate(dict(req, seed=seed))
+        sim.settle(sim.max_av)
+        for raw in path:
+            if sim.cleared or sim.wiped or sim.av >= sim.max_av:
+                break
+            action = tuple(raw)
+            if action not in sim.legal_actions():
+                break
+            sim.step(action)
+            sim.settle(sim.max_av)
+        if sim.cleared:
+            wins.append(seed)
+        if sim.hit_seq:
+            slot = sim.hit_seq[0]
+            openings[slot] += 1
+            by_opening[slot] += int(sim.cleared)
+    return dict(first=first, count=count, wins=wins, clears=len(wins),
+                openings=openings, by_opening=by_opening)
+
+
+def requests(start=0, count=120, varied=False, max_av=300, seed=1):
+    orders = list(permutations(PANELS, 4))
+    for i in range(start, start + count):
+        order = orders[i % len(orders)]
+        panels = [dict(char_id=cid) for cid in order]
+        req = dict(stage="pompom", team="party", units=panels, max_av=max_av, seed=seed+i)
+        if varied:
+            rng = Random(i + 1111 + seed)
+            req.update(buff=rng.choice(["banana", "magic", "empire"]),
+                       use_tech=[rng.random() >= .25 for _ in order],
+                       tech_starter=rng.randrange(4), forced=[None, i % 4, (i + 1) % 4],
+                       global_castorice=bool(i % 2))
+            for p in panels:
+                choices = [c["cone_id"] for c in CATALOG["cones"]
+                           if c["path"] == PANELS[p["char_id"]]["path"]]
+                p.update(eidolon=rng.randrange(7), superimposition=rng.randrange(1, 6),
+                         cone_id=rng.choice(choices), cavern_id=rng.choice(["102", "110", "130", "mixed"]),
+                         planar_id=rng.choice(["310", "312", "317", "325", "326", "308", "mixed"]),
+                         spd=rng.uniform(95, 210), res=rng.choice([10, 29.99, 30, 44]),
+                         ehr=rng.uniform(0, 120), cr=rng.uniform(5, 100), cd=rng.uniform(50, 240),
+                         dmg_bonus=rng.choice([0, 38.88]), err=rng.choice([100, 124.44]),
+                         healing=rng.choice([0, 34.56]), generated=bool(rng.randrange(2)))
+        yield req
+
+
+def runner(mode="wasm"):
+    if mode == "native":
+        name = "party_native.exe" if os.name == "nt" else "party_native"
+        return [str(TARGET / "debug" / "examples" / name)]
+    wasm = TARGET / "wasm32-unknown-unknown" / "release" / "examples" / "party_wasm.wasm"
+    return ["node", str(ROOT / "tools/engine_run.cjs"), str(wasm)]
+
+
+def examples(modes, first, count):
+    """Plan fresh command sequences in Rust and validate each in Python."""
+    cases = json.loads((HERE / "examples/party_requests.json").read_text(encoding="utf8"))
+    reqs = [dict(case["request"], first=first, verify=count) for case in cases]
+    reference = None
+    for mode in modes:
+        cmd = runner(mode)
+        results = batch(cmd, reqs)
+        if reference is not None:
+            compare(reference, results)
+        else:
+            reference = results
+        traces = []
+        for case, request, result in zip(cases, reqs, results):
+            if "error" in result:
+                raise ValueError(result["error"])
+            assert "path" not in request
+            if case["expect_clear"]:
+                assert result["status"] == "clear", (case["name"], result["reason"])
+            path = result["path"]
+            assert len(path) == result["executed"]
+            inputs = sum(row["input"] for row in result["events"])
+            assert inputs == sum(a[0] != "wait" for a in path)
+            trial = trace(request, path)
+            traces.append(trial)
+            final = trial[1][-1]
+            assert final["cleared"] == (result["status"] == "clear")
+            compare(final["av"], result["av"])
+            compare(final["targets"], result["targets"])
+            if count:
+                compare(verify(request, path), result["verification"])
+            print(f'{case["name"]} on {mode} reached {result["av"]:.3f} AV, '
+                  f'{inputs} commands, {result["verification"]["clears"]}/{count} exact replays.')
+        check(cmd, traces)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--count", type=int, default=120, help="Random paths, 0 to skip.")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--start", type=int, default=0)
+    parser.add_argument("--max-av", type=float, default=300)
+    parser.add_argument("--varied", action="store_true")
+    parser.add_argument("--runner", choices=["native", "wasm", "both"], default="wasm")
+    parser.add_argument("--examples", action="store_true", help="Run searches and verify found paths.")
+    parser.add_argument("--first", type=int, default=1001)
+    parser.add_argument("--verify", type=int, default=8, help="Held-out trials for each example.")
+    args = parser.parse_args()
+    modes = ["native", "wasm"] if args.runner == "both" else [args.runner]
+    if args.examples:
+        examples(modes, args.first, args.verify)
+    for offset in range(0, args.count, 120):
+        trials = [trace(req) for req in requests(args.start + offset, min(args.count - offset, 120),
+                                                args.varied, args.max_av, args.seed)]
+        for mode in modes:
+            check(runner(mode), trials)
+
+
+if __name__ == "__main__":
+    main()

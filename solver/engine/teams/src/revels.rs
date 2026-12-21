@@ -160,7 +160,6 @@ impl State {
         }
     }
     fn yao_elation(&mut self, n: f64) {
-        self.revel.diviner = true;
         self.revel.woe = self.p(YG, 20, 3) as u8;
         let group = self.live();
         if !group.is_empty() {
@@ -205,6 +204,7 @@ impl State {
             self.event("Aha", &format!("{source} Instant ({n} PL)"), "", false);
         }
         for i in [PE, YG, SPARX, SW] {
+            self.revel.diviner |= self.u(i).cavern == 130;
             if i == PE || i == SPARX {
                 self.revel.mushy[i] = self.u(i).cone[2] as u8;
             }

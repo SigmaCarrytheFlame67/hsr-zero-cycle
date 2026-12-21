@@ -107,7 +107,6 @@ impl Sim<'_> {
                     self.gain(P, 5.);
                 }
                 Y => {
-                    self.diviner = true;
                     self.woe = el[3] as i32;
                     self.board_debuff(Y, self.woe);
                     if !v.is_empty() {

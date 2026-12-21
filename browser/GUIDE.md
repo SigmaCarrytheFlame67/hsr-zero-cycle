@@ -33,6 +33,14 @@ The second test only adjusts passes after a command is unavailable. It can wait 
 | Run search | Searches again with your edits. An old result is marked when your setup changes. |
 | Stop search | Terminates the worker. It leaves the last finished result available. |
 
+### Build a Pom-Pom team
+
+Open [Build a team](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party) or select it under **Team preset**. It starts with Archer, Rin, Tribbie and Sparkle. Open any slot, pick a character and choose **Apply build**. Choosing a current teammate swaps their positions and builds. Initiator and forced-hit settings refer to positions. Check them again after reordering.
+
+You can change Light Cones within the supported selection for each Path. The Evanescia team also lets each member choose their signature or Mushy Shroomy's Adventures. In **Fixed SPD**, changing gear preserves the manual panel. In **Build relics**, the planner recomputes all six pieces. The [roster notes](../solver/engine/party/README.md) list incomplete equipment and ability models.
+
+Long scripted repeats can be very rare. The default Archer opener needs Tribbie to take the first hit to queue her Ultimate. Use **Analyze** in **RNG & replay** to inspect failed trials. If you add a sustain or swap a damage dealer, a longer AV limit can help you see both phases.
+
 ### Try both sides of Floor 12
 
 Start on [Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay) or [Swarm Nightmare](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare). Click **Run 12-2** below the result to search the other side of the same rotation. **View 12-1** switches back. Each side keeps its latest run in the tab.

@@ -1,0 +1,9 @@
+[
+  {"name":"Archer and Rin","expect_clear":true,"request":{"stage":"pompom","team":"party","op":"search","seed":16,"width":24,"max_av":300,"units":[{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1403"},{"char_id":"1306"}]}},
+  {"name":"Tribbie and Huohuo","expect_clear":true,"request":{"stage":"pompom","team":"party","op":"search","seed":1,"width":12,"max_av":500,"units":[{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1403"},{"char_id":"1217"}]}},
+  {"name":"Sparkle and Huohuo","expect_clear":true,"request":{"stage":"pompom","team":"party","op":"search","seed":1,"width":12,"max_av":500,"units":[{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1306"},{"char_id":"1217"}]}},
+  {"name":"Tingyun and Huohuo","expect_clear":true,"request":{"stage":"pompom","team":"party","op":"search","seed":1,"width":12,"max_av":700,"units":[{"char_id":"1015"},{"char_id":"1508"},{"char_id":"1202"},{"char_id":"1217"}]}},
+  {"name":"Archer without Rin","expect_clear":true,"request":{"stage":"pompom","team":"party","op":"search","seed":1,"width":12,"max_av":650,"units":[{"char_id":"1015"},{"char_id":"1306"},{"char_id":"1403"},{"char_id":"1217"}]}},
+  {"name":"Dan Heng • Imbibitor Lunae","expect_clear":false,"request":{"stage":"pompom","team":"party","op":"search","seed":1,"width":4,"max_av":300,"units":[{"char_id":"1213"},{"char_id":"1306"},{"char_id":"1106"},{"char_id":"1217"}]}},
+  {"name":"Pinned opening in a different order","expect_clear":false,"request":{"stage":"pompom","team":"party","op":"search","seed":10,"width":4,"max_av":200,"units":[{"char_id":"1217"},{"char_id":"1508"},{"char_id":"1015"},{"char_id":"1403"}],"global_castorice":true,"forced":[1,null,0]}}
+]

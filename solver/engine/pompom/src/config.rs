@@ -21,6 +21,8 @@ pub struct Panel {
     #[serde(default)]
     pub generated: bool,
     #[serde(default)]
+    pub percent_points: bool,
+    #[serde(default)]
     pub res: f64,
     #[serde(default)]
     pub healing: f64,
@@ -223,6 +225,8 @@ impl Config {
                 || !(0.0..=1000.).contains(&r.be)
                 || !(0.0..=1000.).contains(&r.ehr)
                 || !(0.0..=1000.).contains(&r.res)
+                || !(0.0..=1000.).contains(&r.healing)
+                || (r.generated || r.percent_points) && r.err < 100.
                 || [r.hp, r.atk, r.defense]
                     .iter()
                     .any(|n| !(1.0..=50000.0).contains(n))
@@ -235,9 +239,17 @@ impl Config {
         }
         let count = |id: &str| raw.iter().filter(|r| r.planar_id == id).count() as f64;
         let a2 = usize::from(raw[A].eidolon >= 2);
-        let frac = |v: f64, limit: f64| if v > limit { v / 100. } else { v };
         let u = std::array::from_fn(|i| {
             let r = &raw[i];
+            // The browser uses points even for small percentages. Old solver
+            // payloads may still supply ratios if the units were unspecified.
+            let frac = |v: f64, limit: f64| {
+                if r.percent_points || r.generated || v > limit {
+                    v / 100.
+                } else {
+                    v
+                }
+            };
             let k = &d.kits[i];
             let c = &d.cones[&r.cone_id][r.superimposition - 1];
             let lc = r.cone_id.parse().unwrap();
@@ -249,21 +261,20 @@ impl Config {
             } else {
                 (r.res / 100.).min(1.)
             };
+            let lushaka = if i == E {
+                base_atk * 0.12 * raw[1..].iter().filter(|r| r.planar_id == "317").count() as f64
+            } else {
+                0.
+            };
+            let penacony = 0.10
+                * ALL
+                    .into_iter()
+                    .filter(|&j| i != j && raw[j].planar_id == "312" && ELEMENT[i] == ELEMENT[j])
+                    .count() as f64;
             let (hp, atk, def) = if stage.is_some() {
-                let lushaka = if i == E {
-                    raw[1..].iter().filter(|r| r.planar_id == "317").count() as f64
-                        * 0.12
-                        * base_atk
-                } else {
-                    0.
-                };
                 (r.hp, r.atk + lushaka, r.defense)
             } else {
-                (
-                    r.hp + 600.,
-                    r.atk + 300. + if i == 0 { 110. * count("317") } else { 0. },
-                    r.defense + 240.,
-                )
+                (r.hp + 600., r.atk + 300. + lushaka, r.defense + 240.)
             };
             Unit {
                 e: r.eidolon,
@@ -290,7 +301,7 @@ impl Config {
                 be: r.be / 100.,
                 ehr: r.ehr / 100.,
                 res,
-                dmg: frac(r.dmg_bonus, 2.),
+                dmg: frac(r.dmg_bonus, 2.) + penacony,
                 heal: if r.generated {
                     r.healing / 100.
                 } else {

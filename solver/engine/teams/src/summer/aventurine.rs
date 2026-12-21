@@ -141,6 +141,8 @@ impl State {
         self.fervor(self.p(WAVE, 3, 1));
     }
     pub(super) fn avent_elation(&mut self, n: i32) {
+        // Fervor thresholds can trigger this before the first full Instant.
+        self.revel.diviner |= self.u(WAVE).cavern == 130;
         let merry = if self.cfg.buff == Buff::Empire {
             self.pl(10);
             0.20

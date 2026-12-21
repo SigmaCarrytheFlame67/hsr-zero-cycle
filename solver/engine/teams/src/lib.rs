@@ -179,7 +179,7 @@ impl State {
             if sw && i == SW || wave && i == AHA {
                 0.
             } else {
-                actors[i].max_energy * 0.5 + if sw && i == YG { 15. } else { 0. }
+                actors[i].max_energy * 0.5
             }
         });
         let gauge = std::array::from_fn(|i| {
@@ -272,6 +272,7 @@ impl State {
             if s.cfg.tech[YG] {
                 s.q.enqueue(Act::new("yg_tech", YG, -1))
             }
+            // Equip40 grants fixed Energy once per wave, including entry.
             s.energy(YG, 0., s.u(YG).cone[5]);
             for i in SLOTS {
                 s.add_cb(i, 20., false);

@@ -6,12 +6,13 @@ publish = false
 
 [workspace]
 resolver = "2"
-members = ["common", "pompom", "teams", "hoolay", "stages", "relics"]
+members = ["common", "pompom", "teams", "hoolay", "stages", "relics", "party"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+hsr_party = {path="party"}
 hsr_pompom = {path="pompom"}
 hsr_teams = {path="teams"}
 hsr_hoolay = {path="hoolay"}

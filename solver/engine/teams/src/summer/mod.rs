@@ -207,6 +207,9 @@ impl State {
             };
         }
         bonus += self.avent_bonus(i);
+        if self.revel.diviner {
+            bonus += 0.1;
+        }
         if self.summer.aha.emanator == Some(i) {
             bonus += self.p(AHA, 2, 0);
         }
@@ -229,6 +232,7 @@ impl State {
             self.event("Aha", &format!("{source} Instant ({n} PL)"), "", false);
         }
         self.avent_elation(n);
+        self.revel.diviner |= self.u(AHA).cavern == 130;
         self.aha_elation(n);
         self.summer.aha.instant = None;
         for i in [WAVE, AHA] {

@@ -1,0 +1,244 @@
+//! Focused behavior tests use the same slot order API as the browser.
+use super::*;
+
+const FATE: [&str; 4] = ["1015", "1508", "1403", "1306"];
+const DHIL: [&str; 4] = ["1213", "1306", "1106", "1217"];
+fn request(ids: [&str; 4]) -> Value {
+    json!({"stage":"pompom","team":"party","units":ids.map(|id|json!({"char_id":id}))})
+}
+fn branch(ids: [&str; 4]) -> State {
+    let cfg = Config::new(&request(ids)).unwrap();
+    State::new(cfg, 123, false)
+}
+fn numbers(s: &State, i: usize) -> Value {
+    s.role(i).counters(s, i)
+}
+
+#[test]
+fn reject_bad_squad_and_unbuilt_relics() {
+    let duplicate = request(["1015", "1508", "1403", "1015"]);
+    assert!(dispatch(&duplicate).unwrap_err().contains("two slots"));
+    for (key, val) in [
+        ("cone_id", json!("21018")),
+        ("auto_spd", json!(true)),
+        ("superimposition", json!(0)),
+        ("eidolon", json!(7)),
+        ("planar_id", json!("missing")),
+        ("spd", json!(0)),
+    ] {
+        let mut req = request(FATE);
+        req["units"][0][key] = val;
+        assert!(dispatch(&req).is_err(), "{key}");
+    }
+    let mut req = request(DHIL);
+    req["units"][2]["cone_id"] = json!("22000");
+    assert!(Config::new(&req).is_ok());
+}
+
+#[test]
+fn generated_keel_requires_thirty_percent() {
+    let mut req = request(FATE);
+    req["units"][0]["planar_id"] = json!("310");
+    req["units"][0]["res"] = json!(29.99);
+    assert_eq!(Config::new(&req).unwrap().keel, 0.);
+    req["units"][0]["res"] = json!(30.);
+    assert_eq!(Config::new(&req).unwrap().keel, 0.1);
+    req["units"][0]["generated"] = json!(false);
+    req["units"][0]["res"] = json!(0.);
+    assert_eq!(Config::new(&req).unwrap().keel, 0.1);
+}
+
+#[test]
+fn virtual_sp_updates_sparkle_but_leaves_pool_intact() {
+    let mut s = branch(DHIL);
+    let mut sibling = s.clone();
+    let before = s.sp;
+    s.role(0).ult(&mut s, 0, -10);
+    assert_eq!(numbers(&s, 0)["squama"], 3);
+    assert_eq!(s.gauge[0], 0.);
+    s.role(0).act(&mut s, 0, Act("basic3", 0, -10));
+    assert_eq!(numbers(&s, 0)["squama"], 0);
+    assert_eq!(s.sp, before);
+    assert_eq!(numbers(&s, 1)["spent"], 3);
+    assert_eq!(numbers(&sibling, 1)["spent"], 0);
+    assert_ne!(sibling.gauge[0], 0.);
+    let original = branch(DHIL).rng.getrandbits(32);
+    assert_eq!(sibling.rng.getrandbits(32), original);
+}
+
+#[test]
+fn freeform_preserves_archers_segment_in_every_position() {
+    for mut ids in [FATE, ["1403", "1015", "1306", "1508"]] {
+        for _ in 0..4 {
+            let mut s = branch(ids);
+            let i = s.find(Role::Archer).unwrap();
+            let j = s.find(Role::Rin).unwrap();
+            s.sp = 2;
+            s.role(i).act(&mut s, i, Act::new("skill", i, -10));
+            assert_eq!(s.sp, 0);
+            assert_eq!(s.next_segment, Some("circuit"));
+            assert_eq!(numbers(&s, j)["pending"], true);
+            assert!(s.q.abilities.contains(&Act::new("freeform", j, -1)));
+            s.role(j).resolve(&mut s, j, "freeform", -1);
+            assert_eq!(numbers(&s, j)["pending"], false);
+            assert_eq!(numbers(&s, j)["used"], true);
+            assert!(s.sp >= 2);
+            ids.rotate_left(1);
+        }
+    }
+}
+
+#[test]
+fn tribbie_zone_recomputes_hp_and_limits_follows_per_ally() {
+    let mut s = branch(FATE);
+    let orig = s.max_hp;
+    s.role(2).ult(&mut s, 2, 2);
+    assert!(s.max_hp[2] > orig[2]);
+    let first = s.max_hp;
+    s.refresh();
+    assert_eq!(first, s.max_hp);
+    let before = s.q.abilities.len();
+    for _ in 0..2 {
+        s.emit(Event::AfterAction(Act("ult", 0, -10)));
+    }
+    assert_eq!(s.q.abilities.len(), before + 1);
+    assert_eq!(numbers(&s, 2)["used"], 1);
+}
+
+#[test]
+fn extra_turn_suspends_and_resumes_active_actor() {
+    let mut req = request(FATE);
+    req["units"][1]["eidolon"] = json!(6);
+    let mut s = State::new(Config::new(&req).unwrap(), 101, false);
+    s.opening = 0;
+    s.active = Some(Turn {
+        i: 0,
+        extra: false,
+        kind: "circuit",
+    });
+    s.energy[1] = s.u(1).energy_cap;
+    s.step(Act("ult", 1, -10));
+    s.settle();
+    assert!(s.active.is_some_and(|t| t.extra && t.i == 1));
+    assert_eq!(s.suspended.len(), 1);
+    assert!(!s.legal().iter().any(|a| a.0 == "ult"));
+    s.step(Act("basic", 1, -10));
+    s.settle();
+    assert!(s
+        .active
+        .is_some_and(|t| !t.extra && t.i == 0 && t.kind == "circuit"));
+    assert!(s.suspended.is_empty());
+}
+
+#[test]
+fn tingyun_opens_on_two_techniques_and_e6_grants_fixed_energy() {
+    let mut req = request(["1217", "1213", "1202", "1106"]);
+    let mut s = State::new(Config::new(&req).unwrap(), 1, false);
+    assert!(s.ult_ready(2));
+    s.energy[1] = 0.;
+    s.role(2).ult(&mut s, 2, 1);
+    assert_eq!(s.energy[1], 60.);
+    req["use_tech"] = json!([true, true, false, true]);
+    let s = State::new(Config::new(&req).unwrap(), 1, false);
+    assert!(!s.ult_ready(2));
+}
+
+#[test]
+fn exact_replay_respects_pins_and_rejects_an_unavailable_input() {
+    let mut req = request(FATE);
+    req["op"] = json!("replay");
+    req["path"] = json!([["ult", 4, -10]]);
+    req["forced"] = json!([2]);
+    req["max_av"] = json!(100);
+    req["verify"] = json!(8);
+    let r = dispatch(&req).unwrap();
+    assert_eq!(r["status"], "stopped");
+    assert_eq!(r["executed"], 0);
+    assert_eq!(r["targets"][0], 2);
+    assert_eq!(r["verification"]["openings"], json!([0, 0, 8, 0]));
+}
+
+#[test]
+fn search_replays_every_input_with_identical_resources() {
+    let req = json!({"seed":4,"max_av":90,"width":4,"verify":5,"first":220});
+    let result = dispatch(&req).unwrap();
+    assert!(result["expanded"].as_u64().unwrap() > 0);
+    let mut again = req;
+    again["op"] = json!("replay");
+    again["path"] = result["path"].clone();
+    let replay = dispatch(&again).unwrap();
+    assert_eq!(result["events"], replay["events"]);
+    assert_eq!(result["executed"], result["path"].as_array().unwrap().len());
+    again["op"] = json!("verify");
+    let verified = dispatch(&again).unwrap();
+    assert_eq!(result["verification"], verified["verification"]);
+    again["op"] = json!("diagnose");
+    assert!(dispatch(&again).is_ok());
+}
+
+#[test]
+fn lushaka_counts_supports_and_uses_leaders_base_attack() {
+    let mut req = request(FATE);
+    for i in 0..4 {
+        req["units"][i]["planar_id"] = json!("mixed");
+    }
+    req["units"][0]["planar_id"] = json!("317");
+    assert_eq!(Config::new(&req).unwrap().lushaka, 0.);
+    for i in 1..4 {
+        req["units"][i]["planar_id"] = json!("317");
+        let cfg = Config::new(&req).unwrap();
+        assert_eq!(cfg.lushaka, cfg.actors[0].base_atk * 0.12 * i as f64);
+        let amount = cfg.lushaka;
+        req["units"][0]["atk"] = json!(4500. + i as f64);
+        assert_eq!(Config::new(&req).unwrap().lushaka, amount);
+    }
+}
+
+#[test]
+fn penacony_buffs_other_matching_slots_and_diviner_checks_panel_speed() {
+    let mut req = request(["1306", "1015", "1508", "1217"]);
+    for i in 0..4 {
+        req["units"][i]["planar_id"] = json!(if i < 2 { "312" } else { "mixed" });
+        req["units"][i]["dmg_bonus"] = json!(0.);
+    }
+    req["units"][0]["cavern_id"] = json!("130");
+    req["units"][0]["cr"] = json!(10.);
+    for (spd, bonus) in [(119.999, 0.), (120., 0.10), (159.999, 0.10), (160., 0.18)] {
+        req["units"][0]["spd"] = json!(spd);
+        let cfg = Config::new(&req).unwrap();
+        assert_eq!(cfg.actors.each_ref().map(|a| a.bonus), [0.1, 0.1, 0.2, 0.]);
+        let s = State::new(cfg, 1, false);
+        assert_eq!(s.crit_stats(0).0, 0.10 + bonus);
+    }
+}
+
+#[test]
+fn unforced_quartet_search_clears_before_three_hundred() {
+    // The fixture provides only panels and controls, never a route.
+    let examples: Value =
+        serde_json::from_str(include_str!("../examples/party_requests.json")).unwrap();
+    let mut req = examples[0]["request"].clone();
+    assert!(req["forced"].is_null());
+    assert!(req["path"].is_null());
+    req["first"] = req["seed"].clone();
+    req["verify"] = json!(1);
+    let result = dispatch(&req).unwrap();
+    assert_eq!(result["status"], "clear");
+    assert_eq!(result["phase"], 2);
+    assert!(result["av"].as_f64().unwrap() <= 300.);
+    assert_eq!(result["verification"]["clears"], 1);
+    assert_eq!(result["executed"], result["path"].as_array().unwrap().len());
+    let inputs = result["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["input"] == true)
+        .count();
+    let actions = result["path"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a[0] != "wait")
+        .count();
+    assert_eq!(inputs, actions);
+}

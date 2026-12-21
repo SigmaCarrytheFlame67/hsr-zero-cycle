@@ -76,7 +76,7 @@ class KitEngine:
     def raw_stat(self, actor, key):
         u = self.units[actor]
         if key == "atk":
-            return u.atk + self.stage_atk + (110. * self.lushaka_count if actor == 0 else 0.)
+            return u.atk + self.stage_atk + (.12 * u.base_atk * self.lushaka_count if actor == 0 else 0.)
         if key == "def":
             return u.defense + self.stage_def
         if key == "hp":

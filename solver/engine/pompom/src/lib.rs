@@ -353,13 +353,7 @@ impl<'a> Sim<'a> {
             pl: 0,
             total_pl: 0,
             temp_pl: 0,
-            energy: ALL.map(|i| {
-                if i == A {
-                    0.
-                } else {
-                    u[i].max_en * 0.5 + if u[i].lc == 23054 { 15. } else { 0. }
-                }
-            }),
+            energy: ALL.map(|i| if i == A { 0. } else { u[i].max_en * 0.5 }),
             health: u.map(|x| x.hp),
             bliss: [false; 4],
             gauge: u.map(|x| {

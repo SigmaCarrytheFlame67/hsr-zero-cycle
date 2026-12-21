@@ -299,6 +299,7 @@ impl Sim<'_> {
                 self.suspended.clear();
                 self.declined = 0;
                 self.q = Queue::default();
+                self.wave_energy();
                 self.on_board(|t| t.resolve_due_clocks());
                 Some("Wave 2 begins")
             }

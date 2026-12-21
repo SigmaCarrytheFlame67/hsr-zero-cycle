@@ -100,6 +100,8 @@ class RevelsEngine:
 
     def _elation_cones(self, i):
         u = self.units[i]
+        if u.cavern_name == "Diviner of Distant Reach":
+            self.diviner = True
         if u.cone_id == "23058" and u.path == "Elation":
             _, value, duration, *_ = cone_values(u)
             self.flower_vuln = value

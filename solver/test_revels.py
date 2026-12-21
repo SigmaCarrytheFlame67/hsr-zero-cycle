@@ -4,12 +4,14 @@ import universal_sim as U
 from kits.revels import coefficients
 
 
-def battle(e=0, y=0, *, ids=("1505", "1502", "1002", "1201"), cones=None, **settings):
+def battle(e=0, y=0, *, ids=("1505", "1502", "1002", "1201"), cones=None, panels=None, **settings):
     raw = [dict(char_id=cid, cone_id="20000", superimposition=1, eidolon=rank,
                 cavern_id="102", planar_id="301", spd=spd, err=100, cr=0, cd=.5)
            for cid, rank, spd in zip(ids, (e, y, 0, 0), (110., 140., 191., 185.))]
     for j, (cid, tier) in (cones or {}).items():
         raw[j].update(cone_id=cid, superimposition=tier)
+    for j, panel in (panels or {}).items():
+        raw[j].update(panel)
     units = U.units_from_payload(dict(units=raw, speed_mode="fixed", **settings))
     s = U.UniversalSim(units, seed=7, use_tech=[False] * 4)
     s.init_battle()
@@ -21,6 +23,39 @@ def battle(e=0, y=0, *, ids=("1505", "1502", "1002", "1201"), cones=None, **sett
 
 
 class Revels(unittest.TestCase):
+    def test_fortune_grants_once_at_entry_and_ignores_err(self):
+        for tier in (1, 5):
+            s = battle(cones={1: ("23054", tier)})
+            self.assertEqual(s.energy[1], 90. + 15.)
+            s.init_battle()
+            self.assertEqual(s.energy[1], 105.)
+        self.assertEqual(battle().energy[1], 90.)
+        self.assertEqual(battle(cones={2: ("23054", 1)}).energy[2],
+                         battle().energy[2])
+
+    def test_team_relic_bonuses_and_mixed_sets(self):
+        base = battle()
+        lushaka = {"planar_id": "317"}
+        leader = battle(panels={0: lushaka})
+        self.assertEqual(leader.raw_stat(0, "atk"), base.raw_stat(0, "atk"))
+        pair = battle(panels={0: lushaka, 2: lushaka, 3: lushaka})
+        self.assertAlmostEqual(pair.raw_stat(0, "atk") - base.raw_stat(0, "atk"),
+                               .24 * pair.units[0].base_atk)
+        self.assertEqual(pair.raw_stat(1, "atk"), base.raw_stat(1, "atk"))
+        shared = battle(panels={0: {"planar_id": "312"}})
+        self.assertEqual(shared.penacony, (0., .10, 0., 0.))
+        mixed = battle(panels={2: {"planar_id": "mixed", "cavern_id": "mixed"}})
+        self.assertEqual(mixed.crit_stats(2), base.crit_stats(2))
+        self.assertEqual(mixed.crit_stats(0), base.crit_stats(0))
+
+    def test_diviner_requires_wearers_elation_skill(self):
+        s = battle(panels={0: {"cavern_id": "130", "spd": 160}})
+        self.assertAlmostEqual(s.crit_stats(0)[0] - battle().crit_stats(0)[0], .18)
+        s._elation_cones(1)
+        self.assertFalse(s.diviner)
+        s._elation_cones(0)
+        self.assertTrue(s.diviner)
+
     def test_ascension_and_ranks(self):
         self.assertEqual(coefficients("1505", 2).ult[:3], (1.6, 5, 1.2))
         self.assertEqual(coefficients("1505", 3).ult[:3], (1.76, 5, 1.296))

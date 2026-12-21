@@ -53,6 +53,7 @@ jobs:
           python -B tools/engine_data.py --check
           python -B tools/relics_data.py --check
           python -B tools/teams_data.py --check
+          python -B solver/engine/party/party_data.py --check
       - run: python -B browser/build.py
       - name: Verify the shipped WebAssembly
         run: |
@@ -62,6 +63,9 @@ jobs:
           python -B tools/hoolay_parity.py --wasm browser/dist/engine.wasm
           cargo build --manifest-path solver/engine/teams/Cargo.toml --locked --release --target wasm32-unknown-unknown --example teams_wasm --features parity
           python -B tools/teams_parity.py --runner wasm --varied --count 20
+          cargo build --manifest-path solver/engine/party/Cargo.toml --locked --release --target wasm32-unknown-unknown --example party_wasm --features parity
+          python -B solver/engine/party/party_parity.py --runner wasm --examples --count 0 --verify 25
+          python -B solver/engine/party/party_parity.py --runner wasm --varied --count 100
       - run: node browser/check.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

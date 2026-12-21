@@ -124,9 +124,10 @@ def beta(cat):
     units = {key: cat["presets"][index]["units"]
              for key, index in (("evanescia", 1), ("silver-wolf", 0), ("nova", 2), ("waveflair", 3))}
     moc = json.loads((SRC / "solver/engine/hoolay/defaults.json").read_text(encoding="utf-8"))
-    ids = {r["char_id"] for team in [*units.values(), *moc.values()] for r in team}
+    party = json.loads((SRC / "solver/engine/party/catalog.json").read_text(encoding="utf-8"))
+    ids = {r["char_id"] for team in [*units.values(), *moc.values(), party["units"]] for r in team}
     data = {
-        "presets": units, "moc": moc,
+        "presets": units, "moc": moc, "party": party,
         "names": {x["id"]: x["name"] for x in cat["characters"] if x["id"] in ids},
         "cones": {x["id"]: x["name"] for x in cat["light_cones"]},
         "caverns": {x["id"]: x["name"] for x in cat["cavern_sets"]},
@@ -135,7 +136,7 @@ def beta(cat):
     }
     write("beta.json", json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     write("beta.js", "\n".join((ROOT / f"{name}.js").read_text(encoding="utf-8")
-                               for name in ("profiles", "beta", "gear", "diagnostics", "floor", "results", "session")))
+                               for name in ("profiles", "beta", "gear", "setups", "diagnostics", "floor", "results", "session")))
     for name in ("index.html", "beta.css", "engine.js", "planner.js", "planner-worker.js"):
         write(name, (ROOT / name).read_text(encoding="utf-8"))
 

@@ -289,11 +289,19 @@ impl Unit {
                 .unwrap_or(0.)
         };
         let want = |k: &str, mult: f64| opt(raw, k, defaults[k].as_f64().unwrap() * mult);
-        let cr = pct(want("cr", 100.)?, 1.5);
-        let cd = pct(want("cd", 100.)?, 10.);
-        let dmg = pct(want("dmg_bonus", 1.)?, 2.);
+        let in_points = raw["percent_points"] == true || raw["generated"] == true;
+        let read_pct = |k: &str, raw_value: f64, threshold: f64| {
+            if in_points && raw.get(k).is_some_and(Value::is_number) {
+                raw_value / 100.
+            } else {
+                pct(raw_value, threshold)
+            }
+        };
+        let cr = read_pct("cr", want("cr", 100.)?, 1.5);
+        let cd = read_pct("cd", want("cd", 100.)?, 10.);
+        let dmg = read_pct("dmg_bonus", want("dmg_bonus", 1.)?, 2.);
         let mut default_err = 1.;
-        if matches!(planar_id.as_str(), "308" | "317") {
+        if matches!(planar_id.as_str(), "308" | "312" | "317") {
             default_err += 0.05;
         }
         if matches!(char_id.as_str(), "1502" | "1503" | "1505")
@@ -304,7 +312,7 @@ impl Unit {
         if cone_id == "23058" {
             default_err += 0.208;
         }
-        let err = pct(opt(raw, "err", default_err)?, 10.);
+        let err = read_pct("err", opt(raw, "err", default_err)?, 10.);
         let prefer_err = err > 1. + props[ERR] + 0.09
             && max_energy > 0.
             && !matches!(char_id.as_str(), "1308" | "1511" | "1506");

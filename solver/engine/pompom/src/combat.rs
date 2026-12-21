@@ -58,6 +58,9 @@ impl Sim<'_> {
             self.board_cone(i);
         }
         let x = self.unit(i);
+        if x.cavern == 130 {
+            self.diviner = true;
+        }
         if x.lc == 23058 {
             self.flower_vuln = x.cone.values[1];
             self.flowers = x.cone.values[2] as i32;
@@ -90,20 +93,20 @@ impl Sim<'_> {
         if self.converging && self.c.converging {
             cd += 0.12
         }
+        if u.cavern == 130 {
+            cr += if u.panel_spd >= 160. {
+                0.18
+            } else if u.panel_spd >= 120. {
+                0.10
+            } else {
+                0.
+            }
+        }
         if u.planar == 325 {
             cd += 0.32
         }
         match i {
             Y => {
-                if u.cavern == 130 {
-                    cr += if u.panel_spd >= 160. {
-                        0.18
-                    } else if u.panel_spd >= 120. {
-                        0.10
-                    } else {
-                        0.
-                    }
-                }
                 cd += 0.60;
             }
             E => {

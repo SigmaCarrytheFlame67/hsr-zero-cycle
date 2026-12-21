@@ -4,7 +4,7 @@
 // number of passable windows encountered between player commands.
 function auditControls(){
   const v=last.result.verification;
-  if(!v?.count || last.job.team==="party")return "";
+  if(!v?.count)return "";
   const d=last.audit;
   const more=v.first+v.count+9999<=2147483647;
   return `<div class="analysis">

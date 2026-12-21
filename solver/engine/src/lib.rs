@@ -15,6 +15,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     match req["stage"].as_str().unwrap_or("pompom") {
         "pompom" => match req["team"].as_str().unwrap_or("evanescia") {
             "evanescia" => hsr_pompom::dispatch(req),
+            "party" => hsr_party::dispatch(req),
             "silver-wolf" | "nova" | "waveflair" => hsr_teams::dispatch(req),
             _ => Err("Unknown King Pom-Pom preset".into()),
         },

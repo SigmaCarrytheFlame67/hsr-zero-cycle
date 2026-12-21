@@ -1,6 +1,18 @@
 use super::*;
 
 impl Sim<'_> {
+    // MEquip_23054_Sub2 grants fixed Energy on creation. Its later
+    // OnEnterBattle callback requires wave count > 1. HP phases do neither.
+    pub(super) fn wave_energy(&mut self) {
+        if self.c.fortune != NONE {
+            for i in ALL {
+                let u = self.unit(i);
+                if u.lc == 23054 {
+                    self.fixed(i, u.cone.values[5]);
+                }
+            }
+        }
+    }
     pub(super) fn enter(&mut self) {
         self.advance(A, 3000.);
         if self.c.tech[Y] {
@@ -11,10 +23,7 @@ impl Sim<'_> {
         }
         self.fox = self.energy[E];
         self.credit(E, self.energy[E], false, false);
-        if self.c.fortune != NONE {
-            let k = self.c.fortune;
-            self.fixed(k, self.unit(k).cone.values[5]);
-        }
+        self.wave_energy();
         // StageAbility_Elation, OnEnterBattle -90. Applies on the first
         // wave in both modes, separately from the two technique grants.
         for i in ALL {

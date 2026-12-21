@@ -92,6 +92,7 @@ struct Panel {
     cd: f64,
     err: f64,
     generated: bool,
+    percent_points: bool,
     healing: f64,
     res: f64,
     auto_spd: bool,
@@ -140,6 +141,7 @@ impl Panel {
             cd: field(v, "cd")?,
             err: field(v, "err")?,
             generated: parse(v, "generated", false)?,
+            percent_points: parse(v, "percent_points", false)?,
             healing: parse(v, "healing", 0.)?,
             res: parse(v, "res", 0.)?,
             auto_spd: parse(v, "auto_spd", false)?,
@@ -223,6 +225,9 @@ impl Unit {
         {
             return Err(format!("{} has an invalid panel stat", row.name));
         }
+        if (p.percent_points || p.generated) && !(100.0..=300.0).contains(&p.err) {
+            return Err("Energy Regen must be 100–300 percentage points".into());
+        }
         let cavern = match p.cavern_id.as_str() {
             "mixed" => 0,
             "110" => 110,
@@ -255,7 +260,7 @@ impl Unit {
             .remove(&curve)
             .ok_or("Missing skill coefficients")?;
         let percent = |v: f64, threshold: f64| {
-            if p.generated || v > threshold {
+            if p.generated || p.percent_points || v > threshold {
                 v / 100.
             } else {
                 v
@@ -378,7 +383,7 @@ impl Config {
         for (i, row) in preset.iter().enumerate() {
             units.push(Unit::build(Row::read(row)?, custom.map(|a| &a[i]))?);
         }
-        let actors: [Unit; 4] = units
+        let mut actors: [Unit; 4] = units
             .try_into()
             .map_err(|_| "Expected exactly four actors")?;
         let mut globals = Value::Object(Default::default());
@@ -442,13 +447,23 @@ impl Config {
         if !(0.0..=2000.0).contains(&max_av) {
             return Err("Choose an AV budget from 0 to 2000".into());
         }
+        for i in 0..4 {
+            let others = actors
+                .iter()
+                .enumerate()
+                .filter(|(j, u)| i != *j && u.planar == 312 && u.elem == actors[i].elem)
+                .count();
+            actors[i].bonus += 0.10 * others as f64;
+        }
         let count = |planar| actors.iter().filter(|a| a.planar == planar).count() as f64;
         let keel = actors
             .iter()
             .filter(|a| a.planar == 310 && a.keel_active)
             .count() as f64
             * 0.10;
-        let lushaka = count(317) * 110.;
+        let lushaka = actors[0].base_atk
+            * 0.12
+            * actors[1..].iter().filter(|u| u.planar == 317).count() as f64;
         let city = count(326) > 0.;
         let diviner = actors.iter().any(|u| u.cavern == 130);
         Ok(Rc::new(Config {
