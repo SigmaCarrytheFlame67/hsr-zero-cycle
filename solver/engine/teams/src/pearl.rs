@@ -152,6 +152,19 @@ impl State {
             self.heal(i, amount);
         }
     }
+    pub(super) fn pearl_cone(&mut self) {
+        let c = &self.u(PE).cone;
+        let (fixed, turns, ratio) = (c[1], c[2] as u8, c[4]);
+        let healing = self.live_def(PE) * ratio * self.pearl_heal_mult();
+        for i in SLOTS {
+            if self.hp[i] > 0. {
+                self.heal(i, healing);
+            }
+        }
+        self.energy(PE, 0., fixed);
+        self.ink_debuff(turns);
+    }
+
     pub(super) fn pearl_elation(&mut self) {
         self.pearl.proc = self.hp.map(|hp| hp > 0.);
         self.energy(PE, 5., 0.);

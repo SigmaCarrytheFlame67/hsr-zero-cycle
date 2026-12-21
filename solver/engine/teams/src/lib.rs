@@ -9,6 +9,7 @@ use std::{collections::VecDeque, rc::Rc};
 
 mod arcade;
 mod combat;
+mod cones;
 mod data;
 mod moc;
 mod nova;
@@ -163,6 +164,7 @@ struct State {
     arcade: Arcade,
     pearl: Pearl,
     dream: hsr_common::dreamlit::Dreamlit,
+    gear: cones::Effects,
     revel: Revels,
     nova: Nova,
     summer: Summer,
@@ -197,7 +199,9 @@ impl State {
                 if cfg.tech[ROBIN] {
                     g -= 2000.;
                 }
-                g -= 10000. * a.cone[1];
+                if a.lc == 23063 {
+                    g -= 10000. * a.cone[1];
+                }
             }
             if cfg.team == Team::Nova && i == MARCH {
                 g -= 2500.;
@@ -254,6 +258,7 @@ impl State {
             arcade: Arcade::default(),
             pearl: Pearl::default(),
             dream: Default::default(),
+            gear: Default::default(),
             revel: Revels::default(),
             nova: Nova::default(),
             summer: Summer::default(),
@@ -277,6 +282,7 @@ impl State {
         }
         if s.is_nova() {
             s.nova_entry();
+            s.nova_cone_entry();
         }
         if wave {
             s.summer_entry();
@@ -296,7 +302,7 @@ impl State {
                 s.q.enqueue(Act::new("yg_tech", YG, -1))
             }
             // Equip40 grants fixed Energy once per wave, including entry.
-            s.energy(YG, 0., s.u(YG).cone[5]);
+            s.fortune_energy();
             for i in SLOTS {
                 s.add_cb(i, 20., false);
             }
@@ -474,10 +480,12 @@ impl State {
         }
         let before = self.sp;
         if !virtual_sp {
-            self.sp = (self.sp + delta).clamp(0, 5);
+            self.sp = (self.sp + delta).clamp(0, self.cfg.sp_cap);
         }
         if self.sw() {
-            self.arcade_sp(i, if virtual_sp { delta } else { self.sp - before });
+            let spent = if virtual_sp { delta } else { self.sp - before };
+            self.flowery_sp(i, spent);
+            self.arcade_sp(i, spent);
         }
     }
     fn add_pl(&mut self, n: i32, temp: bool, charge: bool) {

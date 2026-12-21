@@ -16,6 +16,7 @@ pub(crate) struct Dahlia {
     pub espouse: [u8; 4],
     pub e4: Vec<u8>,
     pub wilt: Vec<u8>,
+    pub gear: Vec<u8>,
     used: Vec<bool>,
     pub marks: Vec<usize>,
     stance: [Vec<f64>; 4],
@@ -27,12 +28,13 @@ impl State {
             self.dahlia_resize(5);
         }
         self.summer.dahlia.ready = true;
-        self.summer.dahlia.cone_ready = true;
+        self.summer.dahlia.cone_ready = self.u(DAHLIA).lc == 23050;
     }
     fn dahlia_resize(&mut self, size: usize) {
         let d = &mut self.summer.dahlia;
         d.e4.resize(size, 0);
         d.wilt.resize(size, 0);
+        d.gear.resize(size, 0);
         d.used.resize(size, false);
         for hits in &mut d.stance {
             hits.resize(size, 0.);
@@ -52,6 +54,7 @@ impl State {
         let d = &mut self.summer.dahlia;
         d.e4[0] = 0;
         d.wilt[0] = 0;
+        d.gear[0] = 0;
         d.used[0] = false;
         for hits in &mut d.stance {
             hits[0] = 0.;
@@ -153,6 +156,7 @@ impl State {
         d.marks.clear();
         d.e4.fill(0);
         d.wilt.fill(0);
+        d.gear.fill(0);
         if self.eid(DAHLIA) >= 2 {
             for t in self.live() {
                 self.wilt(t, self.u(DAHLIA).rank(2, 1) as u8, false);
@@ -369,7 +373,7 @@ impl State {
     }
     pub(super) fn dahlia_ult(&mut self) {
         self.pay_ult(DAHLIA);
-        self.summer.dahlia.cone_ready = true;
+        self.summer.dahlia.cone_ready = self.u(DAHLIA).lc == 23050;
         let live = self.live();
         if live.is_empty() {
             return;
@@ -385,6 +389,39 @@ impl State {
             );
         }
         self.finish(DAHLIA, &live, "ult", false, false);
+    }
+    fn apply_cone_debuff(&mut self, t: usize, chance: f64, duration: u8) {
+        if !self.alive(t) {
+            return;
+        }
+        let res = self.board().map_or_else(
+            || if t == KING { 0.4 } else { 0.3 },
+            |b| b.enemies()[t].data.effect_res,
+        );
+        let rate = chance * (1. + self.u(DAHLIA).ehr) * (1. - res);
+        if rate >= 1. || self.rng.random() < rate {
+            self.summer.dahlia.gear[t] = duration;
+        }
+    }
+    // Resolution checks each hit until the target is Ensnared. Holiday
+    // checks once per affected enemy after the entire attack.
+    pub(crate) fn dahlia_cone_hit(&mut self, t: usize) {
+        let u = self.u(DAHLIA);
+        if u.lc == 21015 && self.summer.dahlia.gear[t] == 0 {
+            self.apply_cone_debuff(t, u.cone[0], u.cone[2] as u8);
+        }
+    }
+    pub(crate) fn dahlia_cone_attack(&mut self, targets: &[usize]) {
+        let u = self.u(DAHLIA);
+        if u.lc != 21061 {
+            return;
+        }
+        let (chance, duration) = (u.cone[1], u.cone[3] as u8);
+        for (index, &t) in targets.iter().enumerate() {
+            if !targets[..index].contains(&t) {
+                self.apply_cone_debuff(t, chance, duration);
+            }
+        }
     }
     pub(super) fn dahlia_mods(&self, m: &mut Mods, i: usize, t: Option<usize>, tag: &str) {
         let d = &self.summer.dahlia;
@@ -405,14 +442,24 @@ impl State {
             m.be += u.rank(6, 0);
         }
         if let Some(t) = t {
+            if d.gear[t] > 0 {
+                match u.lc {
+                    21015 => m.ignore += u.cone[1],
+                    21061 => m.vuln += u.cone[2],
+                    _ => {}
+                }
+            }
             if d.wilt[t] > 0 {
+                if u.lc == 21044 && i == DAHLIA {
+                    m.cd += u.cone[1];
+                }
                 m.ignore += u.p(3, 2);
             }
             if d.e4[t] > 0 {
                 m.vuln += u.rank(4, 0);
             }
         }
-        if tag == "break" && (i == DAHLIA || d.cone_partner == Some(i)) {
+        if u.lc == 23050 && tag == "break" && (i == DAHLIA || d.cone_partner == Some(i)) {
             m.final_mult = u.cone[1];
         }
     }

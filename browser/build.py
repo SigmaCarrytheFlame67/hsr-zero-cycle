@@ -125,9 +125,10 @@ def beta(cat):
              for key, index in (("evanescia", 1), ("silver-wolf", 0), ("nova", 2), ("waveflair", 3))}
     moc = json.loads((SRC / "solver/engine/hoolay/defaults.json").read_text(encoding="utf-8"))
     party = json.loads((SRC / "solver/engine/party/catalog.json").read_text(encoding="utf-8"))
+    supported = json.loads((SRC / "solver/engine/teams/cones.json").read_text(encoding="utf-8"))["supported"]
     ids = {r["char_id"] for team in [*units.values(), *moc.values(), party["units"]] for r in team}
     data = {
-        "presets": units, "moc": moc, "party": party,
+        "presets": units, "moc": moc, "party": party, "supported_cones": supported,
         "names": {x["id"]: x["name"] for x in cat["characters"] if x["id"] in ids},
         "cones": {x["id"]: x["name"] for x in cat["light_cones"]},
         "caverns": {x["id"]: x["name"] for x in cat["cavern_sets"]},

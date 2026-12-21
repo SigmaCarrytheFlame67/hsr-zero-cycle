@@ -30,14 +30,26 @@ pub(crate) struct Target {
     pub weak: bool,
 }
 impl State {
-    pub(crate) fn moc_debuff(&mut self, caster: usize, turns: u8) {
+    pub(crate) fn woe_debuff(&mut self, turns: u8) {
         if let Some(m) = &mut self.moc {
             for d in &mut m.foes {
-                if caster == YG {
-                    d.woe = turns;
-                } else {
-                    d.mushy[caster] = turns;
-                }
+                d.woe = turns;
+            }
+        }
+    }
+    pub(crate) fn mushy_debuff(&mut self, caster: usize, turns: u8) {
+        if let Some(m) = &mut self.moc {
+            for d in &mut m.foes {
+                d.mushy[caster] = turns;
+            }
+        }
+    }
+    pub(crate) fn ink_debuff(&mut self, turns: u8) {
+        for t in self.live() {
+            if let Some(m) = &mut self.moc {
+                m.foes[t].ink = turns;
+            } else {
+                self.gear.ink[t] = turns;
             }
         }
     }
@@ -65,8 +77,10 @@ impl State {
         if self.sw() && self.eid(SW) >= 1 && self.arcade.god {
             vuln += self.u(SW).rank(1, 1);
         }
-        let elation_vuln = [SPARX, PE]
-            .into_iter()
+        if d.ink > 0 {
+            vuln += self.u(PE).cone[3];
+        }
+        let elation_vuln = SLOTS
             .filter(|&i| d.mushy[i] > 0)
             .map(|i| self.u(i).cone[1])
             .sum();

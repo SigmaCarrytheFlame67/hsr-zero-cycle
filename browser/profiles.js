@@ -45,7 +45,8 @@ function panelOptions(db,team,u) {
   const custom=team==="party";
   const signature={"1505":"23058","1502":"23054","1511":"23065","1503":"23055"};
   const cones=custom?db.party.cones.filter(c=>c.path===u.path).map(c=>c.cone_id):
-    team==="evanescia"?[signature[u.char_id],"21064"]:[u.cone_id];
+    team==="evanescia"?[signature[u.char_id],"21064"]:
+    team===moa?[u.cone_id]:(db.supported_cones?.[u.char_id]||[u.cone_id]);
   return {cones,
     caverns:[...new Set([...(custom?["101","102","108","110","112","114","121","122","124","130","131","mixed"]:["110","129","130","133"]),u.cavern_id])],
     planars:[...new Set([...(custom?["301","302","306","308","309","310","311","312","314","317","319","320","328","mixed"]:["308","310","312","317","325","326","329"]),u.planar_id])]};

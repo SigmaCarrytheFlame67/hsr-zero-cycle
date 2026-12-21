@@ -18,7 +18,9 @@ pub(super) struct Revels {
 }
 impl State {
     pub(super) fn setup_revels(&mut self) {
-        self.revel.fortune = self.u(YG).cone[3] as u8;
+        if self.u(YG).lc == 23054 {
+            self.revel.fortune = self.u(YG).cone[3] as u8;
+        }
     }
     pub(super) fn cb(&self, i: usize) -> f64 {
         let base = if self.sw() && i == PE {
@@ -69,8 +71,7 @@ impl State {
         }
     }
     pub(super) fn mushy_bonus(&self) -> f64 {
-        [SPARX, PE]
-            .into_iter()
+        SLOTS
             .filter(|&i| self.revel.mushy[i] > 0)
             .map(|i| self.u(i).cone[1])
             .sum()
@@ -98,7 +99,7 @@ impl State {
         if self.cfg.buff == Buff::Magic {
             value += 0.60;
         }
-        value + self.dream.elation(i)
+        value + self.dream.elation(i) + self.cone_elation(i)
     }
     pub(super) fn elation(&self, i: usize) -> f64 {
         if self.wave() {
@@ -157,7 +158,7 @@ impl State {
     }
     fn yao_elation(&mut self, n: f64) {
         self.revel.woe = self.p(YG, 20, 3) as u8;
-        self.moc_debuff(YG, self.revel.woe);
+        self.woe_debuff(self.revel.woe);
         let group = self.live();
         if !group.is_empty() {
             let mult = if self.eid(YG) >= 6 {
@@ -200,6 +201,7 @@ impl State {
             fixed
         };
         self.moc_instant_start();
+        self.gear.instant = true;
         self.revel.yao_instant = fixed > 0 && self.eid(YG) >= 4;
         if self.events.is_some() {
             let source = if fixed > 0 { "Yao Guang" } else { "Natural" };
@@ -207,10 +209,7 @@ impl State {
         }
         for i in [PE, YG, SPARX, SW] {
             self.revel.diviner |= self.u(i).cavern == 130;
-            if i == PE || i == SPARX {
-                self.revel.mushy[i] = self.u(i).cone[2] as u8;
-                self.moc_debuff(i, self.revel.mushy[i]);
-            }
+            self.elation_cone(i);
             let merry = if self.cfg.buff == Buff::Empire && i == 0 {
                 self.pl(10);
                 0.20
@@ -224,6 +223,7 @@ impl State {
                 SW => self.sw_elation(n as f64, merry),
                 _ => unreachable!(),
             }
+            self.gear.active = None;
             self.actor_event(i, "Elation Skill", -1, false);
             if i != SW {
                 self.continue_instant();
@@ -235,6 +235,7 @@ impl State {
         }
         self.pl(4);
         self.sparx_payout();
+        self.gear.instant = false;
         self.moc_instant_end();
         self.event("Aha", "Instant payout", "", false);
     }

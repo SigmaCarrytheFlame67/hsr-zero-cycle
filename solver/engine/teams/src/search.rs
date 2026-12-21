@@ -91,6 +91,9 @@ fn match_action(legal: &[Act], raw: &RawAct) -> Option<Act> {
 }
 
 pub fn dispatch(req: &Value) -> Result<Value, String> {
+    if req["op"] == "cones" {
+        return Ok(cones::catalog().clone());
+    }
     let cfg = Config::new(req)?;
     let seed: u64 = parse(req, "seed", 1)?;
     if seed > MAX_SEED {

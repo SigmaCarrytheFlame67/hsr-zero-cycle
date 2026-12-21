@@ -41,7 +41,7 @@ Choose **Load a sample lineup** for a new starting point. The [SPD boots example
 
 Welt and Gilgamesh both have Dimension techniques. Open **Search settings** and use **Active Dimension** to choose one. Auto takes the first enabled Dimension in slot order. Swapping characters moves their technique and relic switches with them.
 
-You can change Light Cones within the supported selection for each Path. The Evanescia team also lets each member choose their signature or Mushy Shroomy's Adventures. In **Fixed SPD**, changing gear preserves the manual panel. In **Build relics**, the planner recomputes all six pieces. The [roster notes](../solver/engine/party/README.md) list incomplete equipment and ability models.
+You can change Light Cones within the supported selection for each Path. The [Silver Wolf, Himeko with March and Waveflair teams](../solver/engine/teams/CONES.md) share 35 Light Cones with different choices per slot. The Evanescia team lets each member choose their signature or Mushy Shroomy's Adventures. In **Fixed SPD**, changing gear preserves the manual panel. In **Build relics**, the planner recomputes all six pieces. The [roster notes](../solver/engine/party/README.md) list incomplete equipment and ability models.
 
 Long scripted repeats can be very rare. The default Archer opener needs Tribbie to take the first hit to queue her Ultimate. Use **Analyze** in **RNG & replay** to inspect failed trials. If you add a sustain or swap a damage dealer, a longer AV limit can help you see both phases.
 
@@ -64,7 +64,7 @@ Try [Silver Wolf with Sparxie](https://sigmacarrytheflame67.github.io/hsr-zero-c
 
 ## Builds and relics
 
-Click a character to edit eidolons, Light Cone rank and exact SPD. Each preset uses its listed cone and lineup. Himeko Nova with Welt uses one of two equipment sets and supports a max-traces toggle. The other teams use max traces and offer four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
+Click a character to edit eidolons, the equipped Light Cone where available, its rank and exact SPD. Each preset starts with the listed equipment. Himeko Nova with Welt uses one of two equipment sets and supports a max-traces toggle. The other teams use max traces and offer four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
 
 | Build mode | How gear is handled |
 | --- | --- |

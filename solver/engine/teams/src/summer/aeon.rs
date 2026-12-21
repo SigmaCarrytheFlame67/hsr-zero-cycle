@@ -77,7 +77,7 @@ impl State {
                 self.finish(AHA, &[t], "basic", false, true);
             }
         } else {
-            if self.summer.aha.cooldown == 0 {
+            if self.u(AHA).lc == 23065 && self.summer.aha.cooldown == 0 {
                 self.summer.aha.cooldown = self.u(AHA).cone[2] as u8 + 1;
                 self.pl(self.u(AHA).cone[1] as i32);
                 self.summer.aha.aura = self.u(AHA).cone[3];

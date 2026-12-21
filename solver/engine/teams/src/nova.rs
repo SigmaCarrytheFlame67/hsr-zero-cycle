@@ -296,9 +296,11 @@ impl State {
         self.nova.in_assist = true;
         self.nova.suppress = auto;
         self.nova_before(HIME, "skill", -1);
-        self.energy(HIME, self.u(HIME).cone[1], 0.);
-        self.nova.sail = (self.nova.sail + 1).min(self.u(HIME).cone[2] as i32);
-        self.nova.sail_turns = 2 + u8::from(self.normal_owner == HIME);
+        if self.u(HIME).lc == 23060 {
+            self.energy(HIME, self.u(HIME).cone[1], 0.);
+            self.nova.sail = (self.nova.sail + 1).min(self.u(HIME).cone[2] as i32);
+            self.nova.sail_turns = 2 + u8::from(self.normal_owner == HIME);
+        }
         if self.eid(HIME) >= 6 {
             self.nova.source = (self.nova.source + 1).min(self.nova.max_source);
         }
@@ -450,8 +452,10 @@ impl State {
                 if h.eid >= 6 {
                     out.dmg += h.rank(6, 2);
                 }
-                out.dmg += h.cone[3] * n.sail as f64;
-            } else if tag == "ult" && n.sail >= h.cone[4] as i32 {
+                if h.lc == 23060 {
+                    out.dmg += h.cone[3] * n.sail as f64;
+                }
+            } else if h.lc == 23060 && tag == "ult" && n.sail >= h.cone[4] as i32 {
                 out.dmg += h.cone[5] * n.sail as f64;
             }
         }
@@ -618,6 +622,9 @@ impl State {
         self.nova.damage = [0.; 4];
     }
     pub(super) fn sword_before(&mut self, t: usize, mods: &mut Mods) {
+        if self.u(MARCH).lc != 21010 {
+            return;
+        }
         if self.nova.sword_target != Some(t) {
             self.nova.sword_target = Some(t);
             self.nova.sword_stacks = 0;
@@ -625,7 +632,7 @@ impl State {
         mods.dmg += self.nova.sword_stacks as f64 * self.u(MARCH).cone[0];
     }
     pub(super) fn nova_hit(&mut self, i: usize, _t: usize, tag: &str, damage: f64) {
-        if i == MARCH {
+        if i == MARCH && self.u(MARCH).lc == 21010 {
             self.nova.sword_stacks = (self.nova.sword_stacks + 1).min(self.u(MARCH).cone[1] as i32);
         }
         if self.nova.zone > 0 && self.eid(TRI) >= 1 {

@@ -12,6 +12,7 @@ mod party;
 struct Debuffs {
     woe: u8,
     mushy: [u8; 4],
+    ink: u8,
     debt: f64,
 }
 #[derive(Clone)]
@@ -169,7 +170,7 @@ impl State {
                         .into_iter()
                         .filter(|a| matches!(a.0, "sw_chain" | "e2"))
                         .collect();
-                    self.energy(YG, 0., self.u(YG).cone[5]);
+                    self.fortune_energy();
                 } else if self.wave() {
                     self.summer.robin.gauge = 10000.;
                     self.summer.robin.timer = 10000.;
@@ -217,6 +218,9 @@ impl State {
         if let Some(i) = clock.enemy {
             let effects = &mut self.moc.as_mut().unwrap().foes[i];
             effects.woe = effects.woe.saturating_sub(1);
+            effects.ink = effects.ink.saturating_sub(1);
+            self.gear.charged = 0;
+            self.gear.spent = 0;
             for n in &mut effects.mushy {
                 *n = n.saturating_sub(1);
             }

@@ -178,6 +178,7 @@ pub(super) struct Unit {
     pub err: f64,
     pub elation: f64,
     pub eid: usize,
+    pub lc: u32,
     pub cone: Vec<f64>,
     pub cavern: usize,
     pub planar: usize,
@@ -206,12 +207,21 @@ impl Unit {
             }
         }
         let p = Panel::read(&panel).map_err(|e| format!("{} panel: {e}", row.name))?;
-        if p.char_id != row.preset["char_id"] || p.cone_id != row.preset["cone_id"] {
+        if p.char_id != row.preset["char_id"] {
+            return Err(format!("Keep {} in this slot", row.name));
+        }
+        let catalog = cones::catalog();
+        let options = &catalog["supported"][&p.char_id];
+        if !options
+            .as_array()
+            .is_some_and(|ids| ids.iter().any(|id| id == &p.cone_id))
+        {
             return Err(format!(
-                "Keep {} and their preset Light Cone in this slot",
-                row.name
+                "{} does not support Light Cone {}. Supported IDs: {}",
+                row.name, p.cone_id, options
             ));
         }
+        let lc = p.cone_id.parse::<u32>().map_err(|_| "Invalid cone_id")?;
         if p.eidolon > 6 || !(1..=5).contains(&p.superimposition) {
             return Err(format!("{} needs E0–6 and S1–5", row.name));
         }
@@ -271,25 +281,34 @@ impl Unit {
                 v
             }
         };
-        let cone = row.cone[p.superimposition - 1].clone();
+        let selected = &catalog["cones"][&p.cone_id];
+        let tier = p.superimposition - 1;
+        let props = &selected["properties"][tier];
+        let cone = if p.cone_id == row.preset["cone_id"] {
+            row.cone[tier].clone()
+        } else {
+            // A fixed panel already contains unconditional equipment bonuses.
+            // Keep the underlying base stats in sync for percentage buffs.
+            let base = |k: &str| {
+                catalog["characters"][&p.char_id][k].as_f64().unwrap()
+                    + selected["base_stats"][k].as_f64().unwrap()
+            };
+            row.base_atk = base("atk");
+            row.base_def = base("def");
+            row.base_hp = base("hp");
+            serde_json::from_value(selected["params"][tier].clone())
+                .map_err(|e| format!("Invalid Light Cone data: {e}"))?
+        };
         let base_spd = row.base_spd + if p.cone_id == "23065" { cone[0] } else { 0. };
         let be = p.be.map(|v| v / 100.).unwrap_or_else(|| {
-            row.trace_be
-                + if p.cone_id == "23050" {
-                    0.60 + 0.15 * (p.superimposition - 1) as f64
-                } else {
-                    0.
-                }
+            row.trace_be + props["BreakDamageAddedRatioBase"].as_f64().unwrap_or(0.)
         });
         if !(0.0..=20.0).contains(&be) {
             return Err("Invalid Break Effect".into());
         }
-        let elation = row.trace_elation
-            + if p.cone_id == "21064" {
-                0.12 + 0.02 * (p.superimposition - 1) as f64
-            } else {
-                0.
-            };
+        // Elation is a combat stat, absent from the fixed and generated panel.
+        let elation =
+            row.trace_elation + props["ElationDamageAddedRatioBase"].as_f64().unwrap_or(0.);
         Ok(Unit {
             name: row.name,
             elem: row.element,
@@ -313,6 +332,7 @@ impl Unit {
             cd: percent(p.cd, 10.),
             err: percent(p.err, 10.),
             elation,
+            lc,
             cone,
             cavern,
             planar,
@@ -344,6 +364,7 @@ pub(super) struct Config {
     pub lushaka: f64,
     pub diviner: bool,
     pub city: bool,
+    pub sp_cap: i32,
 }
 
 pub(super) fn parse<T: serde::de::DeserializeOwned>(
@@ -500,7 +521,14 @@ impl Config {
             * actors[1..].iter().filter(|u| u.planar == 317).count() as f64;
         let city = count(326) > 0.;
         let diviner = actors.iter().any(|u| u.cavern == 130);
+        let sp_cap = if team == Team::SilverWolf && actors[SPARX].lc == 23053 {
+            let p = &actors[SPARX].cone;
+            5 + (4. * p[1]).min(p[2]) as i32
+        } else {
+            5
+        };
         Ok(Rc::new(Config {
+            sp_cap,
             stage,
             elite_energy: elite_energy as f64,
             firewall,

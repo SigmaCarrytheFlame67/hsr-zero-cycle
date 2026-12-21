@@ -28,7 +28,9 @@ impl State {
         self.setup_robin();
     }
     pub(crate) fn summer_entry(&mut self) {
-        self.spend(WAVE, 1, false);
+        if self.u(WAVE).lc == 23064 {
+            self.spend(WAVE, 1, false);
+        }
         self.robin_entry();
         self.dahlia_entry();
     }
@@ -189,6 +191,7 @@ impl State {
         let d = &mut self.summer.dahlia;
         d.wilt[t] = d.wilt[t].saturating_sub(1);
         d.e4[t] = d.e4[t].saturating_sub(1);
+        d.gear[t] = d.gear[t].saturating_sub(1);
     }
     pub(crate) fn summer_mods(&self, i: usize, t: Option<usize>, tag: &str) -> Mods {
         let mut mods = Mods::default();
@@ -212,7 +215,7 @@ impl State {
             };
         }
         bonus += self.avent_bonus(i);
-        bonus += self.dream.elation(i);
+        bonus += self.dream.elation(i) + self.cone_elation(i);
         if self.revel.diviner {
             bonus += 0.1;
         }
@@ -232,6 +235,7 @@ impl State {
             fixed
         };
         self.moc_instant_start();
+        self.gear.instant = true;
         self.summer.aha.instant = Some(0.);
         self.summer_new_turn();
         if self.events.is_some() {
@@ -241,7 +245,10 @@ impl State {
         self.avent_elation(n);
         self.revel.diviner |= self.u(AHA).cavern == 130;
         self.continue_instant();
+        self.elation_cone(AHA);
         self.aha_elation(n);
+        self.gear.active = None;
+        self.gear.instant = false;
         self.summer.aha.instant = None;
         self.moc_instant_end();
         for i in [WAVE, AHA] {

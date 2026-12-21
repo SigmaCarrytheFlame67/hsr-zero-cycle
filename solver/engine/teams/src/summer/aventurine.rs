@@ -143,6 +143,7 @@ impl State {
     pub(super) fn avent_elation(&mut self, n: i32) {
         // Fervor thresholds can trigger this before the first full Instant.
         self.revel.diviner |= self.u(WAVE).cavern == 130;
+        self.elation_cone(WAVE);
         let merry = if self.cfg.buff == Buff::Empire {
             self.pl(10);
             0.20
@@ -160,7 +161,7 @@ impl State {
             self.summer.avent.fervor = 0;
             self.summer.avent.next = self.p(WAVE, 4, 0) as i32;
         }
-        if self.summer.avent.last.is_some_and(|old| old != sid) {
+        if self.u(WAVE).lc == 23064 && self.summer.avent.last.is_some_and(|old| old != sid) {
             self.summer.avent.uptrend = true;
         }
         self.summer.avent.last = Some(sid);
@@ -213,7 +214,8 @@ impl State {
         if self.eid(WAVE) >= 2 {
             self.fervor(self.u(WAVE).rank(2, 1));
         }
-        if self.summer.avent.casts % self.u(WAVE).cone[3] as i32 == 0 {
+        self.gear.active = None;
+        if self.u(WAVE).lc == 23064 && self.summer.avent.casts % self.u(WAVE).cone[3] as i32 == 0 {
             self.spend(WAVE, 1, false);
         }
         if self.events.is_some() {
@@ -236,7 +238,7 @@ impl State {
                 let steps = ((excess.min(u.t(101, 4)) + 1e-8) / u.t(101, 2)).floor();
                 bonus += u.t(101, 1) + steps * u.t(101, 3);
             }
-            if self.summer.avent.uptrend {
+            if u.lc == 23064 && self.summer.avent.uptrend {
                 bonus += u.cone[2];
             }
         }
@@ -267,7 +269,7 @@ impl State {
             if self.summer.avent.speed > 0 {
                 m.spd += u.p(3, 3);
             }
-            if self.summer.avent.last.is_some() {
+            if u.lc == 23064 && self.summer.avent.last.is_some() {
                 m.spd += u.cone[1];
             }
             if u.eid >= 1 {

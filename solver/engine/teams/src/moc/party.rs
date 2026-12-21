@@ -31,6 +31,7 @@ impl PartyHost for State {
         let i = hit.slot;
         self.track_target(i);
         self.energy(i, hit.energy, hit.energy * hit.err_bonus);
+        self.cone_energy(i, Some(hit.err_bonus));
         let damage = self.incoming_damage(i, hit);
         self.take_damage(i, damage);
     }

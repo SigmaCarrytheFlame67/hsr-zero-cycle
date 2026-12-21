@@ -77,13 +77,15 @@ fn defense(ignore: f64) -> f64 {
 
 impl State {
     pub(super) fn mods(&self, i: usize, t: Option<usize>, tag: &str) -> Mods {
-        if self.sw() {
+        let mut mods = if self.sw() {
             self.arcade_mods(i)
         } else if self.wave() {
             self.summer_mods(i, t, tag)
         } else {
             self.nova_mods(i, t, tag)
-        }
+        };
+        self.cone_mods(&mut mods, i, tag);
+        mods
     }
     fn crit_stats(&self, i: usize) -> (f64, f64) {
         let u = self.u(i);
@@ -94,6 +96,7 @@ impl State {
             cd += self.u(YG).cone[2];
         }
         cd += self.cfg.keel + self.dream.crit_damage(i);
+        self.cone_crit(i, &mut cr, &mut cd);
         if self.sw() {
             cd += self.sparx_team_cd();
         }
@@ -208,6 +211,12 @@ impl State {
                 };
             }
         }
+        if self.sw() && self.moc.is_none() && self.gear.ink[t] > 0 {
+            vuln += self.u(PE).cone[3];
+        }
+        if self.wave() && i == DAHLIA && !is_true && h.tag != "break" {
+            self.dahlia_cone_hit(t);
+        }
         let mut pen = if self.revel.respen[su] > 0 {
             self.p(YG, 3, 1)
         } else {
@@ -260,9 +269,7 @@ impl State {
             if u.cavern == 129 {
                 ignore += 0.10 + (self.pl_total / 5).min(10) as f64 * 0.01;
             }
-            if self.sw() && su == SW {
-                ignore += u.cone[1];
-            }
+            ignore += self.cone_ignore(su);
             if self.sw() && self.eid(YG) >= 6 {
                 merry += self.u(YG).rank(6, 0);
             }
@@ -327,7 +334,7 @@ impl State {
                 self.raw_atk(su) + u.base_atk * m.atk + m.flat_atk
             };
             let ignore = shared_ignore
-                + if self.is_nova() && su == HIME {
+                + if self.is_nova() && su == HIME && u.lc == 23060 {
                     u.cone[6]
                 } else {
                     0.
@@ -452,9 +459,13 @@ impl State {
             self.tally(targets, elation || tag == "elation", riders);
         }
         if self.is_nova() {
+            self.cone_energy(i, None);
             self.nova_attack(i, tag, targets);
         }
         if self.wave() {
+            if i == DAHLIA {
+                self.dahlia_cone_attack(targets);
+            }
             self.summer_attack(i, tag, targets);
         }
         if self.moc.is_some() {

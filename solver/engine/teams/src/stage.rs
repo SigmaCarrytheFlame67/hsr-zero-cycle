@@ -406,6 +406,7 @@ impl State {
         self.opening = 1;
         self.revel.woe = 0;
         self.revel.mushy = [0; 4];
+        self.gear.ink = [0; 5];
         if self.is_nova() {
             self.nova_phase();
         }
@@ -497,6 +498,7 @@ impl State {
             return;
         }
         self.take_damage(i, raw * (1100. / (1100. + self.live_def(i))));
+        self.cone_energy(i, Some(0.));
     }
     pub(super) fn take_damage(&mut self, i: usize, mut dmg: f64) {
         if self.wiped || self.cleared {
@@ -563,6 +565,7 @@ impl State {
         slot
     }
     pub(super) fn open_boss(&mut self) {
+        self.gear.spent = 0;
         if self.phase == 1 {
             self.opening = 0;
             let slot = self.single(3. * KING_ATK);
@@ -602,8 +605,13 @@ impl State {
                 false,
             );
         }
+        // The second phase opens with two attacks in the same turn.
+        if self.opening == 0 {
+            self.gear.charged = 0;
+        }
     }
     pub(super) fn king_turn(&mut self) {
+        self.gear.ink[KING] = self.gear.ink[KING].saturating_sub(1);
         self.boss.gauge = 10000.;
         let recovery = self.boss.broken;
         if recovery {
@@ -638,6 +646,7 @@ impl State {
         );
     }
     pub(super) fn ranger_turn(&mut self, t: usize) {
+        self.gear.ink[t] = self.gear.ink[t].saturating_sub(1);
         self.adds[t - 1].gauge = 10000.;
         let slot = self.single(1500.);
         if self.wave() {

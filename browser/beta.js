@@ -35,7 +35,7 @@ function renderTeam() {
   $("party").innerHTML=config.job.units.map((u,i)=>`
     <button type="button" data-edit="${i}" class="member" title="Edit ${escapeText(nameOf(u))}’s build">
       ${portrait(u)}
-      <span class="identity"><strong>${escapeText(shortName(nameOf(u)))}</strong><small>${escapeText(u.cone || db.cones[u.cone_id])}</small></span>
+      <span class="identity"><strong>${escapeText(shortName(nameOf(u)))}</strong><small>${escapeText(db.cones[u.cone_id] || u.cone)}</small></span>
       <span class="unit-data">E${u.eidolon} <b>S${u.superimposition}</b><small>${tuning(i)?"Target ":""}${fmt(u.spd,3)} SPD</small></span>
       ${icon("edit")}
     </button>`).join("");
@@ -181,7 +181,7 @@ function edit(i, selected=config.job.units[i]) {
   const {team,units}=config.job, as=team!==moa, custom=team==="party";
   const u=editedPanel=clone(selected);
   const {cones,caverns,planars}=panelOptions(db,team,u);
-  const body=`<div class="head">${portrait(u)}<div><h2 id="editor-title">${escapeText(nameOf(u))}</h2><small>${escapeText(u.cone||db.cones[u.cone_id])}</small></div>
+  const body=`<div class="head">${portrait(u)}<div><h2 id="editor-title">${escapeText(nameOf(u))}</h2><small>${escapeText(db.cones[u.cone_id]||u.cone)}</small></div>
     <button type="button" class="icon-button" id="close-modal" aria-label="Close">${icon("x")}</button></div>`;
   const auto=tuning(i);
   const stats = as?["spd","err","cr","cd","atk","defense","hp","dmg_bonus"]:["spd"];
@@ -213,9 +213,14 @@ function edit(i, selected=config.job.units[i]) {
     const note=()=>{
       const id=$("cone_id").value;
       const panelOnly=custom&&!db.party.cones.find(c=>c.cone_id===id).effects.length;
-      $("cone-note").hidden=!panelOnly;
-      $("cone-note").textContent=panelOnly?"Only base and panel stats are modeled for this Light Cone.":"";
+      const changed=id!==u.cone_id||Number($("superimposition").value)!==u.superimposition;
+      const hints=[];
+      if(panelOnly)hints.push("Only base and panel stats are modeled for this Light Cone.");
+      if(changed)hints.push(auto?"Generated stats will include the new Light Cone.":"The cone’s effects will change. Enter your new panel stats below or choose Build relics.");
+      $("cone-note").hidden=!hints.length;
+      $("cone-note").textContent=hints.join(" ");
     };
+    $("superimposition").onchange=note;
     $("cone_id").onchange=e=>{
       const id=e.target.value;
       $("superimposition").value=id===u.cone_id?u.superimposition:(id.startsWith("23")?1:5);

@@ -46,7 +46,9 @@ impl State {
             };
     }
     pub(super) fn robin_entry(&mut self) {
-        self.summer.robin.melody = self.u(ROBIN).cone[3] as u8;
+        if self.u(ROBIN).lc == 23063 {
+            self.summer.robin.melody = self.u(ROBIN).cone[3] as u8;
+        }
         if self.cfg.tech[ROBIN] {
             self.summer.robin.intro = [2; 4];
             self.grant(ROBIN, self.p(ROBIN, 7, 0), false);
@@ -271,6 +273,11 @@ impl State {
             if !self.summer.robin.present {
                 self.summer.robin.members = 1;
                 self.summer.robin.present = true;
+                if self.u(ROBIN).lc == 20021 && !self.gear.birds {
+                    self.gear.birds = true;
+                    self.spend(ROBIN, self.u(ROBIN).cone[0] as i32, false);
+                    self.energy(ROBIN, self.u(ROBIN).cone[1], 0.);
+                }
                 self.summer.robin.fraction = 1.;
                 self.summer.robin.native = self.p(ROBIN, 4, 1) * self.spd[ROBIN];
                 self.energy(ROBIN, self.p(ROBIN, 45, 0), 0.);
@@ -296,11 +303,16 @@ impl State {
         self.summer.robin.guests[j] = 2;
         self.energy(j, 0., self.p(ROBIN, 3, 2) * self.u(j).max_energy);
         self.energy(ROBIN, 5., 0.);
-        self.spend(ROBIN, 1, false);
+        if self.u(ROBIN).lc == 23063 {
+            self.spend(ROBIN, 1, false);
+        }
     }
     pub(crate) fn bird_delta(&self, m: &mut Mods) {
         let r = &self.summer.robin;
         let (memo, unit) = (self.avent_buffs(BIRD), self.avent_buffs(ROBIN));
+        if self.u(ROBIN).lc == 21057 {
+            m.cd += self.u(ROBIN).cone[1];
+        }
         m.cd += self.dream.crit_damage(BIRD) - self.dream.crit_damage(ROBIN);
         m.cd += (memo.0 - unit.0) + (r.chord[BIRD].cd - r.chord[ROBIN].cd);
         m.ignore += memo.1 - unit.1;

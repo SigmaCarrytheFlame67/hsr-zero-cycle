@@ -115,6 +115,7 @@ impl State {
             }
         }
         if !turn.extra {
+            self.gear.spent = 0;
             self.normal_owner = i;
             if self.cfg.castorice {
                 self.check_moon(i, true);
@@ -153,6 +154,9 @@ impl State {
         }
     }
     pub(super) fn end_turn(&mut self, turn: Turn) {
+        if !turn.extra {
+            self.gear.charged = 0;
+        }
         if self.moc.is_some() {
             self.on_board(|t| t.on_player_turn_end(turn.i, turn.extra));
             if !turn.extra {
@@ -173,6 +177,7 @@ impl State {
         } else {
             self.normal_owner = NO_ACTOR;
             self.dream.end_turn(turn.i);
+            self.gear.end_turn(turn.i);
             if !self.is_nova() {
                 self.end_revels(turn.i);
             }
@@ -221,18 +226,13 @@ impl State {
         } else if self.cfg.buff == Buff::Banana {
             self.pl(10);
         }
-        if self.sw() && i == YG {
+        if self.sw() && i == YG && self.u(YG).lc == 23054 {
             self.revel.fortune = self.u(YG).cone[3] as u8;
         }
         if self.u(i).cavern == 110 && !(self.sw() && i == SW) {
             self.adv(i, 2500.);
         }
-        if self.is_nova() && (i == TRI || i == TING) {
-            let amount = 10000. * self.u(i).cone[0];
-            for k in SLOTS {
-                self.adv(k, amount);
-            }
-        }
+        self.dance_advance(i);
         if self.sw() {
             self.pearl_refund(i);
             match i {
@@ -250,6 +250,7 @@ impl State {
             self.nova_ult(a);
             self.nova_after(i, "ult");
         }
+        self.after_cone_cast(a);
         self.acting = NO_ACTOR;
         if self.events.is_some() {
             let action = if buffered {
@@ -357,6 +358,9 @@ impl State {
             self.nova_before(i, tag, a.2);
             self.nova_act(a, turn);
             self.nova_after(i, tag);
+        }
+        if a.0 == "skill" {
+            self.after_cone_cast(a);
         }
         self.acting = NO_ACTOR;
         if self.bliss[i] {
@@ -533,6 +537,7 @@ impl State {
                 return;
             }
             self.expire_echo();
+            self.gear.expire();
             let (dt, next) = self.next_clock();
             if self.av + dt > self.cfg.max_av || self.moc.is_some() && self.av + dt >= 150. - 1e-8 {
                 self.av = self.cfg.max_av;
@@ -596,12 +601,16 @@ impl State {
                 }
                 Next::King => {
                     self.king_turn();
+                    self.gear.charged = 0;
+                    self.gear.spent = 0;
                     if self.events.is_some() {
                         self.window = "After King Pom-Pom attacks".into();
                     }
                 }
                 Next::Ranger(t) => {
                     self.ranger_turn(t);
+                    self.gear.charged = 0;
+                    self.gear.spent = 0;
                     if self.events.is_some() {
                         self.window = format!("After {} attacks", self.label(code(t)));
                     }

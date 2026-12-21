@@ -28,7 +28,7 @@ pub(super) struct Arcade {
 }
 impl State {
     pub(super) fn setup_arcade(&mut self) {
-        self.arcade.city_ready = true;
+        self.arcade.city_ready = self.u(SW).lc == 23057;
         self.arcade.box_rate = 1.;
         self.arcade.item_weights = [1.; 3];
         self.reset_gifts();
@@ -334,6 +334,7 @@ impl State {
             self.revel.respen[SW] += 1;
         }
         self.dream.extend(SW);
+        self.gear.extend(SW);
         for (_, d) in &mut self.revel.layers[SW] {
             *d += 1;
         }
@@ -370,7 +371,7 @@ impl State {
         self.adv(SW, 10000.);
     }
     fn basic_used(&mut self) {
-        if !self.arcade.city_ready {
+        if self.u(SW).lc == 23057 && !self.arcade.city_ready {
             self.arcade.city_basics += 1;
             if self.arcade.city_basics >= self.u(SW).cone[3] as i32 {
                 self.arcade.city_ready = true;

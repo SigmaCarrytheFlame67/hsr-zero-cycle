@@ -244,6 +244,28 @@ for(const mutate of [x=>x.units[0].char_id=x.units[2].char_id,x=>x.units[0].cone
   mutate(invalid.job);
   assert.throws(()=>parseShared(JSON.stringify(invalid)));
 }
+const featured=run({op:"cones",team:"silver-wolf",stage:"pompom"});
+assert.deepEqual(db.supported_cones,featured.supported);
+assert.equal(Object.keys(featured.cones).length,35);
+let coneChoices=0;
+for(const team of ["silver-wolf","nova","waveflair"]){
+  const c=setupFor(db,"hoolay",team);
+  for(const u of c.job.units){
+    const ids=panelOptions(db,team,u).cones;
+    assert.equal(ids[0],u.cone_id);
+    for(const id of ids){
+      assert(db.cones[id]);
+      u.cone_id=id;
+      u.superimposition=3;
+      roundtrip(c);
+      coneChoices++;
+    }
+  }
+  const panel=plan({task:"preview",job:c.job,gear:{...c.gear,mode:"target"}});
+  assert.deepEqual(panel.units.map(u=>u.cone_id),c.job.units.map(u=>u.cone_id));
+  assert(!run({...c.job,op:"search",width:1,units:panel.units}).error);
+}
+assert.equal(coneChoices,75);
 const yt=setupFor(db);
 for(const u of yt.job.units){
   for(const id of panelOptions(db,yt.job.team,u).cones){

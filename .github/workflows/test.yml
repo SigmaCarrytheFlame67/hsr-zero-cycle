@@ -53,11 +53,13 @@ jobs:
           python -B tools/engine_data.py --check
           python -B tools/relics_data.py --check
           python -B tools/teams_data.py --check
+          python -B tools/teams_cones.py --check
           python -B solver/engine/party/party_data.py --check
       - run: python -B browser/build.py
       - name: Verify the shipped WebAssembly
         run: |
           node browser/check-beta.cjs
+          node tools/teams_cones_check.cjs browser/dist/engine.wasm
           python -B tools/engine_parity.py --wasm browser/dist/engine.wasm --trials 50
           python -B tools/relics_parity.py --wasm browser/dist/engine.wasm --pipeline
           python -B tools/hoolay_parity.py --wasm browser/dist/engine.wasm
