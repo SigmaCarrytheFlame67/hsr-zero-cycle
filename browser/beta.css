@@ -599,3 +599,11 @@ dialog .hint{margin:16px 0 0}
 
 .changed-roll{outline:1px solid var(--lav);border-radius:4px;background:var(--quiet)}
 .bounces .changed-roll{padding:1px 3px}
+
+
+.recovery-actions{margin-top:13px}
+.recovery-actions h4{margin:8px 0 4px;font-size:.94rem}
+.recovery-actions .hint{margin:6px 0 10px}
+.recovery-actions .hint:empty{display:none}
+.new-ending{padding:10px 16px;color:var(--mint);border-top:1px solid var(--mint);font-size:.87rem;font-weight:550}
+.roll-banner .audit-actions{margin:6px 0;gap:4px}

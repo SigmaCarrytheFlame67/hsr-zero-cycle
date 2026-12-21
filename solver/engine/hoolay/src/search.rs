@@ -223,7 +223,7 @@ impl ResultLine {
     }
     fn refine(&mut self, mut root: Node, limits: Limits) {
         // Retry from the first legal window in the last fifth of the clock.
-        for &a in &self.node.path {
+        for &a in self.node.path.iter().skip(root.path.len()) {
             root.b.step(a);
             root.path.push(a);
             if root.b.wave == 2 && root.b.av >= 120. && root.b.stop.is_empty() {
@@ -259,11 +259,25 @@ pub(super) fn search(
     config: Config,
     seed: u64,
     limits: Limits,
-) -> ResultLine {
-    let root = Node {
-        b: Battle::new(stage, config, seed, false),
-        path: vec![],
-    };
+    prefix: Vec<Action>,
+) -> Result<ResultLine, String> {
+    let mut b = Battle::new(stage, config, seed, false);
+    for (i, &action) in prefix.iter().enumerate() {
+        if !b.legal().contains(&action) {
+            return Err(format!("Prefix stopped before decision {}", i + 1));
+        }
+        if limits.finish_assists
+            && action != WAIT
+            && b.inserts.front().is_some_and(|x| *x != Insert::Entry)
+        {
+            return Err("The prefix interrupts an Assist with Finish assists enabled".into());
+        }
+        b.step(action);
+    }
+    if limits.avoid_rage && b.moon_entries > 0 {
+        return Err("The prefix enters Moon Rage with Avoid Moon Rage enabled".into());
+    }
+    let root = Node { b, path: prefix };
     let mut result = ResultLine {
         node: root.clone(),
         expanded: 0,
@@ -271,7 +285,7 @@ pub(super) fn search(
         exits: BTreeMap::new(),
     };
     let mut beam = vec![root.clone()];
-    for wave in [1, 2] {
+    for wave in root.b.wave..=2 {
         let mut winners = vec![];
         for _ in 0..limits.depth {
             let mut pool = vec![];
@@ -285,7 +299,7 @@ pub(super) fn search(
                         }
                     }
                     if result.node.b.victory {
-                        return result;
+                        return Ok(result);
                     }
                 }
             }
@@ -303,5 +317,5 @@ pub(super) fn search(
     if limits.refine && result.node.b.wave == 2 && result.node.b.phase == 2 {
         result.refine(root, limits);
     }
-    result
+    Ok(result)
 }

@@ -154,7 +154,7 @@ function share() {
   const pair=floorState(last);
   if(pair?.paired)shared.set("other",serializeSetup(pair.other.config));
   url.hash=shared.toString();
-  copyText(url.href,viewing?.damageTest?"Setup copied. Open Test damage rolls to view alternate results.":viewing?.change?"Setup copied. Run Test every hit to see target changes.":viewing?.policy?"Setup copied. Use Plan by first hit for the alternate routes.":"Setup link copied");
+  copyText(url.href,viewing?.recovery?"Original setup copied. Download JSON to save the new ending.":viewing?.damageTest?"Setup copied. Open Test damage rolls to view alternate results.":viewing?.change?"Setup copied. Run Test every hit to see target changes.":viewing?.policy?"Setup copied. Use Plan by first hit for the alternate routes.":"Setup link copied");
 }
 function download() {
   const pair=floorState(last);
@@ -163,7 +163,7 @@ function download() {
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
   const link=document.createElement("a");
   link.href=url;
-  link.download=`hsr-${last.job.stage}-${last.job.team}-seed-${last.job.seed}.json`;
+  link.download=`hsr-${last.job.stage}-${last.job.team}-seed-${viewing?.seed??last.job.seed}.json`;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

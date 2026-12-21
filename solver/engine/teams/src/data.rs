@@ -469,8 +469,8 @@ impl Config {
         };
         // Slot 4 is a conditional replay probe. Its public index is the same
         // as the opening histogram. Never inject a summon into the search.
-        let probe_flock =
-            team == Team::Waveflair && matches!(req["op"].as_str(), Some("replay" | "diagnose"));
+        let probe_flock = team == Team::Waveflair
+            && matches!(req["op"].as_str(), Some("replay" | "diagnose" | "resume"));
         let max_slot = if probe_flock { 4 } else { 3 };
         if forced.iter().flatten().any(|&n| n > max_slot) || forced.len() > 512 {
             return Err(format!(

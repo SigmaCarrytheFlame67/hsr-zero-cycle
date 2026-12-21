@@ -98,6 +98,68 @@ function createPlanner(engine, notify = () => {}) {
     return {seed,rows};
   }
 
+  // Only the chosen prefix reaches the resume engine. The old ending is
+  // available solely for the paired trial after the new route is locked.
+  function recover({job,seed,prefix,rewind=0,compare}){
+    integer(seed,"Replay seed",0,2147483647);
+    integer(rewind,"Inputs to reconsider",0,3);
+    if(!Array.isArray(prefix)||prefix.length>1024)throw new Error("Choose a valid starting point.");
+    const base={...job,seed,verify:0,trace:false};
+    for(const k of ["path","route","condition","carry","first"])delete base[k];
+    let keep=prefix.length,expanded=0,tried=0;
+    // A volley may resume automatically across a boss phase. Rewind by
+    // visible buttons, ignoring any such internal action and any passes.
+    const rewinds=[];
+    if(rewind){
+      const state=invoke({...base,op:"replay",path:prefix});
+      const commands=state.events.filter(e=>e.input||e.automatic_decision);
+      let index=0;
+      for(const [i,move] of prefix.entries()){
+        if(move[0]!=="wait"&&commands[index++]?.input)rewinds.push(i);
+      }
+      if(index!==commands.length)throw new Error("The replay and player commands do not align.");
+    }
+    const start=performance.now();
+    for(let back=0;back<=rewind;back++){
+      if(back){
+        if(!rewinds.length)break;
+        keep=rewinds.pop();
+      }else if(rewind)continue;
+      const fixed=prefix.slice(0,keep);
+      tried++;
+      const answer=invoke({...base,op:"resume",path:fixed});
+      expanded+=answer.expanded;
+      if(answer.status!=="clear")continue;
+      const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+      if(!same(answer.path.slice(0,keep),fixed))throw new Error("The solver changed an earlier input.");
+      const r=inspect(base,answer.path,seed,answer);
+      if(r.status!=="clear"||Math.abs(r.av-answer.av)>1e-8||
+          (r.used??r.executed??answer.path.length)!==answer.path.length)
+        throw new Error("The recovered rotation failed its independent replay.");
+      const before=invoke({...base,op:"replay",path:fixed});
+      if(!same(before.events,answer.events.slice(0,before.events.length)))
+        throw new Error("An earlier event changed during recovery.");
+      const kept=before.events.filter(e=>e.input).length;
+      const startIndex=before.events.length;
+      const firstInput=r.events.findIndex((e,i)=>i>=startIndex&&e.input);
+      const recovery={tried,expanded,back,kept,keep,startIndex,firstInput};
+      if(compare&&!job.roll_change&&!job.forced?.some(i=>i!=null)){
+        const count=500;
+        let first=compare.first;
+        if(seed>=first&&seed<first+count)first=seed+1;
+        if(first>=0&&first+count-1<=2147483647){
+          const old=verify(base,compare.path,first,count);
+          const test=verify(base,answer.path,first,count);
+          recovery.old=old.clears;
+          recovery.sample=test;
+        }
+      }
+      recovery.elapsed=performance.now()-start;
+      return {found:true,r:{...r,recovery}};
+    }
+    return {found:false,tried,expanded};
+  }
+
   function compareMiss(a, b) {
     const wave = x => x.waves?.length || x.phase || 1;
     if (wave(a) !== wave(b)) return wave(b) - wave(a);
@@ -319,7 +381,7 @@ function createPlanner(engine, notify = () => {}) {
       const c=bank[id];
       const replay=invoke({...base,op:"replay",seed:c.seed,path:c.path,verify:0});
       if(replay.status!=="clear")throw new Error("An opening route failed its own replay.");
-      const inputs=replay.events.filter(e=>e.input).map(e=>[e.actor,e.action,e.target]);
+      const inputs=replay.events.filter(e=>e.input||e.automatic_decision).map(e=>[e.actor,e.action,e.target,!!e.automatic_decision]);
       return {id,seed:c.seed,path:c.path,inputs,training:c.score,av:replay.av};
     });
     return {first,attempts,found,expanded,distinct:bank.length,rankFirst,tuning,testFirst,trials,fixed,
@@ -361,6 +423,7 @@ function createPlanner(engine, notify = () => {}) {
       case "compare": return compare(data);
       case "branches": return branches(data);
       case "floor": return floor(data);
+      case "recover": return recover(data);
       case "rolls": return invoke({...data.job,op:"rolls",path:data.path,verify:0});
       case "hitTests": return hitTests(data);
       case "diagnose": return diagnose(data);

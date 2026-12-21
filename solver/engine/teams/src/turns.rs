@@ -408,6 +408,13 @@ impl State {
                 action.push_str(extra_label(turn.kind));
             }
             self.actor_event(i, &action, target, turn.kind != "sw_chain");
+            if turn.kind == "sw_chain" {
+                // A resumed volley uses an EBA decision in the engine, but
+                // doesn't ask the player to press another button.
+                if let Some(e) = self.events.as_mut().and_then(|events| events.last_mut()) {
+                    e["automatic_decision"] = json!(true);
+                }
+            }
             self.window = format!("After {} acts", self.u(i).name);
         }
         self.finish_action();

@@ -119,7 +119,10 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         None => "search",
         Some(v) => v.as_str().ok_or("Invalid operation")?,
     };
-    if !matches!(op, "search" | "replay" | "verify" | "diagnose" | "openings") {
+    if !matches!(
+        op,
+        "search" | "resume" | "replay" | "verify" | "diagnose" | "openings"
+    ) {
         return Err("Unknown team operation".into());
     }
     let moc = cfg.stage.is_some();
@@ -146,15 +149,8 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     }
     let mut expanded = 0;
     let mut exhaustive = false;
-    let path = if op == "search" {
-        let result = plan(cfg.clone(), seed, width);
-        expanded = result.expanded;
-        exhaustive = result.exhaustive;
-        result
-            .path
-            .into_iter()
-            .map(|a| (a.0.to_string(), a.1, a.2))
-            .collect()
+    let mut path: Vec<RawAct> = if op == "search" {
+        Vec::new()
     } else {
         if req.get("path").is_none() {
             return Err("Playback requires a path".into());
@@ -165,6 +161,21 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         }
         path
     };
+    if matches!(op, "search" | "resume") {
+        // Search always has an empty prefix. Only the explicit resume mode
+        // can retain player decisions. Never skip a rejected command.
+        let (initial, used) = replay(cfg.clone(), seed, &path, false);
+        if used != path.len() {
+            return Err(format!("Prefix stopped before decision {}", used + 1));
+        }
+        let result = plan(initial, width);
+        expanded = result.expanded;
+        exhaustive = result.exhaustive;
+        path.extend(result.path.into_iter().map(|a| (a.0.to_string(), a.1, a.2)));
+        if path.len() > 1024 {
+            return Err("The resulting plan exceeds 1024 actions".into());
+        }
+    }
     if op == "diagnose" {
         return Ok(diagnose(cfg, &path, first, count));
     }
@@ -747,9 +758,7 @@ impl Search {
         self.result.exhaustive = false;
     }
 }
-fn plan(cfg: Rc<Config>, seed: u64, width: usize) -> ResultPath {
-    let mut initial = State::new(cfg, seed, false);
-    initial.settle();
+fn plan(initial: State, width: usize) -> ResultPath {
     let mut engine = Search {
         width,
         best: initial.progress(),

@@ -19,14 +19,9 @@ function auditControls(){
 
 function auditReport(d) {
   const exact=d.exact.length, recovered=d.extra.length;
-  const actions=last.result.events.filter(e=>e.input);
   const value=n=>`<b>${fmt(n)} / ${fmt(d.count)}</b> · ${pct(n/d.count)}`;
-  const when=i=>{
-    const e=actions[i-1];
-    return e?`#${i} ${shortName(e.actor)} ${e.action}`:"End of plan";
-  };
   const rows=d.failures.map(f=>{
-    const desc=(f.pass?"Pass before ":"")+when(f.next);
+    const desc=(f.pass&&f.next!=null?"Pass before ":"")+decisionLabel(f.next);
     return `<div class="failure">
       <span><b>${escapeText(f.reason)}</b><small>${escapeText(desc)}</small></span>
       <span>${fmt(f.count)} <small>${pct(f.count/d.count)}</small></span>

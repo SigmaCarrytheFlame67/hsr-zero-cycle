@@ -185,8 +185,8 @@ struct Candidate<'a> {
     path: Vec<Move>,
 }
 
-fn plan(c: &Config, seed: u64, width: usize, depth: usize) -> Plan {
-    let initial = Box::new(Sim::new(c, seed, false, false));
+fn plan(initial: Sim<'_>, width: usize, depth: usize) -> Plan {
+    let initial = Box::new(initial);
     let mut stats = Stats::default();
     if initial.won() {
         return Plan {
@@ -404,7 +404,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if first + count > i32::MAX as usize + 1 {
         return Err("Verification range exceeds the seed limit".into());
     }
-    if req.get("roll_change").is_some() && (op != "replay" || count != 0) {
+    if req.get("roll_change").is_some() && (!matches!(op, "replay" | "resume") || count != 0) {
         return Err("A damage roll can only be changed in a single replay".into());
     }
     if op == "rolls" {
@@ -428,6 +428,13 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
             },
         );
     }
+    let change = req
+        .get("roll_change")
+        .map(|v| {
+            serde_json::from_value::<rolls::Change>(v.clone())
+                .map_err(|e| format!("Invalid roll change: {e}"))
+        })
+        .transpose()?;
     let trace = read(req, "trace", false)?;
     let Plan { path, found, stats } = match op {
         "diagnose" => {
@@ -441,7 +448,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
             ));
         }
         "verify" => return Ok(json!({"verification":verify(&c,&parse_path(req)?,first,count)})),
-        "search" => {
+        "search" | "resume" => {
             let width = number(
                 req,
                 "width",
@@ -450,22 +457,42 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
                 256,
             )?;
             let depth = number(req, "depth", if c.max_av == 0. { 48 } else { 96 }, 1, 256)?;
-            plan(&c, seed as u64, width, depth)
+            let mut prefix = if op == "resume" {
+                parse_path(req)?
+            } else {
+                Vec::new()
+            };
+            let (mut initial, used) = tracked_replay(
+                &c,
+                seed as u64,
+                &prefix,
+                false,
+                false,
+                change.map(rolls::Tracker::replace),
+            )?;
+            if used != prefix.len() {
+                return Err(format!("Prefix stopped before decision {}", used + 1));
+            }
+            initial.rolls = None;
+            let mut p = plan(initial, width, depth);
+            if !prefix.is_empty() {
+                prefix.append(&mut p.path);
+                if prefix.len() > 1024 {
+                    return Err("The resulting plan exceeds 1024 actions".into());
+                }
+                p.path = prefix;
+            }
+            p
         }
         "replay" => Plan {
             path: parse_path(req)?,
             found: false,
             stats: Stats::default(),
         },
-        _ => return Err("Select search, replay, verify or diagnose".into()),
+        _ => {
+            return Err("Select search, resume, replay, rolls, openings, verify or diagnose".into())
+        }
     };
-    let change = req
-        .get("roll_change")
-        .map(|v| {
-            serde_json::from_value::<rolls::Change>(v.clone())
-                .map_err(|e| format!("Invalid roll change: {e}"))
-        })
-        .transpose()?;
     let (mut s, used) = tracked_replay(
         &c,
         seed as u64,

@@ -7,6 +7,20 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if !req.is_object() {
         return Err("Expected a job object".into());
     }
+    if req["op"] == "resume"
+        && (req.get("seed").is_none()
+            || req["path"].as_array().is_none()
+            || req.get("verify").is_some_and(|v| v != 0))
+    {
+        return Err(
+            "Resume needs a seed, a legal input prefix and zero verification trials".into(),
+        );
+    }
+    if req.get("roll_change").is_some()
+        && req["team"].as_str().unwrap_or("evanescia") != "evanescia"
+    {
+        return Err("Damage roll changes require the Evanescia team".into());
+    }
     if req["op"] == "alternatives" {
         return investments::alternatives(req);
     }

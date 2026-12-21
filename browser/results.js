@@ -6,23 +6,30 @@ function resultView(){
   return {r, as, setup:last.job, won:r.status==="clear", v:last.result.verification,
     inputs:r.events.filter(e=>e.input), wave:as?"Phase":"Wave", name:stages[last.job.stage].name};
 }
+// A resumed Silver Wolf volley is a solver decision without a new button.
+function decisionLabel(index,policy){
+  if(index==null)return "End of plan";
+  let actions;
+  if(policy){
+    const group=last.branches.rows[policy.row];
+    const id=policy.single?last.branches.fixed:group.plan;
+    actions=last.branches.routes.find(x=>x.id===id).inputs.map(([actor,action,,auto])=>({actor,action,input:!auto}));
+  }else actions=last.result.events.filter(e=>e.input||e.automatic_decision);
+  const move=actions[index-1];
+  if(!move)return "Decision "+index;
+  const ordinal=move.input?"#"+actions.slice(0,index).filter(e=>e.input).length:"Automatic";
+  return ordinal+" "+shortName(move.actor)+" "+move.action;
+}
 function mismatchText(r){
   const f=r.mismatch;
   if(!f)return r.reason;
-  let move;
-  if(r.policy){
-    const group=last.branches.rows[r.policy.row];
-    const id=r.policy.single?last.branches.fixed:group.plan;
-    const parts=last.branches.routes.find(x=>x.id===id)?.inputs[f.next-1];
-    if(parts)move={actor:parts[0],action:parts[1]};
-  }else move=last.result.events.filter(e=>e.input)[f.next-1];
-  const where=f.next==null?"End of plan":(f.pass?"Pass before ":"")+"#"+f.next+(move?" "+shortName(move.actor)+" "+move.action:"");
+  const where=(f.pass&&f.next!=null?"Pass before ":"")+decisionLabel(f.next,r.policy);
   return where+" · "+f.reason+(f.example?" · "+f.example:"");
 }
 function resultsBanner() {
   const {r,as,won,inputs,name,setup,v:baseline}=resultView();
-  const v=r.policy||baseline;
-  const stats=last.stats;
+  const v=r.recovery?r.recovery.sample:r.policy||baseline;
+  const stats=r.recovery||last.stats;
   const checked=!!v?.count;
   const estimate=checked?pct(v.clears/v.count):"—";
   const status=won?"Simulated clear":r.status==="unsupported"?"Unmodeled mechanic":r.status==="none"?"No clear in range":viewing?"Replay stopped":"Search incomplete";
@@ -47,7 +54,7 @@ function resultsBanner() {
     </div>
     <div class="metrics">
       <div><strong>${result}</strong><span class="av-values">${avs}</span></div>
-      <div><strong>${estimate}</strong><span>${checked?`${fmt(v.clears)} / ${fmt(v.count)} ${r.policy?"with this opening":(setup.forced?.length?"pinned":"fresh")+" trials"}`:"No winning plan to test"}</span></div>
+      <div><strong>${estimate}</strong><span>${checked?`${fmt(v.clears)} / ${fmt(v.count)} ${r.policy?"with this opening":(setup.forced?.length?"pinned":"fresh")+" trials"}`:(r.recovery?"Single-seed example":"No winning plan to test")}</span></div>
       <div><strong>${fmt(inputs.length)}</strong><span>Player inputs</span></div>
     </div>
     <div class="run-meta">
@@ -57,6 +64,7 @@ function resultsBanner() {
       <span>${fmt(stats.elapsed,0)} ms</span>`}
     </div>
     ${detail}
+    ${recoveryControls(r)}
   </div>`;
 }
 
@@ -64,7 +72,7 @@ function diagnostics(){
   const {setup,v,as,won,r}=resultView();
   const stats=last.stats, tested=!!v?.count;
   const names=setup.units.map(u=>shortName(nameOf(u)));
-  if(r.policy)return "";
+  if(r.policy||r.recovery)return "";
   const disabled=dirty?' disabled':'';
   const targeting=last.result.events.find(e=>e.action==="Soulmend Shears")?.targeting;
   const pins=tested&&as&&v.openings?.some(Number)?`<h4>First enemy hit</h4>
@@ -178,13 +186,23 @@ function findUnit(actor,units){
   return units.find(u=>shortName(nameOf(u))===shortName(actor)||
     (u.char_id==="8008"&&actor.includes("Trailblazer"))||(u.char_id==="1511"&&actor==="Aeon Aha"));
 }
+function promptHold(e){
+  return !e.input&&(e.action==="Pass"||e.action==="Hold Ultimates");
+}
+function endingLabel(held){
+  return "New ending"+(held?" · "+held+" prompt"+(held===1?"":"s")+" already passed":"");
+}
 function stepsHtml() {
   const {r,setup,wave,won}=resultView();
   const units=setup.units;
   let n=0, phase=0, html="",held=0;
   for (let idx=0; idx<r.events.length;idx++){
     const e=r.events[idx];
-    if(!e.input&&e.action==="Pass")held++;
+    if(idx===r.recovery?.startIndex){
+      html+=`<div class="new-ending" tabindex="-1">${endingLabel(allEvents?0:held)}</div>`;
+      held=0;
+    }
+    if(promptHold(e))held++;
     if(!allEvents&&!e.input)continue;
     const actor=shortName(e.actor||"Stage");
     if(e.input)n++;
@@ -221,8 +239,12 @@ function copySteps(){
     if(as&&setup.units[r.targets?.[0]])text.push(`First hit → ${nameOf(setup.units[r.targets[0]])}`);
   }
   let phase=0,n=0,held=0;
-  for(const e of r.events){
-    if(!e.input&&e.action==="Pass")held++;
+  for(const [idx,e] of r.events.entries()){
+    if(idx===r.recovery?.startIndex){
+      text.push("",endingLabel(allEvents?0:held));
+      held=0;
+    }
+    if(promptHold(e))held++;
     if(!e.input&&!allEvents)continue;
     if(phase!==e.wave){phase=e.wave;text.push("",wave+" "+phase)}
     const desc=[held&&e.input&&!allEvents?"hold "+held:"",timing(e),...(allEvents?e.stage_notes||[]:[])].filter(Boolean).join(", ");
@@ -231,6 +253,7 @@ function copySteps(){
   }
   if(viewing?.policy)text.splice(1,0,"Route "+r.policy.letter+" · "+openingName(r.policy.slot)+" · "+(r.policy.single?"fixed":"first-hit choice"));
   if(r.mismatch)text.push("Stopped at "+mismatchText(r));
+  if(viewing?.recovery)text.splice(1,0,"Replanned after "+r.recovery.kept+" player inputs on seed "+r.seed+(r.recovery.condition?" · "+r.recovery.condition:""));
   if(viewing?.damageTest)text.splice(1,0,"Damage test · "+viewing.damageTest.title);
   if(viewing?.change)text.splice(1,0,"Target test · "+changeDescription(viewing.change));
   if(viewing?.adjusted)text.splice(1,0,"Replayed with adjusted passes and the original player inputs.");
@@ -244,7 +267,7 @@ function renderResults(){
   const comparing=$("compare")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
-    ${viewing?.damageTest?damageBanner(r):viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.change?escapeText(changeDescription(viewing.change))+" · ":""}${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
+    ${viewing?.recovery?recoveryBanner(r):viewing?.damageTest?damageBanner(r):viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.change?escapeText(changeDescription(viewing.change))+" · ":""}${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
     ${floorSummary()}
     ${generatedResults()}
@@ -306,6 +329,9 @@ $("output").addEventListener("click",e=>{
   }
   if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
   if(button.dataset.seed)replay(Number(button.dataset.seed));
+  if(button.hasAttribute("data-back-stop"))backToStop();
+  if(button.hasAttribute("data-go-ending"))jumpEnding();
+  if(button.dataset.recover!==undefined)recoverRun(Number(button.dataset.recover));
   if(button.hasAttribute("data-hit-test"))testHits();
   if(button.hasAttribute("data-damage-test"))testDamage();
   if(button.dataset.roll!==undefined)showDamage(Number(button.dataset.roll),Number(button.dataset.choice));

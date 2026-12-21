@@ -20,6 +20,15 @@ Under **RNG & replay**, **Analyze 500 trials** checks the original sample. Each 
 
 The second test only adjusts passes after a command is unavailable. It can wait through an extra legal prompt or drop a missing pass. It never substitutes another skill, Ultimate or target. Both counts include an earlier kill that makes remaining commands unnecessary. This measures one policy on the same rolls. The headline keeps the original exact replay rate. Use more seeds to study rare runs and expect the sample rates to move.
 
+## Recover a stopped replay
+
+1. On the [default plan](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/), open **RNG & replay**, type **558** in **Replay seed** and choose **Replay seed**. A pass before input 15 is unavailable.
+2. Click **Continue here**. The first 14 buttons and 12 passes are locked. The solver searches from that exact battle state. On this seed, it finds a new 0 AV ending. Click **Jump to new ending** to see where to continue. Any pass already taken is marked at the divider.
+3. Use **Back to miss** and **Replan up to 3 inputs earlier** to permit a change to one of the last three buttons. The solver first tries keeping everything before the most recent button. It stops at the first recovery. Earlier alternatives are available on ordinary misses. Changing a crit, bounce or incoming hit keeps that particular intervention locked.
+4. **Back to plan** leaves the original search, configuration and trial results intact. **Share** copies the original setup. Download the result JSON to save the new ending, its seed, the previous plan and the locked decision count.
+
+A recovery is specific to the simulated future of a single seed. For natural rolls the two fixed plans are also compared on the same separate block of 500 seeds. For example, [Waveflair](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair) can recover seed 33 at 112.648 AV after six inputs. On seeds 50,637–51,136 the original cleared 228 times and the new path cleared 13 times. Use **Plan by first hit** to test a choice based only on an observable opening. A search can miss a legal recovery.
+
 ## Change one enemy hit
 
 Open **RNG & replay → Test every hit** on a winning King Pom-Pom search. Each row changes just one incoming single-target attack. Open a row to see each possible target, the original aggro odds, and the first missed input or winning AV. Choose **Miss** or **Win** to replay the change. **Adjusted** shows a second replay if changing only the passes keeps the same buttons and still wins. Choose **Back to plan** to return to that hit. **Share** copies the setup. Download the JSON to save your specific test.

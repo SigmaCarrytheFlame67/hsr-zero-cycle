@@ -137,9 +137,11 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         .ok_or("Choose a floor 12 encounter")?;
     if !matches!(
         req["op"].as_str(),
-        Some("search" | "replay" | "verify" | "diagnose")
+        Some("search" | "resume" | "replay" | "verify" | "diagnose")
     ) {
-        return Err("These floor 12 encounters support search, replay, verify or diagnose".into());
+        return Err(
+            "These floor 12 encounters support search, resume, replay, verify or diagnose".into(),
+        );
     }
     if req.get("team").is_some_and(|v| v != "nova-moc") {
         return Err("This floor 12 encounter uses the nova-moc party".into());

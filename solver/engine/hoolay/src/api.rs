@@ -135,7 +135,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     }
     let hoolay = stage.id() == Hoolay.id();
     let op = field(req, "op", "search")?;
-    if !matches!(op, "search" | "verify" | "replay" | "diagnose")
+    if !matches!(op, "search" | "resume" | "verify" | "replay" | "diagnose")
         && !(hoolay && matches!(op, "saved" | "showcase"))
     {
         return Err(format!(
@@ -218,7 +218,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     }
     let mut path = match op {
         "saved" => saved(route)?,
-        "replay" | "verify" | "diagnose" => parse_path(&req["path"])?,
+        "resume" | "replay" | "verify" | "diagnose" => parse_path(&req["path"])?,
         _ => vec![],
     };
     if op == "diagnose" {
@@ -232,12 +232,15 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     let mut exits = std::collections::BTreeMap::new();
     let mut reason = String::new();
     let mut b = match op {
-        "search" => {
-            let result = search(stage, config, seed, limits);
+        "search" | "resume" => {
+            let result = search(stage, config, seed, limits, path)?;
             expanded = result.expanded;
             starts = result.starts;
             exits = result.exits;
             path = result.node.path;
+            if path.len() > 1024 {
+                return Err("The resulting plan exceeds 1024 actions".into());
+            }
             checked_replay(&result.node.b, &path, limits)?
         }
         "showcase" => {
@@ -279,7 +282,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     let status = if b.victory {
         reason = "Both waves cleared".into();
         "clear"
-    } else if op == "search" {
+    } else if matches!(op, "search" | "resume") {
         reason = "No clear found within the search limits".into();
         if !b.stop.is_empty() {
             reason.push_str(&format!(". Best attempt ended with {}", b.stop));
