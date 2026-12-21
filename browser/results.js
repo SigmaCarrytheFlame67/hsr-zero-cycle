@@ -66,14 +66,17 @@ function diagnostics(){
   const names=setup.units.map(u=>shortName(nameOf(u)));
   if(r.policy)return "";
   const disabled=dirty?' disabled':'';
+  const targeting=last.result.events.find(e=>e.action==="Soulmend Shears")?.targeting;
   const pins=tested&&as&&v.openings?.some(Number)?`<h4>First enemy hit</h4>
+    <p class="hint">${targeting?.pinned?"The target is pinned. Odds show the unforced draw.":"Target odds come from each character’s share of the team’s aggro."} The bar shows clears among trials that hit that target.</p>
     <div class="rolls">${v.openings.map((n,i)=>{
       const success=v.by_opening[i];
       const rate=n?success/n:0;
-      return `<div><span>${escapeText(names[i]||openingName(i))}</span><meter min="0" max="1" value="${rate}" aria-label="${escapeText(names[i]||openingName(i))} conditional clear rate"></meter>
-        <b>${success} / ${n}</b><span>${n?pct(rate):"—"}</span></div>`;
+      const odds=targeting?.chances?.[i];
+      return `<div><span>${escapeText(names[i]||openingName(i))}${odds!=null?`<small>${pct(odds)} to be hit · ${fmt(targeting.weights[i])}/${fmt(targeting.total)}</small>`:""}</span><meter min="0" max="1" value="${rate}" aria-label="${escapeText(names[i]||openingName(i))} conditional clear rate"></meter>
+        <b>${fmt(success)} / ${fmt(n)}</b><span>${n?pct(rate):"—"}</span></div>`;
     }).join("")}</div>
-    <p class="hint">Rows group the trials by who took the hit. Pinning a target repeats the sample with only that draw overridden.</p>
+    <p class="hint">Test a different target on the same seeds. The simulation consumes the original draw before overriding it.</p>
     <div class="inline"><select id="pin" aria-label="First-hit test">${list({"":"Natural RNG",...Object.fromEntries(names.map((n,i)=>[i,n]))},setup.forced[0]??r.targets?.[0]??"")}</select>
       <button class="secondary" id="test-pin" type="button"${disabled}>Test hit</button></div>
     <p class="hint" id="pin-stats" aria-live="polite"></p>`:"";

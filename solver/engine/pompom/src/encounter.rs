@@ -121,29 +121,25 @@ impl Sim<'_> {
         self.opening = 2;
         self.spawn();
     }
-    fn incoming_target(&mut self) -> usize {
-        // All four Elation units have equal aggro. Consume the draw even
-        // when a pin changes it, leaving the subsequent RNG stream intact.
-        let rolled = self.rng.randbelow(4);
-        let t = self
-            .c
-            .forced
-            .get(self.hit_seq.len())
-            .copied()
-            .flatten()
-            .unwrap_or(rolled);
-        self.hit_seq.push(t);
-        t
+    fn incoming_target(&mut self) -> hsr_common::targeting::TargetRoll {
+        let pin = self.c.forced.get(self.hit_seq.len()).copied().flatten();
+        let roll = hsr_common::targeting::TargetRoll::draw(&mut self.rng, [100.; 4], false, pin);
+        self.hit_seq.push(roll.slot);
+        roll
     }
     pub(super) fn opening(&mut self) {
         if self.phase == 1 {
             self.opening = 0;
-            let t = self.incoming_target();
+            let roll = self.incoming_target();
+            let t = roll.slot;
             self.gain(t, 10.);
             self.enemy_hit(t, 3. * BOSS_ATK);
             self.stacks = 2;
             self.steam = true;
             self.log(BOSS, "Soulmend Shears", NAMES[t], false);
+            if let Some(rec) = &mut self.rec {
+                roll.annotate(&mut rec.events)
+            }
             self.resolve();
         } else {
             let first = self.opening == 2;
@@ -191,10 +187,14 @@ impl Sim<'_> {
             self.resolve();
         } else {
             self.adds[id - 1].gauge = 10000.;
-            let t = self.incoming_target();
+            let roll = self.incoming_target();
+            let t = roll.slot;
             self.gain(t, 10.);
             self.enemy_hit(t, 1500.);
             self.log(self.add_name(id), "Attack", NAMES[t], false);
+            if let Some(rec) = &mut self.rec {
+                roll.annotate(&mut rec.events)
+            }
         }
         self.mushy.end_turn(id);
         self.ink[id] = (self.ink[id] - 1).max(0);

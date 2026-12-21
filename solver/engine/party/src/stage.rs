@@ -501,23 +501,14 @@ impl State {
             self.energy(i, self.u(i).cone.hit_energy, 0.);
         }
     }
-    fn single(&mut self, t: usize, raw: f64) -> usize {
-        // The simulator consumes the natural roll even for a forced hit.
+    fn single(&mut self, t: usize, raw: f64) -> hsr_common::targeting::TargetRoll {
         let weights: [f64; 4] = std::array::from_fn(|i| {
             self.u(i).aggro * (1. + self.mods(Query::panel(i)).aggro).max(0.)
         });
-        let rolled = if weights.iter().all(|&w| w == weights[0]) {
-            self.rng.randbelow(4)
-        } else {
-            self.rng.weighted_index(&weights)
-        };
-        let slot = self
-            .cfg
-            .forced
-            .get(self.hit_index)
-            .copied()
-            .flatten()
-            .unwrap_or(rolled);
+        let flock = false;
+        let pin = self.cfg.forced.get(self.hit_index).copied().flatten();
+        let roll = hsr_common::targeting::TargetRoll::draw(&mut self.rng, weights, flock, pin);
+        let slot = roll.slot;
         self.hit_index += 1;
         self.first_hit.get_or_insert(slot);
         if self.events.is_some() {
@@ -525,12 +516,13 @@ impl State {
         }
         self.energy(slot, 10., 0.);
         self.enemy_hit(slot, t, raw);
-        slot
+        roll
     }
     pub(super) fn open_boss(&mut self) {
         if self.phase == 1 {
             self.opening = 0;
-            let slot = self.single(KING, 3. * KING_ATK);
+            let roll = self.single(KING, 3. * KING_ATK);
+            let slot = roll.slot;
             self.boss.stacks = 2;
             self.boss.steam = true;
             if self.events.is_some() {
@@ -540,6 +532,7 @@ impl State {
                     &self.label(slot as i32),
                     false,
                 );
+                roll.annotate(self.events.as_mut().unwrap());
             }
         } else {
             let first = self.opening == 1;
@@ -603,7 +596,8 @@ impl State {
     }
     pub(super) fn ranger_turn(&mut self, t: usize) {
         self.adds[t - 1].gauge = 10000.;
-        let slot = self.single(t, 1500.);
+        let roll = self.single(t, 1500.);
+        let slot = roll.slot;
         self.enemy_end(t);
         if self.events.is_some() {
             self.event(
@@ -612,6 +606,7 @@ impl State {
                 &self.label(slot as i32),
                 false,
             );
+            roll.annotate(self.events.as_mut().unwrap());
         }
     }
 }

@@ -14,6 +14,17 @@ module.exports=function checkBranches(run,db){
       const hit=observed.targets[0];
       assert.equal(slot,hit===11?4:hit??null);
       assert(!observed.events.some(e=>e.input));
+      const t=observed.events.find(e=>e.targeting)?.targeting;
+      if(slot==null){assert(!t);continue}
+      assert.equal(t.slot,slot);
+      assert.equal(t.natural,slot);
+      assert.equal(t.pinned,false);
+      assert(Math.abs(t.chances.reduce((a,b)=>a+b,0)-1)<1e-10);
+      assert.equal(t.total,t.weights.reduce((a,b)=>a+b,0));
+      assert.equal(t.chances[slot],t.weights[slot]/t.total);
+      const other=(slot+1)%4;
+      const alternate=run({...job,op:"replay",path:[],seed:1+i,forced:[other]});
+      assert.deepEqual(alternate.events.find(e=>e.targeting)?.targeting,{...t,slot:other,pinned:true});
     }
     assert.match(run({...job,op:"openings",first:1,verify:4,forced:[2]}).error,/natural targeting/);
   }

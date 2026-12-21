@@ -6,6 +6,7 @@ pub mod dreamlit;
 pub mod firewall;
 pub mod mushy;
 pub mod planars;
+pub mod targeting;
 
 const N: usize = 624;
 

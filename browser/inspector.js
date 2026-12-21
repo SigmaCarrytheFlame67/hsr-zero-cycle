@@ -49,6 +49,11 @@ function eventInspection(r,idx,units) {
   const hits=d.hits||[];
   const who=i=>units[i]?shortName(nameOf(units[i])):"Stage";
   let html="";
+  if(e.targeting){
+    const t=e.targeting;
+    const pinned=t.pinned?" · Pinned instead of "+openingName(t.natural):"";
+    html+=`<p class="hit-odds"><b>${escapeText(openingName(t.slot))}</b> · ${fmt(t.weights[t.slot])} of ${fmt(t.total)} aggro · ${pct(t.chances[t.slot])} target chance${escapeText(pinned)}</p>`;
+  }
   if(e.action==="Queue Ultimate"){
     const resolved=r.events.findIndex((after,j)=>j>idx&&after.actor===e.actor&&/Ultimate resolves/i.test(after.action));
     if(resolved>=0)html+=`<button type="button" class="jump-event" data-jump="${resolved}">View Ultimate resolution →</button>`;

@@ -527,30 +527,16 @@ impl State {
             self.wiped = true;
         }
     }
-    fn single(&mut self, raw: f64) -> usize {
-        // Forced input still consumes the corresponding natural roll.
-        let rolled = if self.sw() {
-            self.rng.randbelow(4)
-        } else if self.wave() {
-            let idx = self
-                .rng
-                .randbelow(if self.summer.robin.present { 5 } else { 4 });
-            if idx == 4 {
-                11
-            } else {
-                idx
-            }
+    fn single(&mut self, raw: f64) -> hsr_common::targeting::TargetRoll {
+        let weights = if self.sw() || self.wave() {
+            [100.; 4]
         } else {
-            let weights: [f64; 4] = std::array::from_fn(|i| self.u(i).aggro);
-            self.rng.weighted_index(&weights)
+            std::array::from_fn(|i| self.u(i).aggro)
         };
-        let slot = self
-            .cfg
-            .forced
-            .get(self.hit_index)
-            .copied()
-            .flatten()
-            .unwrap_or(rolled);
+        let flock = self.wave() && self.summer.robin.present;
+        let pin = self.cfg.forced.get(self.hit_index).copied().flatten();
+        let roll = hsr_common::targeting::TargetRoll::draw(&mut self.rng, weights, flock, pin);
+        let slot = roll.slot;
         self.hit_index += 1;
         self.first_hit.get_or_insert(slot);
         if self.events.is_some() {
@@ -562,13 +548,14 @@ impl State {
             self.energy(slot, 10., 0.);
             self.enemy_hit(slot, raw);
         }
-        slot
+        roll
     }
     pub(super) fn open_boss(&mut self) {
         self.gear.spent = 0;
         if self.phase == 1 {
             self.opening = 0;
-            let slot = self.single(3. * KING_ATK);
+            let roll = self.single(3. * KING_ATK);
+            let slot = roll.slot;
             self.boss.stacks = 2;
             self.boss.steam = true;
             if self.events.is_some() {
@@ -578,6 +565,7 @@ impl State {
                     &self.label(slot as i32),
                     false,
                 );
+                roll.annotate(self.events.as_mut().unwrap());
             }
         } else {
             let first = self.opening == 1;
@@ -646,7 +634,8 @@ impl State {
     pub(super) fn ranger_turn(&mut self, t: usize) {
         self.gear.ink[t] = self.gear.ink[t].saturating_sub(1);
         self.adds[t - 1].gauge = 10000.;
-        let slot = self.single(1500.);
+        let roll = self.single(1500.);
+        let slot = roll.slot;
         self.revel.mushy.end_turn(t);
         if self.wave() {
             self.summer_enemy_end(t);
@@ -658,6 +647,7 @@ impl State {
                 &self.label(slot as i32),
                 false,
             );
+            roll.annotate(self.events.as_mut().unwrap());
         }
     }
 }
