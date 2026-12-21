@@ -132,7 +132,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     }
     let hoolay = stage.id() == Hoolay.id();
     let op = field(req, "op", "search")?;
-    if !matches!(op, "search" | "verify" | "replay")
+    if !matches!(op, "search" | "verify" | "replay" | "diagnose")
         && !(hoolay && matches!(op, "saved" | "showcase"))
     {
         return Err(format!(
@@ -161,7 +161,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     let seed = number(req, "seed", initial, 0, MAX_SEED)?;
     let first = number(req, "first", 1001, 0, MAX_SEED)?;
     let count = number(req, "verify", 0, 0, 10000)?;
-    if op == "verify" && count == 0 {
+    if matches!(op, "verify" | "diagnose") && count == 0 {
         return Err("Choose 1–10000 verification trials".into());
     }
     if first + count > MAX_SEED + 1 {
@@ -213,9 +213,12 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     }
     let mut path = match op {
         "saved" => saved(route)?,
-        "replay" | "verify" => parse_path(&req["path"])?,
+        "replay" | "verify" | "diagnose" => parse_path(&req["path"])?,
         _ => vec![],
     };
+    if op == "diagnose" {
+        return Ok(diagnose(stage, config, &path, first, count));
+    }
     if op == "verify" {
         return Ok(json!({"verification":verify(stage,config,&path,first,count)}));
     }

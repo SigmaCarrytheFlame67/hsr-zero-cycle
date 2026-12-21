@@ -116,7 +116,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         None => "search",
         Some(v) => v.as_str().ok_or("Invalid operation")?,
     };
-    if !matches!(op, "search" | "replay" | "verify") {
+    if !matches!(op, "search" | "replay" | "verify" | "diagnose") {
         return Err("Unknown team operation".into());
     }
     let width: usize = parse(req, "width", 48)?;
@@ -126,7 +126,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     let first: u64 = parse(req, "first", (seed + 1) % (MAX_SEED + 1))?;
     let count: u64 = parse(req, "verify", 0)?;
     if count > 10000
-        || op == "verify" && count == 0
+        || matches!(op, "verify" | "diagnose") && count == 0
         || first > MAX_SEED
         || first + count > MAX_SEED + 1
     {
@@ -153,6 +153,9 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         }
         path
     };
+    if op == "diagnose" {
+        return Ok(diagnose(cfg, &path, first, count));
+    }
     let mut wins = Vec::new();
     let mut openings = [0u64; 4];
     let mut by_opening = [0u64; 4];
@@ -269,6 +272,78 @@ fn replay(cfg: Rc<Config>, seed: u64, path: &[RawAct], record: bool) -> (State, 
         n += 1;
     }
     (s, n)
+}
+
+fn diagnose(cfg: Rc<Config>, path: &[RawAct], first: u64, count: u64) -> Value {
+    use hsr_common::audit::{realign, study, Miss};
+    let wait = ("wait".to_string(), -1, -1);
+    study(
+        path,
+        &wait,
+        first,
+        count,
+        |seed| {
+            let (mut s, used) = replay(cfg.clone(), seed, path, false);
+            if s.cleared {
+                return None;
+            }
+            let mut example = String::new();
+            let reason = if s.wiped {
+                "An ally fell"
+            } else if s.timed_out {
+                "AV limit reached"
+            } else if s.halted {
+                "Action limit reached"
+            } else if let Some((kind, slot, _)) = path.get(used) {
+                let i = *slot as usize;
+                if kind == "wait" {
+                    "No pass prompt"
+                } else if kind == "ult" && i < 4 && !s.ult_ready(i) {
+                    let u = s.u(i);
+                    if s.sw() && i == SW || s.wave() && i == AHA || u.max_energy <= 0. {
+                        "Ultimate unavailable"
+                    } else {
+                        example = format!(
+                            "{} had {:.3} / {:.0} Energy.",
+                            u.name, s.energy[i], u.max_energy
+                        );
+                        "Energy short"
+                    }
+                } else if s.legal().contains(&WAIT) {
+                    "An Ultimate prompt was open"
+                } else if kind == "skill" && s.sp == 0 {
+                    "No Skill Points"
+                } else {
+                    "Input or target unavailable"
+                }
+            } else {
+                "The rotation ended"
+            };
+            let recovered = if s.done() || used >= path.len() {
+                None
+            } else {
+                let actual = realign(path, used, &wait, |m| {
+                    if s.done() {
+                        return false;
+                    }
+                    let Some(action) = match_action(&s.legal(), m) else {
+                        return false;
+                    };
+                    s.step(action);
+                    s.settle();
+                    true
+                });
+                s.cleared.then_some(actual)
+            };
+            Some(Miss {
+                used,
+                reason,
+                example,
+                recovered,
+            })
+        },
+        |xs| json!(xs),
+    )
 }
 
 struct ResultPath {

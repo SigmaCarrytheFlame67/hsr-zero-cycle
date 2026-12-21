@@ -67,7 +67,7 @@ function diagnostics(){
     ${v.clears?`<div class="sample-seeds">Replay a win ${v.wins.slice(0,6).map(seed=>`<button type="button" class="seed" data-seed="${seed}"${disabled}>${seed}</button>`).join("")}</div>`:""}`:"";
   return `<details id="rng" class="panel inspect">
     <summary>${icon("bars")}<b>RNG &amp; replay</b>
-      <span>${tested?fmt(v.clears)+" fresh clear"+(v.clears===1?"":"s"):fmt(stats.checked)+" searches"}</span>
+      <span>${tested?fmt(v.clears)+(setup.forced?.length?" pinned clear":" fresh clear")+(v.clears===1?"":"s"):fmt(stats.checked)+" searches"}</span>
       ${icon("chevron")}</summary>
     <div class="inner">
       <p>Planned from scratch on ${fmt(stats.checked)} ${stats.checked===1?"attempt":"attempts"} starting at seed ${stats.first}. ${stats.tuning?`Winning candidates were ranked on a separate ${stats.tuning}-seed sample.`:""}
@@ -76,6 +76,7 @@ function diagnostics(){
       <form id="replay-form" class="inline"><input id="replay-seed" required aria-label="Replay seed" type="number" min="0" max="2147483647" step="1" value="${r.seed}">
         <button class="secondary"${disabled}>Replay seed</button></form>
       ${pins}
+      ${tested?auditControls():""}
       <p class="hint">${tested?"Rates describe this modeled path and sample. ":""}Timings, targeting and damage may differ in game.</p>
     </div></details>`;
 }
@@ -107,7 +108,7 @@ function detailFor(e,units) {
   ].filter(([,v])=>typeof v==="number");
   const numbers=resources.map(([k,v])=>`<span>${k} <b>${fmt(v,2)}</b></span>`).join("");
   const ult=e.ultimate;
-  const tags=[];
+  const tags=Array.isArray(e.stage_notes)?e.stage_notes.slice():[];
   if(ult)tags.push(`Evanescia · ${fmt(ult.held,2)} CB held · ${ult.effective} effective · ${ult.boost}× · ${ult.bounces} bounces`);
   if(e.refund)tags.push(`Overflow refund +${fmt(e.refund,2)} Energy`);
   if(e.break)tags.push("Weakness Break");
@@ -165,7 +166,7 @@ function copySteps(){
     setup.units.map(u=>`${shortName(nameOf(u))} E${u.eidolon}S${u.superimposition} (${fmt(u.spd,3)})`).join(" / ")];
   if(as){
     text.push(`${setup.buff} · initiate with ${nameOf(setup.units[setup.tech_starter])} · techniques ${setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", ")||"none"}`);
-    if(r.targets?.length)text.push(`First hit → ${nameOf(setup.units[r.targets[0]])}`);
+    if(setup.units[r.targets?.[0]])text.push(`First hit → ${nameOf(setup.units[r.targets[0]])}`);
   }
   let phase=0,n=0,held=0;
   for(const e of r.events){
@@ -176,6 +177,7 @@ function copySteps(){
     if(e.input)held=0;
     text.push(`${e.input?++n+".":"·"} [${fmt(e.av,3)} AV] ${e.actor} ${e.action}${e.target?" → "+e.target:""}${desc?" ("+desc+")":""}`);
   }
+  if(viewing?.adjusted)text.splice(1,0,"Replayed with adjusted passes and the original player inputs.");
   copyText(text.join("\n"),"Rotation copied");
 }
 
@@ -184,7 +186,7 @@ function renderResults(){
   const inspecting=$("rng")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
-    ${viewing?`<div class="replay-banner">Replaying seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
+    ${viewing?`<div class="replay-banner">${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
     ${generatedResults()}
     ${diagnostics()}
@@ -225,4 +227,6 @@ $("output").addEventListener("click",e=>{
   if(!button)return;
   if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
   if(button.dataset.seed)replay(Number(button.dataset.seed));
+  if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);
+  if(button.dataset.audit)runAudit(button.dataset.audit==="more");
 });

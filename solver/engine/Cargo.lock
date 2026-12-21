@@ -59,6 +59,9 @@ dependencies = [
 [[package]]
 name = "hsr_common"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "hsr_engine"

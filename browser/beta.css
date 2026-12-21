@@ -411,3 +411,20 @@ dialog .hint{margin:16px 0 0}
  .gear-unit summary small{font-size:.72rem}
  .gear-unit .portrait{display:none}
 }
+
+/* Paired replays and the first disagreement for each simulated attempt. */
+.audit-actions,.audit-count{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.audit-count{justify-content:space-between;margin:4px 0}
+.audit-count b{color:var(--mint)}
+.analysis{border-top:1px solid var(--line);margin-top:14px;padding-bottom:4px}
+.audit-data{padding-top:10px;font-size:.87rem}
+.failure{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 18px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.failure small{display:block;overflow-wrap:anywhere}
+.failure>span:nth-child(2){text-align:right}
+.failure .why{grid-column:1/-1}
+.inspect .more-misses summary{padding:9px 0;color:var(--lav);font-size:.86rem;min-height:0}
+@media(max-width:510px){
+  .failure{gap:4px 10px}
+  .audit-count span:first-child{width:100%;color:var(--muted)}
+  .audit-actions .secondary{flex:1 1 120px;font-size:.8rem;padding:2px 6px}
+}

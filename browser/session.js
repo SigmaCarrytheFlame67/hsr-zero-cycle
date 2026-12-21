@@ -12,6 +12,7 @@ function toast(message) {
 }
 function switchBusy(on, message="") {
   busy=on;
+  if(!on && dirty && last && !message)message=staleCopy;
   $("controls").disabled=on||!config;
   $("run").disabled=on||!config;
   $("reset").disabled=on||!config;
@@ -21,6 +22,7 @@ function switchBusy(on, message="") {
   $("activity").hidden=!message;
   $("activity").textContent=message;
   $("output").inert=on;
+  if(!on&&dirty&&last)disableOldActions();
   $("results").setAttribute("aria-busy",String(on));
   if(on){
     $("progress").removeAttribute("value");
@@ -67,24 +69,27 @@ function search(scroll=true) {
     last={...data,config:copy};
     viewing=null;allEvents=false;dirty=false;
     $("results").classList.remove("dirty");
+    $("activity").hidden=true;
     renderResults();
   });
 }
 
-function replay(seed) {
-  if(busy||!last)return;
+function replay(seed,adjusted=false) {
+  if(busy||!last||dirty)return;
   if(!Number.isInteger(seed)||seed<0||seed>2147483647){toast("Choose an integer seed between 0 and 2147483647.");return}
-  if(seed===last.job.seed){
+  if(!adjusted&&seed===last.job.seed){
     viewing=null;renderResults();return;
   }
-  send({task:"replay",job:last.job,path:last.result.path,seed},"Replaying the same inputs…",result=>{
-    viewing=result;renderResults();
+  const path=adjusted?last.audit?.examples.find(e=>e.seed===seed)?.path:last.result.path;
+  if(!path)return;
+  send({task:"replay",job:last.job,path,seed},"Replaying the same inputs…",result=>{
+    viewing={...result,adjusted};renderResults();
     $("results").scrollIntoView({block:"start"});
   });
 }
 
 function testPin(i) {
-  if(!last||busy)return;
+  if(!last||busy||dirty)return;
   const forced=i===null?[]:[i];
   const job={...last.job,forced};
   const v=last.result.verification;

@@ -110,8 +110,11 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         .get("stage")
         .and_then(Value::as_str)
         .ok_or("Choose a floor 12 encounter")?;
-    if !matches!(req["op"].as_str(), Some("search" | "replay" | "verify")) {
-        return Err("These floor 12 encounters support search, replay or verify".into());
+    if !matches!(
+        req["op"].as_str(),
+        Some("search" | "replay" | "verify" | "diagnose")
+    ) {
+        return Err("These floor 12 encounters support search, replay, verify or diagnose".into());
     }
     if req.get("team").is_some_and(|v| v != "nova-moc") {
         return Err("This floor 12 encounter uses the nova-moc party".into());
@@ -141,7 +144,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         obj.remove("nemesis");
     }
     let mut response = run_stage(&settings, stage)?;
-    if req["op"] != "verify" {
+    if req["op"] != "verify" && req["op"] != "diagnose" {
         let boss_hp = if boss.id == YABULI.id {
             vec![boss.hp, boss.hp * skill(503401005).p[5]]
         } else {

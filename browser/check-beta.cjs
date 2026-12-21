@@ -29,6 +29,17 @@ for(const u of [...Object.values(db.presets).flat(),...db.moc.card]){
   assert(db.names[u.char_id] && db.cones[u.cone_id]);
   assert(fs.statSync(join(root,"icons",u.char_id+".png")).size>1024);
 }
+function audit(job,result,first,count) {
+  const path=result.path;
+  const d=plan({task:"diagnose",job,path,first,count});
+  const v=plan({task:"verify",job,path,first,count});
+  assert.deepEqual(d.exact,v.wins);
+  for(const x of d.examples){
+    assert.equal(plan({task:"replay",job,path:x.path,seed:x.seed}).status,"clear");
+    assert.equal(plan({task:"replay",job,path,seed:x.seed}).status,"stopped");
+  }
+  return d;
+}
 const eva={stage:"pompom",team:"evanescia",buff:"banana",max_av:0,width:48,
   units:db.presets.evanescia,tech_starter:0,use_tech:[true,true,true,true]};
 const baseline=plan({task:"plan",job:{...eva,path:[["wait",-1,-1]]},first:1,attempts:32,trials:500});
@@ -45,6 +56,25 @@ assert.equal(baseline.stats.checked,21);
 assert.equal(baseline.stats.expanded,31666);
 const testPin=plan({task:"verify",job:{...eva,forced:[1]},path:a.path,first:33,count:500});
 assert.equal(testPin.clears,33);
+const original=audit(eva,a,33,500);
+assert.equal(original.extra.length,0);
+assert.equal(original.failures[0].reason,"Energy short");
+assert.equal(original.failures[0].count,221);
+assert.equal(original.failures[0].next,4);
+assert.equal(original.failures[0].seed,35);
+assert.match(original.failures[0].example,/170\.886/);
+assert.equal(audit({...eva,forced:[1]},a,33,500).extra.length,6);
+const large=audit(eva,a,533,10000);
+assert.equal(large.exact.length,113);
+assert.equal(large.extra.length,34);
+assert.equal(large.examples[0].seed,558);
+assert.equal(large.examples[0].path.length,33);
+const commands=path=>path.filter(m=>m[0]!=="wait");
+for(const seed of large.extra) {
+  const [retry]=audit(eva,a,seed,1).examples;
+  assert.deepEqual(commands(retry.path),commands(a.path));
+}
+console.log("Next 10,000 seeds · 113 exact clears + 34 with different prompts and the same buttons");
 for(const seed of a.verification.wins) {
   const replay=plan({task:"replay",job:eva,path:a.path,seed});
   assert.equal(replay.status,"clear");
@@ -85,6 +115,7 @@ function checkJob(job,attempts,mustClear){
     assert.equal(replay.status,"clear");
     assert.equal(result.verification.first,1+attempts+128);
     assert.equal(result.verification.count,job.stage==="pompom"?500:2000);
+    audit(job,result,result.verification.first,result.verification.count);
     if(job.stage==="pompom")assert(result.av<=job.max_av);
     else assert(result.waves.length===2&&result.waves.every(n=>n<150));
   }else{

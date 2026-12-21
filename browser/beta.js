@@ -127,15 +127,21 @@ function renderForm() {
 function setPreset(stage,team,gear,run=true) {
   if(busy) stop(false);
   config=defaults(stage,team,gear);
+  if(last)changed();
   renderForm();
   if(run) search(false);
 }
 
+const staleCopy="Setup changed. Run search to update the previous result.";
+function disableOldActions(){
+  for(const b of $("output").querySelectorAll("button:not([data-display]):not(#copy-steps):not(#download), input, select")) b.disabled=true;
+}
 function changed() {
   dirty=true;
+  disableOldActions();
   $("results").classList.add("dirty");
   $("activity").hidden=false;
-  $("activity").textContent="Setup changed. Run search to update the previous result.";
+  $("activity").textContent=last?staleCopy:"Run search to test the current setup.";
   $("error").hidden=true;
 }
 function changeSetting(e) {

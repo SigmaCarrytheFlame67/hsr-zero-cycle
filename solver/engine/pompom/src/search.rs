@@ -329,9 +329,28 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     let op = req["op"].as_str().unwrap_or("search");
     let seed = number(req, "seed", 1, 0, i32::MAX as usize)?;
     let first = number(req, "first", 1001, 0, i32::MAX as usize)?;
-    let count = number(req, "verify", 0, usize::from(op == "verify"), 10000)?;
+    let count = number(
+        req,
+        "verify",
+        0,
+        usize::from(matches!(op, "verify" | "diagnose")),
+        10000,
+    )?;
+    if first + count > i32::MAX as usize + 1 {
+        return Err("Verification range exceeds the seed limit".into());
+    }
     let trace = read(req, "trace", false)?;
     let Plan { path, found, stats } = match op {
+        "diagnose" => {
+            let path = parse_path(req)?;
+            return Ok(audit::diagnose(
+                &path,
+                first,
+                count,
+                |seed| replay(&c, seed, &path, false, false),
+                |s| s.won(),
+            ));
+        }
         "verify" => return Ok(json!({"verification":verify(&c,&parse_path(req)?,first,count)})),
         "search" => {
             let width = number(req, "width", 48, 1, 256)?;
@@ -343,7 +362,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
             found: false,
             stats: Stats::default(),
         },
-        _ => return Err("Select search, replay or verify".into()),
+        _ => return Err("Select search, replay, verify or diagnose".into()),
     };
     let (mut s, used) = replay(&c, seed as u64, &path, true, trace);
     if found && (!s.won() || used != path.len()) {

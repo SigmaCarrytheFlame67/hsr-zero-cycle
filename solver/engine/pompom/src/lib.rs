@@ -5,6 +5,7 @@ use hsr_common::PyRng;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 mod actions;
+mod audit;
 mod combat;
 mod config;
 mod encounter;

@@ -90,6 +90,93 @@ pub(super) fn checked_replay(
     }
     Ok(b)
 }
+pub(super) fn diagnose(
+    stage: &'static dyn Stage,
+    config: Config,
+    path: &[Action],
+    first: u64,
+    count: u64,
+) -> Value {
+    use hsr_common::audit::{realign, study, Miss};
+    study(
+        path,
+        &WAIT,
+        first,
+        count,
+        |seed| {
+            let mut b = Battle::new(stage, config, seed, false);
+            let mut used = 0;
+            for &m in path {
+                if !b.stop.is_empty()
+                    || b.wave == 2 && b.stage.foes_finished(&b)
+                    || !b.legal().contains(&m)
+                {
+                    break;
+                }
+                b.step(m);
+                used += 1;
+            }
+            if b.stop.is_empty() && b.wave == 2 && b.stage.foes_finished(&b) {
+                b.step(WAIT)
+            }
+            if b.victory {
+                return None;
+            }
+            let mut example = String::new();
+            let reason = if !b.stop.is_empty() {
+                example = b.stop.clone();
+                "Encounter ended"
+            } else if let Some(&Action(kind, actor, _)) = path.get(used) {
+                let i = actor as usize;
+                if b.mem.prompt {
+                    "Mem needed a target"
+                } else if kind == Wait {
+                    "No pass prompt"
+                } else if kind == Ult && i < 4 && b.energy[i] + 1e-6 < config.units[i].cap {
+                    example = format!(
+                        "Slot {} had {:.3} / {:.0} Energy.",
+                        i + 1,
+                        b.energy[i],
+                        config.units[i].cap
+                    );
+                    "Energy short"
+                } else if kind == Skill && b.sp == 0 {
+                    "No Skill Points"
+                } else if b.change_bar || b.stage.foes_finished(&b) {
+                    "Stage change pending"
+                } else if b.legal().contains(&WAIT) {
+                    "An extra prompt was open"
+                } else {
+                    "Input or target unavailable"
+                }
+            } else {
+                "The rotation ended"
+            };
+            let recovered = if !b.stop.is_empty() || used >= path.len() {
+                None
+            } else {
+                let actual = realign(path, used, &WAIT, |&m| {
+                    if !b.stop.is_empty() || !b.legal().contains(&m) {
+                        return false;
+                    }
+                    b.step(m);
+                    true
+                });
+                if b.stop.is_empty() && b.wave == 2 && b.stage.foes_finished(&b) {
+                    b.step(WAIT)
+                }
+                b.victory.then_some(actual)
+            };
+            Some(Miss {
+                used,
+                reason,
+                example,
+                recovered,
+            })
+        },
+        |xs| json!(xs),
+    )
+}
 pub(super) fn verify(
     stage: &'static dyn Stage,
     config: Config,

@@ -31,6 +31,31 @@ function createPlanner(engine, notify = () => {}) {
     return sample;
   }
 
+  function diagnose({job,path,first,count}) {
+    integer(first, "First replay seed", 0, 2147483647);
+    integer(count, "Diagnostic trials", 1, 10000);
+    integer(first+count-1, "Last replay seed", 0, 2147483647);
+    const {audit} = invoke({...job,op:"diagnose",path,first,verify:count});
+    if (audit.count!==count || audit.first!==first ||
+        audit.exact.length+audit.failures.reduce((n,row)=>n+row.count,0)!==count ||
+        audit.extra.length!==audit.failures.reduce((n,row)=>n+row.recovered,0) ||
+        new Set([...audit.exact,...audit.extra]).size!==audit.exact.length+audit.extra.length) {
+      throw new Error("Diagnostic totals do not match the replay sample.");
+    }
+    // Keep the player's buttons and targets identical up to a possible earlier victory.
+    // No new search takes place. Replay each adjusted example from a fresh battle.
+    const desired = path.filter(m=>m[0]!=="wait");
+    for (const example of audit.examples) {
+      const actual = example.path.filter(m=>m[0]!=="wait");
+      if (JSON.stringify(desired.slice(0,actual.length))!==JSON.stringify(actual) ||
+          !audit.extra.includes(example.seed) ||
+          invoke({...job, op:"replay", path:example.path, seed:example.seed, verify:0}).status!=="clear") {
+        throw new Error("An adjusted replay did not reproduce the planned inputs.");
+      }
+    }
+    return audit;
+  }
+
   function compareMiss(a, b) {
     const wave = x => x.phase || x.waves?.length || 1;
     if (wave(a) !== wave(b)) return wave(b) - wave(a);
@@ -108,6 +133,7 @@ function createPlanner(engine, notify = () => {}) {
     switch(task) {
       case "preview": return explore(data.job, {...data.gear, mode:"target", compare_eagle:false})[0];
       case "plan": return plan(data);
+      case "diagnose": return diagnose(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, true);
       case "replay": return invoke({...data.job, op:"replay", path:data.path, seed:data.seed, verify:0});
       default: throw new Error("Unknown worker request.");

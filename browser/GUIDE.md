@@ -12,6 +12,14 @@ The page starts a search when you open it. **Inputs** shows the buttons to press
 4. Choose Yao Guang and **Test hit**. With the first target forced across all 500 trials, the route clears 33 times. Other rolls still vary. These two measurements use different samples. Neither proves that no other opening can ever work.
 5. Click a winning seed to inspect its replay. Try a losing seed to see where an input became unavailable. **Back to plan** restores the planning seed.
 
+## Find the first failed input
+
+Under **RNG & replay**, **Analyze 500 trials** checks the original sample. Each failed replay appears once at its first mismatch. A row names the next player input and gives an example seed. In the default 500 trials, 221 failed at input 4. Seed 35 had 170.886 of Yao Guang’s required 180 Energy. Another 142 found an extra Ultimate prompt before input 3. Click the seed to see the exact replay.
+
+**Test next 10,000** starts after the original sample. The default plan clears 113 of seeds 533–10,532 using its exact prompts. The second count includes 34 additional wins. Each kept the original 18 player buttons and targets while skipping an unavailable pass. On seed 558, Evanescia already has to act before input 15. Open the adjusted replay to see its actual timeline.
+
+The second test only adjusts passes after a command is unavailable. It can wait through an extra legal prompt or drop a missing pass. It never substitutes another skill, Ultimate or target. Both counts include an earlier kill that makes remaining commands unnecessary. This measures one policy on the same rolls. The headline keeps the original exact replay rate. Use more seeds to study rare runs and expect the sample rates to move.
+
 ## Choose the fight
 
 | Control | Effect |

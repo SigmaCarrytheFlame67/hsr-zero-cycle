@@ -1,6 +1,7 @@
 //! Deterministic game simulation streams compatible with CPython's random.Random.
 //! A search branch only needs its own cursor until the next 624-word refresh.
 use std::sync::Arc;
+pub mod audit;
 
 const N: usize = 624;
 

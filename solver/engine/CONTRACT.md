@@ -28,6 +28,12 @@ The host supplies one planning seed per call. It can call the engine with anothe
 - `op` replay takes `path` from a prior run. Hoolay also accepts `op` saved and `route` (186, 1, 16, 28, 181) or `op` showcase for explicit playback. Never use saved inputs in search.
 - `op` verify takes `path`, `first` (first verification seed), `verify` (number of seeds, 1–10000). Return just `{"verification":{"first":33,"count":500,"wins":[...], "clears":13}}`, with all winning seeds and no combat log. No new planning. Count a win only when the requested objective holds.
 
+## Replay audit
+
+Send `op:"diagnose"` with the same `path`, `first`, `verify` and build as verification. The engine returns `audit.exact` for original wins, `audit.extra` for additional wins and up to six `examples` of recovered paths. `failures` groups every original miss by the first blocked decision, reason and next player input. Decisions include passes. Visible input numbers exclude them.
+
+The [alignment rule](common/src/audit.rs) sees the current legal actions only. If the requested command is absent, it skips a missing wait or makes a legal wait until the original input can be used. It stops on a mandatory mismatch. No alternative attack or target is allowed. The planner independently replays each example from its seed and checks its non-wait commands against the original prefix. The exact count remains the search metric.
+
 ## Equipment
 
 The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For King Pom-Pom, `variants` takes four `units` and the `gear` controls from the planner. It returns a pool of unit panels and their individual pieces, plus a list of four-index combinations. The planner searches with the actual generated panels and returns the selected builds. Imported fixed panels do not prove that such pieces exist.
