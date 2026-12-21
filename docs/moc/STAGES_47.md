@@ -39,7 +39,7 @@ Use Himeko Nova, Welt, Remembrance Trailblazer and Tingyun in that order. Choose
 | Stage key | Eidolons in team order | Search seed | First / second wave AV | Fresh clears |
 | --- | --- | ---: | --- | ---: |
 | `hoolay` | 0 / 4 / 6 / 6 | 71 | 147.688 / 149.847 | 5/1,000 |
-| `swarm-nightmare` | 2 / 4 / 6 / 6 | 5 | 147.688 / 149.847 | 174/1,000 |
+| `swarm-nightmare` | 2 / 4 / 6 / 6 | 5 | 147.688 / 149.847 | 182/1,000 |
 | `lance-of-fury` | 4 / 4 / 6 / 6 | 43 | 147.688 / 149.847 | 105/1,000 |
 | `yabuli` | 6 / 6 / 6 / 6 | 1 | 147.688 / 150.000, incomplete | 0/1,000 |
 
@@ -95,7 +95,10 @@ The five historical Nova plans still replay at their original seeds. In 50,000 a
 
 [Stage code](../../solver/engine/stages/src/swarm.rs) · [Boss decisions][swarm-ai] · [Boss abilities][swarm] · [Sting abilities][stings] · [Enemy reference](https://hsr.fortoffans.com/monsters/3024030)
 
-- The first wave models Rebel’s sweeps, Aha interruption and Dark Sun Gryphon’s Archers. An Archer death takes 12% of the Gryphon’s max HP. Later party Corrosion from Carol of Heat Death is unsupported.
+- The first wave models Rebel’s sweeps, Aha interruption and Dark Sun Gryphon’s Archers. An Archer death takes 12% of the Gryphon’s max HP. Rebel’s SPD buff can move the third Gryphon action to about 148.263 AV.
+- [Blacklight Emission][dark-apply] and [the Archer’s insert][dark-arrow] attach the same [Corrosion controller][dark-rally]. It stores 50% of actual HP lost, including later hits while attached. Each [distinct target struck][dark-heal] restores 20% of the remaining amount. A full recovery grants [50% DMG for one attack][dark-boost]. Check [the battle tutorial][dark-tutorial] for the multi-target rule.
+- [Carol of Heat Death][dark-carol] has four Wind packets in a 55/15/15/15 split. At zero outstanding Corrosion the model aggregates those hits at 450% ATK and 10 Energy per character. The first hit alone has a flat term when Corrosion remains. The model stops there until its split multiplier is known. Summoned allies at Carol also remain unsupported. A recording with visible HP and two different amounts of Corrosion would help test the first hit.
+- Party Corrosion uses the four character HP bars. It follows their HP thresholds across waves, independently of the boss’s own Corrosion. Healing and the one-attack bonus use attack boundaries. Timing of simultaneous healing, max HP changes and the exact wave boundary still need video checks.
 - Gene Duplication summons four Juvenile Stings with initial gauge ratios 0.75, 1, 1.25 and 1.5. The boss gains 50% SPD. Event 20029 selects [Nemesis][nemesis]. The chosen ally and their memosprite advance and gain 200% Break Effect. During duplication the [CRIT restriction][crit] applies to the Stings only. Only Nemesis and their memosprite can crit them. Their Wingflaps target Nemesis. Mortal Instinct starts at one and reaching five advances the boss.
 - Each Sting death causes Wind damage and stacks 10% vulnerability for three turns. The last death ends Gene Duplication, Breaks the boss, delays it and adds 50% vulnerability. Corrosion stores up to 1% max HP per attack and 15% overall. The heal consumes up to 10%. Explosion scaling, the order of simultaneous deaths, Wind Shear duration and the Corrosion cap per attack need video checks.
 
@@ -148,6 +151,13 @@ python tools/hoolay_parity.py --wasm browser/dist/engine.wasm
 [swarm]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W3_Sam_01_Ability.json
 [swarm-ai]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAI/Monster_W3_Sam_01_AI.json
 [stings]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_SW_Minion01_00_Ability.json
+[dark-apply]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Griffin_01_Ability.json#L315-L396
+[dark-arrow]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Griffin_01_Ability.json#L2462-L2513
+[dark-rally]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_AML_Minion02_01_Ability.json#L1101-L1339
+[dark-heal]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_AML_Minion02_01_Ability.json#L2290-L2558
+[dark-boost]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_AML_Minion02_01_Ability.json#L2623-L2755
+[dark-carol]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Griffin_01_Ability.json#L1931-L2246
+[dark-tutorial]: https://hsr.gachabase.net/tutorials/battle/2234/corrosion/release/4.3.0/15245519?lang=en
 [praetor]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Claymore_00_Ability.json
 [offspring]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W5_Eater_00_Ability.json
 [giver]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W4_Hearse_00_Ability.json

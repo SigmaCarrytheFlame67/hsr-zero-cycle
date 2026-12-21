@@ -332,6 +332,13 @@ fn unsupported_transition_is_identified_separately_from_deadline() {
     req["seed"] = json!(117);
     req["width"] = json!(1);
     let result = dispatch(&req).unwrap();
+    assert_eq!(result["status"], "incomplete");
+    assert_eq!(result["av"], 150.);
+
+    let mut req = request("swarm-nightmare", ["1015", "1509", "1213", "1217"]);
+    req["seed"] = json!(226);
+    req["width"] = json!(1);
+    let result = dispatch(&req).unwrap();
     assert_eq!(result["status"], "unsupported");
     assert!(result["reason"].as_str().unwrap().contains("Corrosion"));
     assert!(result["remaining"].as_f64().unwrap() > 0.);

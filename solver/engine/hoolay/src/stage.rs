@@ -111,7 +111,7 @@ impl Enemy {
     pub fn dead(&self) -> bool {
         self.hp <= 0.
     }
-    pub(crate) fn imprisoned(&self) -> bool {
+    pub fn imprisoned(&self) -> bool {
         self.party_confined || self.debuffs[crate::services::IMPRISON] != 0
     }
     pub fn broken(&self) -> bool {

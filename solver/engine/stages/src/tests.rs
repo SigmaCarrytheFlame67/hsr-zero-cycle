@@ -79,6 +79,51 @@ fn dark_sun_archer_is_a_servant_with_a_death_trigger() {
 }
 
 #[test]
+fn blacklight_stores_half_real_loss_and_recovers_per_distinct_target() {
+    let stage = &SWARMS[0];
+    let mut b = fixture(stage, 1);
+    let before = b.ally_hp;
+    stage.enemy_turn(&mut b, 1);
+    let after = b.ally_hp;
+    let loss = before[H] - after[H];
+    assert!(loss > 0.);
+    stage.after_attack(&mut b, H, &[0, 1, 0, 1], "skill");
+    close(b.ally_hp[H], after[H] + loss * 0.5 * 0.2 * 2.);
+    close(b.ally_hp[T], after[T]);
+    close(stage.ally_dmg_bonus(&b, H), 0.);
+    b.ally_hp[H] = before[H];
+    close(stage.ally_dmg_bonus(&b, H), 0.5);
+    stage.after_attack(&mut b, H, &[0], "basic");
+    close(stage.ally_dmg_bonus(&b, H), 0.);
+}
+
+#[test]
+fn carol_with_fully_recovered_party_deals_one_attack_and_ten_energy() {
+    let stage = &SWARMS[0];
+    let mut b = fixture(stage, 1);
+    let before = b.ally_hp;
+    stage.enemy_turn(&mut b, 1);
+    let archer = first(&b, ARCHER.id).unwrap();
+    b.direct_damage(archer, ARCHER.hp, -1);
+    b.settle_kills();
+    let loss = before[H] - b.ally_hp[H];
+    stage.enemy_turn(&mut b, 1);
+    assert_eq!(b.enemies[1].flag, 5);
+    let mut corroded = b.clone();
+    stage.enemy_turn(&mut corroded, 1);
+    assert!(corroded.stop.contains("Corrosion"));
+
+    b.ally_hp = before;
+    b.energy.fill(0.);
+    stage.enemy_turn(&mut b, 1);
+    assert!(b.stop.is_empty(), "{}", b.stop);
+    assert_eq!(b.enemies[1].flag, 1);
+    close(before[H] - b.ally_hp[H], loss * 4.5 / 3.);
+    assert!(b.energy[H] >= 10. && b.energy[H] < 15.);
+    close(stage.ally_dmg_bonus(&b, H), 0.5);
+}
+
+#[test]
 fn nemesis_changes_crit_eligibility_advance_and_break_effect() {
     for who in 0..4 {
         let stage = &SWARMS[who];

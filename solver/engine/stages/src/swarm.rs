@@ -20,6 +20,11 @@ const VULN_STACKS: usize = 1;
 const VULN_TURNS: usize = 2;
 const HASTE_TURNS: usize = 3;
 
+// Party Corrosion is separate from the boss's own HP storage. Each
+// RallyHP_V2 threshold is the HP a character must reach to fully recover.
+const RALLY: usize = 8; // four slots
+const STRONG: usize = 12; // next attack after recovery
+
 impl Stage for Swarm {
     fn id(&self) -> u32 {
         30127121
@@ -48,7 +53,11 @@ impl Stage for Swarm {
     }
 
     fn wave_start(&self, b: &mut Battle) {
-        b.custom.fill(0.);
+        if b.wave == 1 {
+            b.custom.fill(0.);
+        } else {
+            b.custom[..RALLY].fill(0.);
+        }
     }
 
     fn on_aha(&self, b: &mut Battle) {
@@ -74,7 +83,10 @@ impl Stage for Swarm {
     fn enemy_turn(&self, b: &mut Battle, i: usize) {
         let id = b.enemies[i].data.id;
         if id == REBEL.id {
+            let hp = b.ally_hp;
             b.rocking_rebel(i);
+            // An already attached controller listens to later hits too.
+            rally_hit(b, hp, false);
         } else if id == DARK.id {
             dark_gryphon(b, i);
         } else if id == SWARM.id {
@@ -123,7 +135,18 @@ impl Stage for Swarm {
         damage
     }
 
-    fn after_attack(&self, b: &mut Battle, _: usize, _: &[usize], _: &str) {
+    fn ally_dmg_bonus(&self, b: &Battle, actor: usize) -> f64 {
+        if actor < 4 && (b.custom[STRONG + actor] > 0. || recovered(b, actor)) {
+            skill(403303001).p[4]
+        } else {
+            0.
+        }
+    }
+
+    fn after_attack(&self, b: &mut Battle, actor: usize, targets: &[usize], _: &str) {
+        if actor < 4 && b.ally_hp[actor] > 0. && !targets.is_empty() {
+            rally_attack(b, actor, targets);
+        }
         if b.wave == 2 {
             b.custom[ATTACK_HP] = 0.;
         }
@@ -169,28 +192,106 @@ impl Stage for Swarm {
     }
 }
 
+fn recovered(b: &Battle, slot: usize) -> bool {
+    let threshold = b.custom[RALLY + slot];
+    threshold > 0. && b.ally_hp[slot] >= threshold
+}
+
+fn rally_hit(b: &mut Battle, before: [f64; 4], apply: bool) {
+    let transfer = skill(403303001).p[1];
+    for (slot, hp) in before.into_iter().enumerate() {
+        let mut threshold = b.custom[RALLY + slot];
+        if threshold > 0. && hp >= threshold {
+            // A direct heal can finish recovery between attacks.
+            threshold = 0.;
+            b.custom[STRONG + slot] = 1.;
+        }
+        let loss = hp - b.ally_hp[slot];
+        if b.ally_hp[slot] <= 0. {
+            threshold = 0.;
+            b.custom[STRONG + slot] = 0.;
+        } else if loss > 0. && (apply || threshold > 0.) {
+            // Actual HP loss, after defense. Retain any unrecovered amount.
+            threshold = threshold.max(hp) - (1. - transfer) * loss;
+        }
+        b.custom[RALLY + slot] = threshold;
+    }
+}
+
+fn rally_attack(b: &mut Battle, actor: usize, targets: &[usize]) {
+    let target_hp = b.custom[RALLY + actor];
+    b.custom[STRONG + actor] = 0.;
+    if target_hp == 0. {
+        return;
+    }
+    if recovered(b, actor) {
+        b.custom[RALLY + actor] = 0.;
+        return;
+    }
+    // HealMark counts each enemy once, including lethal hits. A bounce
+    // returning to the same enemy does not increase the healing fraction.
+    let count = targets
+        .iter()
+        .enumerate()
+        .filter(|(n, t)| !targets[..*n].contains(t))
+        .count();
+    let fraction = (count as f64 * skill(403303001).p[2]).min(1.);
+    let amount = (target_hp - b.ally_hp[actor]) * fraction;
+    b.ally_hp[actor] += amount;
+    if recovered(b, actor) {
+        b.custom[RALLY + actor] = 0.;
+        b.custom[STRONG + actor] = 1.;
+    }
+}
+
+fn dark_attack(b: &mut Battle, i: usize) {
+    let hp = b.ally_hp;
+    skill(403303001).attack(b, i, "Blacklight Emission", Target::All);
+    rally_hit(b, hp, true);
+}
+
 fn dark_gryphon(b: &mut Battle, i: usize) {
     if b.enemies[i].custom[6] > 0. {
         b.enemies[i].custom[6] -= 1.;
         b.note("Dark Sun Gryphon loses its turn to Revelry");
         return;
     }
-    if b.enemies[i].flag == 5 {
-        // With no action advances its first full charge lands beyond 150 AV.
-        b.interrupt("Carol of Heat Death requires a party Corrosion ledger");
-        return;
+    let carol = b.enemies[i].flag == 5;
+    if carol {
+        // Get Hyped! can bring the third action inside the first cycle.
+        if b.mem_present() {
+            b.interrupt("Carol of Heat Death requires summon Corrosion");
+            return;
+        }
+        if (0..4).any(|slot| b.custom[RALLY + slot] > b.ally_hp[slot]) {
+            b.interrupt(
+                "Carol of Heat Death has a first-hit Corrosion term with unverified split scaling",
+            );
+            return;
+        }
+        // At zero outstanding Corrosion the first hit has no flat rider.
+        rally_hit(b, b.ally_hp, false);
+        skill(403303004).attack(b, i, "Carol of Heat Death", Target::All);
+        b.enemies[i].flag = 1;
+    } else {
+        dark_attack(b, i);
     }
-    skill(403303001).attack(b, i, "Blacklight Emission", Target::All);
     if !b.stop.is_empty() {
         return;
     }
     for j in living(b, ARCHER.id).collect::<Vec<_>>() {
-        if !b.enemies[j].broken() && b.enemies[j].custom[6] == 0. {
+        if !b.enemies[j].broken() && !b.enemies[j].imprisoned() && b.enemies[j].custom[6] == 0. {
+            let hp = b.ally_hp;
             skill(403205001).attack(b, j, "Arrow of the Foul Tide", Target::All);
+            rally_hit(b, hp, true);
             if !b.stop.is_empty() {
                 return;
             }
         }
+    }
+    if carol {
+        b.expire_rebel_speed(i);
+        return;
     }
     if b.enemies[i].flag == 1 {
         if b.live_targets().len() < 5 {
@@ -203,7 +304,7 @@ fn dark_gryphon(b: &mut Battle, i: usize) {
             b.enemies[j].gauge = DORMANT;
             b.note("Icon of Evernight summons an Archer of the Dark Sun");
         } else {
-            skill(403303001).attack(b, i, "Blacklight Emission", Target::All);
+            dark_attack(b, i);
         }
         b.enemies[i].flag = 3;
     } else {

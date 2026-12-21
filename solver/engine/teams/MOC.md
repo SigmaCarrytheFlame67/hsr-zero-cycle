@@ -39,7 +39,7 @@ These are simulated outcomes. The search sampled planning seeds 1–24, then scr
 | Silver Wolf | `swarm-nightmare` | 8 | 10 | 66.357 | 149.254 | 859 |
 | Silver Wolf | `lance-of-fury` | 22 | 10 | 66.357 | 142.857 | 160 |
 | Nova | `hoolay` | 12 | 12 | 60.459 | 125.000 | 27 |
-| Nova | `swarm-nightmare` | 19 | 10 | 86.088 | 145.455 | 446 |
+| Nova | `swarm-nightmare` | 19 | 10 | 86.088 | 145.455 | 444 |
 | Nova | `lance-of-fury` | 13 | 10 | 53.642 | 109.081 | 224 |
 | Waveflair | `hoolay` | 1 | 10 | 57.978 | 83.333 | 242 |
 | Waveflair | `yabuli` | 8 | 10 | 59.124 | 105.420 | 785 |
