@@ -90,7 +90,8 @@ macro_rules! cone_fields{
 cone_fields! {
     team_dmg,team_cd,team_cr,team_def_ignore,ult_aa_team,team_start_energy,ult_sp,
     dmg_bonus,skill_dmg,ult_dmg,start_energy,cr_bonus,cd_bonus,def_ignore,attack_energy,hit_energy,
-    turn_energy,basic_aa_self,ult_energy,mirage,mirage_ult,umbra_turns,umbra_atk,umbra_count,umbra_vuln
+    turn_energy,basic_aa_self,ult_energy,mirage,mirage_ult,umbra_turns,umbra_atk,umbra_count,umbra_vuln,
+    redoubt_dmg,redoubt_summon,redoubt_turns,redoubt_heal,redoubt_extra,concert
 }
 
 pub(super) struct Unit {

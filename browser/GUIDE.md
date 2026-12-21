@@ -42,13 +42,15 @@ For Waveflair, 32 searches found a first-hit strategy that cleared 1,812 of 2,00
 | Run search | Searches again with your edits. An old result is marked when your setup changes. |
 | Stop search | Terminates the worker. It leaves the last finished result available. |
 
-### Build a team from 16 characters
+### Build a team from 17 characters
 
 Open [Build a team](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party) or select it under **Team preset**. It starts with Archer, Rin, Tribbie and Sparkle. Open any slot, pick a character and choose **Apply build**. Choosing a current teammate swaps their positions and builds. Initiator and forced-hit settings refer to positions. Check them again after reordering.
 
 Choose **Load a sample lineup** for a new starting point. The [SPD boots example](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party&example=boots) uses **Build relics**, 40 useful rolls per character, four starting lines and targets of 161, 161, 132 and 175 SPD. Check **Generated builds** for the actual speeds and individual roll tiers. The samples only choose characters, builds and search settings. The worker still starts at battle entry.
 
 Try [Ashveil on Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party&example=ashveil) or [Acheron on Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party&example=acheron). With the sample builds and search budgets, each found a zero cycle that repeated just **once in 2,000 fresh trials**. Expand an input to see Slashed Dream, Crimson Knot, Bait, Charges and Gluttony where applicable. The three Rainblade targets appear in play order. **Explore all Rainblade targets** considers up to 125 combinations against five enemies. This can take much longer. Read the [kit notes](../solver/engine/party/STRIKERS.md) for the targeting rules and remaining assumptions.
+
+Try [Dan Heng • Permansor Terrae against Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&team=party&example=souldragon) or [against Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party&example=souldragon). The E1 lineup includes Archer, Rin and Sparkle. Check [Souldragon and Bondmate assumptions](../solver/engine/party/SOULDRAGON.md) before using the result in-game. The fixed input sequences are sensitive to incoming hits and early kills.
 
 Welt and Gilgamesh both have Dimension techniques. Open **Search settings** and use **Active Dimension** to choose one. Auto takes the first enabled Dimension in slot order. Swapping characters moves their technique and relic switches with them.
 
@@ -58,7 +60,7 @@ Long scripted repeats can be very rare. The default Archer opener needs Tribbie 
 
 ### Try both sides of Floor 12
 
-The same 16-character builder works on any side. Try [Lance of Fury with Gilgamesh and Saber](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party). Check the displayed ranks. The custom Yabuli starter uses E6 Archer and E6 Rin and succeeds rarely. The ordinary Yabuli preset uses the Evanescia team.
+The same 17-character builder works on any side. Try [Lance of Fury with Gilgamesh and Saber](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=lance-of-fury&team=party). Check the displayed ranks. The custom Yabuli starter uses E6 Archer and E6 Rin and succeeds rarely. The ordinary Yabuli preset uses the Evanescia team.
 
 Start on [Hoolay](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay) or [Swarm Nightmare](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare). Click **Run 12-2** below the result to search the other side of the same rotation. **View 12-1** switches back. Each side keeps its latest run in the tab.
 

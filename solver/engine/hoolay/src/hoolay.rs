@@ -68,7 +68,10 @@ const RAGE: usize = 1;
 const EVENT_SPD: f64 = 105.;
 // Per-avatar slots, used on wave 2 only. Bleed instead lives on each
 // Sableclaw's custom array so a second caster has an independent lifetime.
+// Positive values count remaining normal starts for MCommon_FearPre.
+// The resulting MCommon_Fear is a separate, dispellable hard control.
 const TERROR: usize = 0;
+const TERRIFIED: f64 = -1.;
 const BLEED: usize = 0;
 
 impl Stage for Hoolay {
@@ -102,6 +105,14 @@ impl Stage for Hoolay {
         if b.wave == 1 && !b.enemies[0].dead() {
             b.rebel_instant(0);
         }
+        if b.wave == 2 {
+            // StageAbility_Elation removes STAT_CTRL before the Elation skills.
+            for actor in ALL {
+                if b.custom[TERROR + actor] == TERRIFIED && b.is_elation(actor) {
+                    b.custom[TERROR + actor] = 0.;
+                }
+            }
+        }
     }
     fn on_break(&self, b: &mut Battle, i: usize, _: usize, _: Element) {
         if b.wave == 1 && b.enemies[i].data.id == REBEL.id {
@@ -126,17 +137,30 @@ impl Stage for Hoolay {
             ));
         }
     }
+    fn can_act(&self, b: &Battle, actor: usize) -> bool {
+        b.wave != 2 || actor >= 4 || b.custom[TERROR + actor] != TERRIFIED
+    }
     fn on_player_turn_start(&self, b: &mut Battle, actor: usize, extra: bool) {
         if b.wave != 2 || extra || actor >= 4 {
             return;
         }
-        if b.custom[TERROR + actor] == 1. && !b.cc_immune(actor) {
-            // The party queue cannot yet cancel an already selected turn.
-            // Do not let a Terrified unit play through a skipped turn.
-            b.interrupt("Terrified would skip the second turn after Terror Grip");
-            return;
+        let countdown = b.custom[TERROR + actor];
+        if countdown == 1. {
+            // MCommon_FearListener.OnListenTurnBegin consumes the marker even
+            // when the ensuing STAT_CTRL is blocked. No second RES roll.
+            let who = b.actor_name(actor, short(actor));
+            if b.cc_immune(actor) {
+                b.custom[TERROR + actor] = 0.;
+                b.note(format!("{who} resists Terrified"));
+            } else {
+                b.custom[TERROR + actor] = TERRIFIED;
+                b.note(format!("{who} becomes Terrified"));
+            }
+        } else {
+            // The first normal turn after the skipped one removes hard
+            // control before the party can issue commands. Bleed ticks on both.
+            b.custom[TERROR + actor] = (countdown - 1.).max(0.);
         }
-        b.custom[TERROR + actor] = (b.custom[TERROR + actor] - 1.).max(0.);
         for i in 1..b.enemies.len() {
             let wolf = &mut b.enemies[i];
             if wolf.data.id != SABLE.id || wolf.custom[BLEED + actor] <= 0. {
@@ -157,11 +181,23 @@ impl Stage for Hoolay {
             }
         }
     }
+    fn on_player_turn_end(&self, b: &mut Battle, actor: usize, extra: bool) {
+        // The Global Skill's ActivePredicate requires a surviving STAT_CTRL.
+        // Huohuo's OnPhase1 can cleanse Terrified before the skip resolves.
+        if !extra && !self.can_act(b, actor) {
+            b.controlled(actor);
+        }
+    }
     fn cleanse(&self, b: &mut Battle, actor: usize) -> bool {
         if b.wave != 2 || actor >= 4 {
             return false;
         }
-        // Bleed 30020005 is dispellable. Terror Grip 220330101 is not.
+        // Terrified 220330102 and Bleed 30020005 are dispellable. The
+        // pending Terror Grip 220330101 is not. Prefer control on a cleanse.
+        if b.custom[TERROR + actor] == TERRIFIED {
+            b.custom[TERROR + actor] = 0.;
+            return true;
+        }
         for wolf in b.enemies.iter_mut().skip(1) {
             if wolf.data.id == SABLE.id && wolf.custom[BLEED + actor] > 0. {
                 wolf.custom[BLEED + actor] = 0.;
@@ -442,7 +478,11 @@ impl Battle<'_> {
             }
             let target = self.roll_target();
             self.strike(0, "Skill05", Target::Fixed(target), 5., 15.);
-            if self.stop.is_empty() && target < 4 && self.lycan_debuff(target) {
+            if self.stop.is_empty()
+                && target < 4
+                && self.custom[TERROR + target] != TERRIFIED
+                && self.lycan_debuff(target)
+            {
                 self.custom[TERROR + target] = 2.;
                 self.note(format!(
                     "Terror Grip on {}. Hit Hoolay before the second turn",
@@ -528,6 +568,62 @@ mod tests {
         assert_eq!(b.energy, energy);
     }
     #[test]
+    fn terrified_consumes_a_normal_turn_with_bleed_and_no_command() {
+        let mut b = pack();
+        b.config.globals.sw = true;
+        b.account_wave();
+        b.custom[TERROR + W] = 2.;
+        Hoolay.on_player_turn_start(&mut b, W, true);
+        assert_eq!(b.custom[TERROR + W], 2.);
+        Hoolay.on_player_turn_start(&mut b, W, false);
+        Hoolay.on_player_turn_start(&mut b, W, true);
+        assert_eq!(b.custom[TERROR + W], 1.);
+        b.enemies[1].custom[BLEED + W] = 2.;
+        b.gauge[W] = 0.;
+        b.ting.ult[W] = 2;
+        b.energy[W] = b.max_energy(W);
+        let prior = (b.sp, b.energy, b.ally_hp[W]);
+        b.step(WAIT);
+        assert!(b.stop.is_empty());
+        assert_eq!(b.active, None);
+        assert_eq!(b.gauge[W], 10000.);
+        assert_eq!(b.ting.ult[W], 1);
+        assert_eq!(b.enemies[1].custom[BLEED + W], 1.);
+        assert!(b.ally_hp[W] < prior.2);
+        assert_eq!((b.sp, b.energy), (prior.0, prior.1));
+        assert_eq!(b.legal(), [WAIT]);
+        assert!(ALL.into_iter().all(|i| b.cc_immune(i)));
+        assert!(!Hoolay.can_act(&b, W));
+        Hoolay.on_aha(&mut b);
+        Hoolay.on_player_turn_start(&mut b, W, true);
+        assert!(!Hoolay.can_act(&b, W));
+        b.gauge[W] = 0.;
+        b.step(WAIT);
+        assert!(Hoolay.can_act(&b, W));
+        assert_eq!(b.active, Some(W));
+        assert!(b.legal().contains(&Action(Ult, W as i32, W as i32)));
+    }
+
+    #[test]
+    fn immunity_prevents_conversion_without_leaving_a_pending_marker() {
+        let mut b = pack();
+        b.config.globals.sw = true;
+        b.account_wave();
+        b.controlled(R);
+        b.account_boundary();
+        b.custom[TERROR + W] = 1.;
+        b.gauge[W] = 0.;
+        b.step(WAIT);
+        assert_eq!(b.active, Some(W));
+        assert_eq!(b.custom[TERROR + W], 0.);
+        assert!(Hoolay.can_act(&b, W));
+        b.end_turn(W, false);
+        assert!(!b.cc_immune(W));
+        Hoolay.on_player_turn_start(&mut b, W, false);
+        assert!(Hoolay.can_act(&b, W));
+    }
+
+    #[test]
     fn terror_grip_checks_only_hits_by_the_marked_character_against_hoolay() {
         let mut b = pack();
         b.irate = 7;
@@ -543,7 +639,12 @@ mod tests {
         assert_eq!(b.custom[TERROR + W], 1.);
         let mut missed = b.clone();
         Hoolay.on_player_turn_start(&mut missed, W, false);
-        assert!(missed.stop.contains("Terrified"));
+        assert!(missed.stop.is_empty());
+        assert!(!Hoolay.can_act(&missed, W));
+        Hoolay.after_hit(&mut missed, 0, W, "ult", 1.);
+        assert!(!Hoolay.can_act(&missed, W));
+        assert!(Hoolay.cleanse(&mut missed, W));
+        assert!(Hoolay.can_act(&missed, W));
         Hoolay.after_hit(&mut b, 0, W, "ult", 1.);
         Hoolay.on_player_turn_start(&mut b, W, false);
         assert!(b.stop.is_empty());

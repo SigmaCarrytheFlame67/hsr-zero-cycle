@@ -191,7 +191,12 @@ impl Kit for Cerydra {
                 k.copying = false;
                 k.charge -= cost;
             }
-            Event::Attack { actor, targets, .. } if *actor == j && Self::get(s, i).procs > 0 => {
+            Event::Attack {
+                actor,
+                targets,
+                is_summon: false,
+                ..
+            } if *actor == j && Self::get(s, i).procs > 0 => {
                 let live = targets
                     .iter()
                     .copied()

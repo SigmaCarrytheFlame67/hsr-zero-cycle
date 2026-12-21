@@ -149,6 +149,12 @@ function detailFor(r,idx,units) {
       const knots=counters.knots.flatMap((v,i)=>v?["#"+(i+1)+" ×"+v]:[]);
       tags.push("Acheron · Crimson Knot "+(knots.join(", ")||"none")+" · "+counters.reserve+" in reserve · Thunder Core "+counters.thunder);
     }
+    if(counters?.dragon){
+      const [spd,gauge]=counters.dragon;
+      const bond=counters.bond==null?"Unassigned":shortName(nameOf(units[counters.bond]));
+      tags.push("Bondmate · "+bond+" · "+counters.enhanced+" enhanced actions left");
+      if(spd>0)tags.push("Souldragon · "+fmt(spd,2)+" SPD · "+fmt(gauge/spd,3)+" AV to turn");
+    }
     if(counters?.gluttony!=null){
       const bait=counters.bait==null?"none":"#"+(-9-counters.bait);
       tags.push("Ashveil · Bait "+bait+" · "+counters.charges+" Charges · "+counters.gluttony+" Gluttony ("+counters.gained+" gained)"+(counters.pending?" · Rancor queued":""));
@@ -160,7 +166,7 @@ function detailFor(r,idx,units) {
       const resource=u.char_id==="1511"&&e.wish!==undefined?e.wish+" Wish":
         u.char_id==="1308"?fmt(e.energy[i],2)+" / 9 Dream":fmt(e.energy[i],2)+" Energy";
       const health=e.party_hp?.[i]??e.health?.[i];
-      return `<div><small>${escapeText(shortName(nameOf(u)))}</small><b>${resource}</b>${Number.isFinite(health)?`<small>${fmt(health,1)} HP</small>`:""}${e.cb?`<small>${fmt(e.cb[i],2)} CB</small>`:""}</div>`;
+      return `<div><small>${escapeText(shortName(nameOf(u)))}</small><b>${resource}</b>${Number.isFinite(health)?`<small>${fmt(health,1)} HP</small>`:""}${e.party_shield?.[i]>0?`<small>${fmt(e.party_shield[i],1)} shield</small>`:""}${e.cb?`<small>${fmt(e.cb[i],2)} CB</small>`:""}</div>`;
     }).join("")}</div>`:""}
     ${tags.map(t=>`<p>${escapeText(t)}</p>`).join("")}
     ${eventInspection(r,idx,units)}

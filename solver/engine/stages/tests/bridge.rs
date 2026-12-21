@@ -528,6 +528,15 @@ fn hoolay_host_handles_rebel_shadow_and_initial_wolf_clock() {
             assert!(!mixed.can_act(slot));
             p.no_elation = false;
             assert_eq!(p.advances, vec![(slot, -5000.)]);
+            let mut expired = b.clone();
+            expired.with_host(&mut p, |t| t.on_player_turn_start(slot, true));
+            assert!(!expired.can_act(slot));
+            expired.with_host(&mut p, |t| t.begin_player_turn(slot, false));
+            assert!(!expired.can_act(slot));
+            expired.with_host(&mut p, |t| t.expire_turn_control(slot));
+            assert!(expired.can_act(slot));
+            close(expired.ally_speed_ratio(slot), 0.);
+            assert_eq!(p.advances, vec![(slot, -5000.)]);
             let mut dispelled = b.clone();
             assert!(dispelled.with_host(&mut p, |t| t.cleanse(slot)));
             assert!(dispelled.can_act(slot));

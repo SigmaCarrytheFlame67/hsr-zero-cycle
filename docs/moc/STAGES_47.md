@@ -81,7 +81,19 @@ See [stage evidence and assumptions](../MOC_DATA.md) and the [Rust implementatio
 - [Rebel’s opening][rebel-ai] is shared with Swarm. After the first sweep and charge, Time to Rock! grants 20 Energy per target if the charge survives. [An Instant during Performance Rehearsal][rebel] cancels it, awards 10 Punchline and gives Rebel +40% damage taken for two turns. Breaking Rebel also cancels the charge without the bonus. The next sweep leads into Get Hyped! An earlier Instant enables the version that hits other enemies, can inflict Revelry and grants another 10 Punchline.
 - The [Elation opening](../../solver/engine/stages/src/party_hoolay.rs) models [Shadow’s Fleeting Veil][shadow]. It reduces ordinary attacks by 10%. Imprisonment has a 20% base chance before Effect Hit Rate and Effect RES. It delays an ally by 50% and reduces SPD by 10%. [Aha clears control on Elation allies][elation-cc]. The original Nova reference leaves Shadow’s reduction and Imprisonment out.
 - The sixth enemy attack triggers Moon Rage. Hoolay advances and starts at three Irate. [Rage ends early][rage-end] when the last living enemy loses its mark to Break or death. The previously delayed wolf summon stays on its clock. At [eight Irate][irate], Hoolay’s extra attack can apply [Terror Grip][fear]. Hit Hoolay with the affected character before its second regular turn. Hitting a wolf leaves the status active.
-- [Enraged Sableclaw][sable] can inflict [Bleed][bleed] on the blast targets. Its two regular-turn ticks use the lesser of 30% target max HP and five times the caster’s ATK before mitigation. The model stops if Bleed would need a summon’s independent turn clock, Terror Grip would skip a turn or a Rage interrupt would split a pair of Hoolay actions.
+- [Enraged Sableclaw][sable] can inflict [Bleed][bleed] on the blast targets. Its two regular-turn ticks use the lesser of 30% target max HP and five times the caster’s ATK before mitigation. The model stops if Bleed would need a summon’s independent turn clock or a Rage interrupt would split a pair of Hoolay actions.
+
+#### When a turn is lost
+
+[Terror Grip and Terrified][fear-status] are separate effects. The marker lasts through the first normal turn unless that ally hits Hoolay. It ignores extra turns. At the second normal start, [the listener][fear-listener] consumes the marker and applies Terrified without a second Effect RES roll. Control immunity prevents that conversion. The initial marker cannot be cleansed. Terrified can.
+
+The simulator checks control after start-of-turn effects, including Bleed and [Huohuo's dispel][huohuo-cleanse]. A character still Terrified at that point loses the turn. The log records an automatic skip, the gauge resets to 10,000 and ordinary turn counters tick. No Basic, Skill or SP payment occurs. Control blocks the character’s interrupts until their next normal turn starts or a cleanse removes it. [Silver Wolf][firewall-fear] protects against subsequent control once the skip resolves. The original skip still stands. Aha clears control on Elation allies during an Instant.
+
+Decaying Shadow's [Imprisonment][shadow-confine] instead expires at [the end of the first turn-start phase][confine-phase]. That ally can act on the delayed turn. A cleanse removes the SPD penalty and the restriction on Ultimates. The 5,000 gauge delay already applied stays.
+
+Control also gates [Hunt March’s E2 follow-up][march-control], [Tribbie’s Ultimate listener][tribbie-control] and [The Dahlia’s partner follow-up][dahlia-control]. A blocked trigger leaves its charge available for a later eligible action.
+
+These timings are reconstructed from scripts. In particular, the order of a same-turn cleanse and the Firewall insert needs footage. The tests use [accelerated enemy clocks](../../solver/engine/stages/tests/support/terror.rs) to exercise Skill05 across party types. This fixture tests control behavior without asserting that a clear reaches those clocks.
 
 ### Imprisonment during Performance Rehearsal
 
@@ -195,6 +207,15 @@ python tools/hoolay_parity.py --wasm browser/dist/engine.wasm
 [sable]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_Lycan_00_Ability.json#L2749-L2844
 [bleed]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json#L2151-L2410
 [irate]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanKing_00_Ability.json#L6450-L6535
+[march-control]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Avatar_Mar_7th_10_Ability.json#L5725-L5819
+[tribbie-control]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Avatar_Tribbie_00_Ability.json#L1474-L1655
+[dahlia-control]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Avatar_Constance_00_Ability.json#L3000-L3092
+[fear-status]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/ExcelOutput/MonsterStatusConfig.json#L4350-L4391
+[fear-listener]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanMecha_00_Ability.json#L4685-L4937
+[huohuo-cleanse]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/Avatar_Huohuo_00_Ability.json#L2524-L2610
+[firewall-fear]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Avatar/GlobalSkill/Avatar_GlobalSkill_SilverWolf999_00_Ability.json#L160-L258
+[shadow-confine]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_XP_Elite02_01_Ability.json#L1128-L1195
+[confine-phase]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json#L3334-L3434
 [fear]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W2_LycanMecha_00_Ability.json#L4350-L4937
 [nemesis]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W3_Sam_01_Ability.json#L3342-L3413
 [crit]: https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Monster/Monster_W3_Sam_01_Ability.json#L6811-L6930

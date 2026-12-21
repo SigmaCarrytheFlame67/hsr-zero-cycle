@@ -6,6 +6,7 @@ use stage::{KING_SPD, RANGER_SPD};
 #[derive(Clone, Copy)]
 enum Next {
     Ally(usize),
+    Summon(SummonId),
     King,
     Ranger(usize),
 }
@@ -78,7 +79,27 @@ impl State {
             actor: i,
             extra: turn.extra,
         });
+        // Huohuo's OnPhase1 dispel precedes Imprisonment's Phase1End tick.
+        if !turn.extra && self.board().is_some_and(|b| !b.can_act(i)) {
+            self.on_board(|b| b.expire_turn_control(i));
+        }
         self.refresh();
+        if !turn.extra && self.board().is_some_and(|b| !b.can_act(i)) {
+            self.active = None;
+            self.gauge[i] = 10000.;
+            self.emit(Event::TurnEnd {
+                actor: i,
+                extra: false,
+            });
+            self.moc_turn_end(turn);
+            self.normal_owner = NO_ACTOR;
+            if self.events.is_some() {
+                self.actor_event(i, "Turn skipped", -1, false);
+                self.window = format!("After {}’s skipped turn", self.u(i).name);
+            }
+            self.finish_action();
+            return;
+        }
         if self.events.is_some() {
             self.window = if turn.extra {
                 format!("{}’s extra turn", self.u(i).name)
@@ -291,6 +312,9 @@ impl State {
             };
             check(self.gauge[i] / self.spd[i], z, Next::Ally(i));
         }
+        for x in &self.summons {
+            check(x.gauge / x.spd, 0, Next::Summon(x.id));
+        }
         check(self.boss.gauge / speeds[KING], 0, Next::King);
         for (j, a) in self.adds.iter().enumerate() {
             if !a.dead {
@@ -357,6 +381,7 @@ impl State {
             for i in SLOTS {
                 self.gauge[i] = (self.gauge[i] - dt * self.spd[i]).max(0.);
             }
+            self.elapse_summons(dt);
             self.boss.gauge = (self.boss.gauge - dt * speeds[KING]).max(0.);
             for (j, a) in self.adds.iter_mut().enumerate() {
                 if !a.dead {
@@ -376,6 +401,7 @@ impl State {
                     });
                     continue;
                 }
+                Next::Summon(id) => self.summon_turn(id),
                 Next::King => {
                     self.king_turn();
                     if self.events.is_some() {

@@ -338,3 +338,67 @@ impl State {
         self.moc.is_none() || self.board().is_some_and(|b| b.can_act(i))
     }
 }
+
+#[cfg(test)]
+#[path = "../../../stages/tests/support/terror.rs"]
+mod terror;
+#[test]
+fn a_terrified_actor_consumes_one_clock_before_the_next_actor() {
+    for team in ["nova", "waveflair", "silver-wolf"] {
+        let cfg = Config::new(&json!({"stage":"hoolay","team":team,"global_sw":true})).unwrap();
+        let mut s = State::new(cfg, 1, true);
+        s.moc.as_mut().unwrap().board = Some(terror::marked(1));
+        s.q = Default::default();
+        s.energy.fill(0.);
+        s.gauge = [10000., 0., 1., 10000.];
+        s.zero_at.fill(0);
+        s.settle();
+        assert!(!s.can_act(1));
+        assert!(s.gauge[1] > 9990.);
+        assert!(s.moc.as_ref().unwrap().guard.protected(0));
+        let row = s
+            .events
+            .as_ref()
+            .unwrap()
+            .iter()
+            .find(|r| r["action"] == "Turn skipped")
+            .unwrap();
+        assert_eq!(row["input"], false);
+        assert!(s.active.is_none_or(|turn| turn.i != 1));
+        assert_eq!(s.board().unwrap().ally_speed_ratio(1), 0.);
+        let elation = PartyHost::is_elation(&s, 1);
+        s.on_board(|t| t.on_aha());
+        assert_eq!(s.can_act(1), elation);
+    }
+}
+
+#[test]
+fn disabled_follow_up_owners_keep_their_trigger_available() {
+    for (team, slot, trigger) in [
+        ("nova", TRI, "busy"),
+        ("nova", MARCH, "march_shifu"),
+        ("waveflair", DAHLIA, "dance"),
+    ] {
+        let cfg = Config::new(&json!({"stage":"hoolay","team":team})).unwrap();
+        let mut s = State::new(cfg, 1, false);
+        s.moc.as_mut().unwrap().board = Some(terror::marked(slot));
+        s.on_board(|t| t.on_player_turn_start(slot, false));
+        assert!(!s.can_act(slot));
+        s.q = Default::default();
+        s.nova.master = Some(HIME);
+        s.summer.dahlia.partner = Some(WAVE);
+        s.summer.dahlia.ready = true;
+        for available in [false, true] {
+            if available {
+                assert!(s.on_board(|t| t.cleanse(slot)));
+            }
+            match trigger {
+                "busy" => s.nova_after(HIME, "ult"),
+                "march_shifu" => s.nova_attack(HIME, "basic", &[0]),
+                "dance" => s.summer_attack(WAVE, "basic", &[0]),
+                _ => unreachable!(),
+            }
+            assert_eq!(s.q.abilities.iter().any(|a| a.0 == trigger), available);
+        }
+    }
+}

@@ -436,3 +436,51 @@ fn only_the_active_welt_dimension_applies_on_each_floor_twelve_side() {
         }
     }
 }
+
+#[path = "../../../stages/tests/support/terror.rs"]
+mod terror;
+#[test]
+fn terrified_turn_does_not_emit_an_action_or_use_sp() {
+    let mut req = request("hoolay", FATE);
+    req["global_sw"] = json!(true);
+    let mut s = branch(&req);
+    s.moc.as_mut().unwrap().board = Some(terror::marked(0));
+    s.refresh();
+    let sp = s.sp;
+    s.start_turn(Turn {
+        i: 0,
+        extra: false,
+        kind: "",
+    });
+    assert!(s.active.is_none());
+    assert_eq!(s.normal_owner, NO_ACTOR);
+    assert_eq!(s.gauge[0], 10000.);
+    assert_eq!(s.sp, sp);
+    assert!(!s.board().unwrap().can_act(0));
+    assert!(s.moc.as_ref().unwrap().guard.protected(1));
+    let skipped = s.events.as_ref().unwrap().last().unwrap();
+    assert_eq!(skipped["action"], "Turn skipped");
+    assert_eq!(skipped["input"], false);
+}
+
+#[test]
+fn huohuo_phase_one_can_remove_terrified_before_it_costs_a_turn() {
+    let mut req = request("hoolay", DHIL);
+    req["global_sw"] = json!(true);
+    let mut s = branch(&req);
+    s.moc.as_mut().unwrap().board = Some(terror::marked(0));
+    s.start_turn(Turn {
+        i: 0,
+        extra: false,
+        kind: "",
+    });
+    assert!(s.active.is_some_and(|turn| turn.i == 0));
+    assert!(s.board().unwrap().can_act(0));
+    assert!(!s.moc.as_mut().unwrap().guard.finish_action());
+    assert!(s
+        .events
+        .as_ref()
+        .unwrap()
+        .iter()
+        .all(|row| row["action"] != "Turn skipped"));
+}

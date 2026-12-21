@@ -210,7 +210,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     };
     let debug = toggle(req, "trace", false)?;
     let mut notes = vec![];
-    config.globals.notes(&mut notes);
+    config.globals.notes(&mut notes, hoolay);
     if tuned {
         notes.push(
             "Fixed panel SPD is a timing experiment. Other relic stats stay unchanged.".into(),

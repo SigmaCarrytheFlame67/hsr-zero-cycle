@@ -121,6 +121,8 @@ def get_lc_effect(cone_id: str, superimposition: int = 1) -> LightConeEffect:
         "Rise and Sing",
         'Upon the First Echo of "Aha"',
         "Swordplay",
+        "Though Worlds Apart",  # Redoubt and healing in DanHengPT
+        "Concert for Two",  # Live shield count in DanHengPT
     ):
         return LightConeEffect(cone_id=cid, name=name, superimposition=sup, has_effect=True)
 

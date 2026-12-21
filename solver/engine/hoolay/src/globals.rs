@@ -65,11 +65,11 @@ impl Options {
         self.aha.is_some() || self.sw || self.castorice || self.shared_shadow
     }
 
-    pub fn notes(self, notes: &mut Vec<String>) {
+    pub fn notes(self, notes: &mut Vec<String>, hoolay: bool) {
         if self.shared_shadow {
             notes.push("Shared Decaying Shadow model with Fleeting Veil and Imprisonment. This card assumes zero Effect RES.".into());
         }
-        if self.sw && !self.shared_shadow {
+        if self.sw && !hoolay {
             notes.push("Silver Wolf is enabled. This stage script has no supported control application that triggers protection.".into());
         }
     }

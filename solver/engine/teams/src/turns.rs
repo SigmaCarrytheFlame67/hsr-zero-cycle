@@ -145,6 +145,17 @@ impl State {
             self.nova_turn_start(turn);
         }
         self.refresh();
+        if !turn.extra && !self.can_act(i) {
+            self.active = None;
+            self.gauge[i] = 10000.;
+            self.end_turn(turn);
+            if self.events.is_some() {
+                self.actor_event(i, "Turn skipped", -1, false);
+                self.window = format!("After {}’s skipped turn", self.u(i).name);
+            }
+            self.finish_action();
+            return;
+        }
         if self.events.is_some() {
             self.window = if turn.extra {
                 format!("{} · {}", self.u(i).name, extra_label(turn.kind))

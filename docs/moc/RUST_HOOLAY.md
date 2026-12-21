@@ -50,7 +50,7 @@ A panel SPD override tests timing while keeping every other relic stat unchanged
 
 ## Model limits
 
-The engine uses the public [stage reconstruction](../MOC_DATA.md). Rebel's first sweep uses the inferred formation. The [stage notes](STAGES_47.md#hoolay) describe the charge interruption, Wolftrooper Bleed and Hoolay's Terror Grip. A skipped turn from Fear, Bleed on Mem and some interrupts stop the branch. The Nova reference omits Shadow's Fleeting Veil and Imprisonment. Damage and enemy choices in the original footage are partially uncertain.
+The engine uses the public [stage reconstruction](../MOC_DATA.md). Rebel's first sweep uses the inferred formation. The [stage notes](STAGES_47.md#hoolay) describe the charge interruption, Wolftrooper Bleed and Hoolay's Terror Grip. A Terrified actor skips one turn automatically. Bleed on Mem and some Rage interrupts still stop the branch. Set `shared_shadow` to `true` to include Decaying Shadow's Fleeting Veil and Imprisonment in a fresh search. Damage and enemy choices in the original footage are partially uncertain.
 
 Default phase behavior clears the Toughness reduction on a new bar and preserves Weightless. The optional carry experiment permits late Toughness damage and inherited Break. Nova's automatic Pulse policy is fixed. The planner does not enumerate manual Pulse masks.
 

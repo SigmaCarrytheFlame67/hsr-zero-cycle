@@ -277,7 +277,12 @@ impl State {
         if opener {
             self.summer.dahlia.entry = false;
         }
-        if partner && i != DAHLIA && self.summer.dahlia.ready && !self.live().is_empty() {
+        if partner
+            && i != DAHLIA
+            && self.summer.dahlia.ready
+            && self.can_act(DAHLIA)
+            && !self.live().is_empty()
+        {
             self.summer.dahlia.ready = false;
             self.q.request(Act::new("dance", DAHLIA, -1));
         }

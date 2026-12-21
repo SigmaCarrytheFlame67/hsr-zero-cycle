@@ -20,6 +20,7 @@ impl State {
             Role::Seele => "Seele",
             Role::Acheron => "Acheron",
             Role::Ashveil => "Ashveil",
+            Role::Permansor => "Dan Heng PT",
         }
     }
     pub(crate) fn moc_cleanse(&mut self, i: usize) -> bool {

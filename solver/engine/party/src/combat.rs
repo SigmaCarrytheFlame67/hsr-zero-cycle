@@ -27,9 +27,10 @@ pub(crate) enum Debuff {
     Mirage2,
     Mirage3,
     Umbra,
+    Souldragon,
 }
 impl Debuff {
-    pub const COUNT: usize = 22;
+    pub const COUNT: usize = 23;
 }
 
 #[derive(Default)]
@@ -92,6 +93,7 @@ pub(crate) struct Hit {
     pub elem: Option<Elem>,
     pub true_damage: Option<f64>,
     pub elementless: bool,
+    pub is_summon: bool,
     pub flat: Option<f64>,
     pub force_crit: bool,
     pub crit: f64,
@@ -449,9 +451,20 @@ impl State {
             tag: h.tag,
             damage,
             crit,
+            is_summon: h.is_summon,
         });
     }
     pub(super) fn finish(&mut self, i: usize, targets: &[usize], tag: &'static str, spent: bool) {
+        self.finish_attack(i, targets, tag, spent, false);
+    }
+    pub(super) fn finish_attack(
+        &mut self,
+        i: usize,
+        targets: &[usize],
+        tag: &'static str,
+        spent: bool,
+        is_summon: bool,
+    ) {
         if targets.is_empty() {
             return;
         }
@@ -463,6 +476,7 @@ impl State {
             targets,
             tag,
             spent,
+            is_summon,
         });
         self.mirage_seen[i] = 0;
         self.settle_kills();

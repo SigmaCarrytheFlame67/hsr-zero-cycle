@@ -144,6 +144,7 @@ impl State {
             tag,
             damage: credited,
             crit,
+            is_summon: hit.is_summon,
         });
     }
 }

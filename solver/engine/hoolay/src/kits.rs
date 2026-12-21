@@ -68,7 +68,22 @@ impl Battle<'_> {
             }
         }
         self.stage.on_player_turn_start(self, a, extra);
+        if !extra {
+            self.stage.expire_turn_control(self, a);
+        }
         if !extra && !self.account_start(a) {
+            return;
+        }
+        if !extra && self.stop.is_empty() && !self.stage.can_act(self, a) {
+            // A disabled turn still consumes its clock and ticks turn effects,
+            // without issuing an attack or adding a command to the plan.
+            self.active = None;
+            self.gauge[a] = 10000.;
+            self.end_turn(a, false);
+            self.refresh();
+            if self.record {
+                self.note(format!("{} turn skipped", short(a)));
+            }
             return;
         }
         self.refresh();

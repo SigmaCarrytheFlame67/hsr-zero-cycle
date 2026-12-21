@@ -240,6 +240,9 @@ pub trait Stage: Sync {
     fn after_hit(&self, _b: &mut Battle, _i: usize, _actor: usize, _tag: &str, _damage: f64) {}
     fn after_attack(&self, _b: &mut Battle, _actor: usize, _targets: &[usize], _tag: &str) {}
     fn on_player_turn_start(&self, _b: &mut Battle, _actor: usize, _extra: bool) {}
+    /// Only the normal owner's Phase1End. Start-of-turn cleanses may have
+    /// removed an expiring control before this point.
+    fn expire_turn_control(&self, _b: &mut Battle, _actor: usize) {}
     fn on_player_turn_end(&self, _b: &mut Battle, _actor: usize, _extra: bool) {}
     fn on_ultimate(&self, _b: &mut Battle, _actor: usize) {}
     fn on_skill(&self, _b: &mut Battle, _actor: usize) {}

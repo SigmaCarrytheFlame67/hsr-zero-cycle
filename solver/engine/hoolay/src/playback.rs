@@ -78,6 +78,7 @@ pub(super) fn checked_replay(
         || before.energy != b.energy
         || before.ally_hp != b.ally_hp
         || before.account != b.account
+        || before.custom != b.custom
         || before.instant_gauge != b.instant_gauge
         || before.dealt != b.dealt
         || before.hit_seq != b.hit_seq

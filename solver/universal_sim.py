@@ -1826,7 +1826,9 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
                     add_spd[idx] = self.enemy_speed(a, a.spd)
                     cands.append((a.gauge / add_spd[idx], 0, "add", idx))
             dt, _, etype, eid = min(cands, key=lambda x: (x[0], x[1]))
-            if self.av + dt > max_av:
+            # Match the exclusive loop bound. An inclusive caller supplies
+            # nextafter(limit, +inf), allowing events exactly at the limit.
+            if self.av + dt >= max_av:
                 self.av = max_av
                 return
             self.av += dt

@@ -611,7 +611,7 @@ impl State {
             if self.master() == Some(i) && !self.nova.attacked {
                 self.add_march(1);
             }
-            if i != TRI && self.nova.used & (1 << i) == 0 {
+            if i != TRI && self.nova.used & (1 << i) == 0 && self.can_act(TRI) {
                 self.nova.used |= 1 << i;
                 self.q.request(Act::new("busy", TRI, i as i32));
             }
@@ -664,6 +664,7 @@ impl State {
                 && matches!(tag, "basic" | "skill")
                 && !self.nova.pending
                 && !self.nova.e2_used
+                && self.can_act(MARCH)
             {
                 self.nova.pending = true;
                 let arg = if targets.len() == 1 {

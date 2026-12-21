@@ -425,6 +425,9 @@ impl StageBoard {
     pub fn ally_speed_ratio(&self, actor: usize) -> f64 {
         self.b().stage.ally_speed_ratio(self.b(), actor)
     }
+    /// Before the turn, false blocks the actor's interrupts. Test again
+    /// after on_player_turn_start: a false result on a normal turn means
+    /// the host must reset the gauge and tick end effects without a command.
     pub fn can_act(&self, actor: usize) -> bool {
         actor < 4 && self.b().stage.can_act(self.b(), actor)
     }
@@ -667,8 +670,18 @@ impl BoardTurn<'_, '_> {
     pub fn on_skill(&mut self, actor: usize) {
         self.b.stage.on_skill(self.b, actor)
     }
+    /// Hosts with no separate Phase1 listeners can resolve both steps together.
     pub fn on_player_turn_start(&mut self, actor: usize, extra: bool) {
+        self.begin_player_turn(actor, extra);
+        if !extra {
+            self.expire_turn_control(actor);
+        }
+    }
+    pub fn begin_player_turn(&mut self, actor: usize, extra: bool) {
         self.b.stage.on_player_turn_start(self.b, actor, extra)
+    }
+    pub fn expire_turn_control(&mut self, actor: usize) {
+        self.b.stage.expire_turn_control(self.b, actor)
     }
     pub fn on_player_turn_end(&mut self, actor: usize, extra: bool) {
         self.b.stage.on_player_turn_end(self.b, actor, extra)

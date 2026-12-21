@@ -2,9 +2,11 @@
 
 The same roster also works on [all four Memory of Chaos Floor 12 sides](MOC.md).
 
-This beta searches both phases of the 4.7 Apocalyptic Shadow King Pom-Pom encounter. Choose any four distinct kits from the 16 in [catalog.json](catalog.json), in any order. All 1,820 quartets use the same stage, scheduler, combat rules and search. For the dedicated Elation or other featured squads, use their existing team IDs.
+This beta searches both phases of the 4.7 Apocalyptic Shadow King Pom-Pom encounter. Choose any four distinct kits from the 17 in [catalog.json](catalog.json), in any order. All 2,380 quartets use the same stage, scheduler, combat rules and search. For the dedicated Elation or other featured squads, use their existing team IDs.
 
 For Acheron (1308) and Ashveil (1504), see the [striker examples, input controls and cone timing](STRIKERS.md).
+
+For Dan Heng • Permansor Terrae (1414), see [Souldragon, Bondmate and shield examples](SOULDRAGON.md).
 
 ## Try the unforced search
 
@@ -124,13 +126,14 @@ Verification replays the path without replanning. `verification.openings` counts
 | `generated` | Catalog panels are generated. Generated Keel users require at least 30% Effect RES. Set false for manual panels that assume the bonus. |
 | `auto_spd` | Pass false. Build or tune before combat. The combat engine uses `spd` and ignores the planner’s `spd_target`. |
 
-The 33-cone catalog lists the modeled `effects` on each cone. Empty effect lists provide only base and panel values. The Python Light Cone model simplifies several conditional effects into static bonuses. Changing `cone_id` updates the modeled cone effects and base stats. Supply matching panel stats too, since the solver cannot infer a new relic loadout from the old panel alone.
+The 35-cone catalog lists the modeled `effects` on each cone. Empty effect lists provide only base and panel values. The Python Light Cone model simplifies several conditional effects into static bonuses. Changing `cone_id` updates the modeled cone effects and base stats. Supply matching panel stats too, since the solver cannot infer a new relic loadout from the old panel alone.
 
 The planner already applies unconditional properties from the pinned [4.7 relic tables](../../data/starrailres/relic_sets.json). These include Genius’s 10% Quantum DMG and Rutilant’s 8% CR. The combat host adds only the conditional effects below.
 
 | Set IDs | Implemented combat effects for this roster |
 | --- | --- |
 | 101, 102, 110 | Passerby’s starting SP, Musketeer’s Basic bonus and Eagle’s Ultimate advance |
+| 103, 128 | Knight raises shield strength by 20%. Recluse raises it by 22% and grants 15% CD to allies holding the wearer’s shield. |
 | 108, 112 | Genius ignores 10% DEF and another 10% against a currently Quantum-weak defender, including implanted weakness. Wastelander grants target-specific CR against debuffed enemies. Welt’s Gravity imprisonment or Synthetic Black Hole adds Wastelander’s 20% CD. |
 | 114, 121 | Messenger grants party SPD on allied Ultimates. Sacerdos applies separate two-stack CD grants per wearer on single-target allied casts. |
 | 122, 131 | Scholar tracks the next Skill after an Ultimate. Navigator gains a stack at entry and on a Skill, then loses one on turn start or after an Ultimate. |
@@ -140,7 +143,7 @@ The planner already applies unconditional properties from the pinned [4.7 relic 
 | 308, 310, 312, 317 | Vonwacq’s opening advance, Keel’s party CD, Penacony’s damage for other same-type allies and Lushaka’s 12% of slot 0 base ATK per wearer outside that slot |
 | 314, 319, 320, 328 | Izumo checks another character’s Path, Bone Collection checks current Max HP, Giant Tree checks SPD for outgoing healing and Cosmic Life Sciences checks Max Energy. |
 
-City of Converging Stars (326) currently gives the party CD after an enemy falls. Its personal follow-up ATK effect remains unmodeled. Punklorde (325) has no activation on these 16 non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
+City of Converging Stars (326) currently gives the party CD after an enemy falls. Its personal follow-up ATK effect remains unmodeled. Punklorde (325) has no activation on these 17 non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
 
 ## Extend and verify
 
@@ -159,6 +162,6 @@ python party_parity.py --runner both --examples --count 0 --verify 25
 python party_parity.py --runner both --varied --all-teams --max-av 400 --seed 1437
 ```
 
-The `--all-teams` sweep exercises 1,820 distinct teams in one shuffled order each, with independently selected commands, equipment, ranks, stage controls, pins and panel fields. For all 43,680 slot orders use `--count 43680` in place of `--all-teams`. Each state comparison includes legal moves, actor gauges, Energy, counters, buffs, the next RNG word and every emitted damage packet. The example check separately asks Rust to discover the route and replays it in Python. Compare this independently with in-game recordings before asserting game fidelity.
+The `--all-teams` sweep exercises 2,380 distinct teams in one shuffled order each, with independently selected commands, equipment, ranks, stage controls, pins and panel fields. For all 57,120 slot orders use `--count 57120` in place of `--all-teams`. Each state comparison includes legal moves, actor gauges, Energy, counters, buffs, the next RNG word and every emitted damage packet. The example check separately asks Rust to discover the route and replays it in Python. Compare this independently with in-game recordings before asserting game fidelity.
 
 Run `node ../../../tools/wasm_tests.cjs Cargo.toml` to exercise the Rust unit tests through the same Wasm target as the site. Use `--runner wasm` for the standalone Node check or `--runner native` for the native adapter. The parity feature enables the test-only `probe` endpoint. Build the shared browser engine without the parity feature.

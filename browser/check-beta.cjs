@@ -155,8 +155,8 @@ assert.match(partyAudit.failures[0].example,/Tribbie had 114.131/);
 const partyPreview=plan({task:"preview",job:cfg.job,gear:cfg.gear});
 assert.equal(partyPreview.builds.flatMap(b=>b.pieces).length,24);
 assert.equal(run({op:"search",...cfg.job,units:partyPreview.units,width:2}).error,undefined);
-assert.equal(db.party.units.length,16);
-console.log("16-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
+assert.equal(db.party.units.length,17);
+console.log("17-character team builder · natural opening · "+hero.result.av.toFixed(3)+" AV");
 const {parseShared,serializeSetup}=require("./setups.js")(db,require("./profiles.js"));
 function roundtrip(c) {
   const raw=serializeSetup(c);
@@ -177,6 +177,23 @@ for(const id of Object.keys(startingTeams)){
       assert.equal(b.pieces[3].main_key,"SpeedDelta");
       assert(b.pieces[3].lines.every(l=>l.key!=="SpeedDelta"));
     }
+  }
+  if(id==="souldragon"){
+    const {job,result:r}=plan({task:"plan",...c});
+    assert.equal(r.status,"clear");
+    assert(Math.abs(r.av-299.30373485035875)<1e-7);
+    assert.equal(job.seed,4);
+    assert.equal(r.events.filter(e=>e.actor==="Souldragon").length,11);
+    assert(r.events.some(e=>e.resources?.[3]?.dragon?.[0]>0&&e.party_shield?.[0]>0));
+    const t=r.events.find(e=>e.targeting).targeting;
+    assert.deepEqual(t.weights,[75,75,100,150]);
+    assert.equal(t.chances[3],.375);
+    const u=c.job.units[3],options=panelOptions(db,"party",u);
+    assert(["103","128"].every(key=>options.caverns.includes(key)));
+    assert(["23051","21043"].every(key=>options.cones.includes(key)));
+    u.cavern_id="103"; u.cone_id="21043";u.superimposition=5;
+    roundtrip(c);
+    assert.equal(plan({task:"preview",gear:c.gear,job:c.job}).builds[3].pieces.length,6);
   }
   if(["saber","welt"].includes(id)){
     const result=plan({task:"plan",...c}).result;

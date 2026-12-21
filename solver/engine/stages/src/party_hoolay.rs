@@ -80,10 +80,13 @@ impl Stage for PartyHoolay {
         Hoolay.on_enemy_death(b, i, actor);
     }
     fn can_act(&self, b: &Battle, slot: usize) -> bool {
-        b.wave == 2 || b.custom[CONFINED + slot] == 0.
+        if b.wave == 2 {
+            return Hoolay.can_act(b, slot);
+        }
+        slot >= 4 || b.custom[CONFINED + slot] == 0.
     }
     fn ally_speed_ratio(&self, b: &Battle, slot: usize) -> f64 {
-        if slot < 4 && !self.can_act(b, slot) {
+        if b.wave == 1 && slot < 4 && !self.can_act(b, slot) {
             -0.1
         } else {
             0.
@@ -108,15 +111,21 @@ impl Stage for PartyHoolay {
                     b.custom[CONFINED + actor] = 0.;
                 }
             }
-            Hoolay.on_aha(b);
         }
+        Hoolay.on_aha(b);
     }
     fn on_player_turn_start(&self, b: &mut Battle, actor: usize, extra: bool) {
-        if b.wave == 1 && actor < 4 && !extra {
+        Hoolay.on_player_turn_start(b, actor, extra);
+    }
+    fn expire_turn_control(&self, b: &mut Battle, actor: usize) {
+        if b.wave == 1 && actor < 4 {
+            // MCommon_Confine has a single ModifierPhase1End tick. The
+            // accrued delay is already in the gauge. This turn can act.
             b.custom[CONFINED + actor] = 0.;
-        } else if b.wave == 2 {
-            Hoolay.on_player_turn_start(b, actor, extra);
         }
+    }
+    fn on_player_turn_end(&self, b: &mut Battle, actor: usize, extra: bool) {
+        Hoolay.on_player_turn_end(b, actor, extra);
     }
     fn enemy_turn(&self, b: &mut Battle, i: usize) {
         match b.enemies[i].data.id {

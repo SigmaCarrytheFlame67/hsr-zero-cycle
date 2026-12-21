@@ -347,6 +347,17 @@ impl Sim<'_> {
             self.active = actor;
             self.extra = false;
             self.start_turn(actor, false);
+            if !self.wiped && !self.can_act(actor) {
+                self.active = NONE;
+                self.gauge[actor] = 10000.;
+                self.end_turn(actor, false);
+                self.log(NAMES[actor], "Turn skipped", "", false);
+                if let Some(r) = self.rec.as_mut() {
+                    r.window = format!("After {}’s skipped turn", NAMES[actor]);
+                }
+                self.finish();
+                return;
+            }
             if let Some(r) = self.rec.as_mut() {
                 r.window = format!("Start of {}’s turn", NAMES[actor])
             }

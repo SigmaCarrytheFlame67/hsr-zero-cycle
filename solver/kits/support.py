@@ -9,6 +9,7 @@ from __future__ import annotations
 from math import floor
 
 import skill_data
+import roster
 from pommy import BOSS_TOUGH
 
 from .base import Kit
@@ -279,6 +280,17 @@ class DanHengPT(_Support):
         super().setup(s)
         self.bond = -1
         self.enhanced = 0
+        self.redoubt = [0.] * 4
+        self.concert = 0.
+        self.redoubt_params = ()
+        u = s.units[self.i]
+        if u.cone_id in ("23051", "21043"):
+            params = roster.light_cone_by_id(u.cone_id)["params_by_s"][u.superimposition - 1]
+            if u.cone_id == "23051":
+                self.redoubt_params = tuple(params[1:])
+            else:
+                self.concert = params[1]
+        self.shield_bonus = {"103": .20, "128": .22}.get(u.cavern_id, 0.)
         self.pool = [0.] * 14
         self.underlying = [0.] * 14
         self.ode_bonus = self.ode_hits = self.ode_ratio = 0
@@ -296,6 +308,9 @@ class DanHengPT(_Support):
         s._adv_gauge(self.i, 10000 * self.trace(102))
         self._refresh(s)
         if s.use_tech[self.i]:
+            # Free ControlSkill02 targets the party leader on entry.
+            if s.units[self.i].cavern_id == "121":
+                s._relic_action("before_action", dict(actor=self.i, kind="skill", arg=s.tech_starter))
             self._skill(s, s.tech_starter, opening=True)
 
     def after_entry(self, s):
@@ -314,7 +329,9 @@ class DanHengPT(_Support):
             s.kits[j - 10].memo_shield = amount
 
     def _grant(self, s, j, amount, turns):
-        limit = (self.p(2) * self.stat(s, self.i, "atk") + self.p(2, 1)) * self.p(2, 3)
+        amount *= 1. + self.shield_bonus
+        limit = ((self.p(2) * self.stat(s, self.i, "atk") + self.p(2, 1))
+                 * self.p(2, 3) * (1. + self.shield_bonus))
         shown = self._shield_value(s, j)
         if shown > self.pool[j]:
             self.underlying[j] = shown
@@ -327,6 +344,8 @@ class DanHengPT(_Support):
                 s._aha_sustain()
 
     def expire(self, s, key, actor):
+        if key == "redoubt":
+            self.redoubt[actor] = 0.
         if key == "shield":
             shown = self._shield_value(s, actor)
             if shown <= self.pool[actor] + 1e-8:
@@ -418,6 +437,22 @@ class DanHengPT(_Support):
             self.hit(s, highest, self.trace(103) * power, "additional", actor=self.bond)
         self.finish(s, targets, "fua", is_summon=True)
 
+    def _redoubt(self, s):
+        # Ability23051 samples summon ownership when the buff is applied.
+        # The current Bondmate owns Souldragon, even with another caster.
+        dmg, bonus, turns, heal, extra = self.redoubt_params
+        party = _allies(s)
+        for j in party:
+            has_summon = j == self.bond or any(
+                owner == j and key != self.DRAGON for owner, key in s.summons)
+            self.redoubt[j] = dmg + (bonus if has_summon else 0.)
+            self.put("redoubt", j, turns)
+        atk = self.stat(s, self.i, "atk")
+        for j in party:
+            self.heal(s, j, atk * heal)
+        if party:
+            self.heal(s, min(party, key=s.ally_hp.__getitem__), atk * extra)
+
     def _dismiss(self, s):
         self.dismiss(s, self.DRAGON)
         self.bond = -1
@@ -427,7 +462,9 @@ class DanHengPT(_Support):
 
     def observe(self, s, event, **kw):
         j = kw.get("actor", -1)
-        if event == "phase":
+        if event == "before_ultimate" and j == self.i and self.redoubt_params:
+            self._redoubt(s)
+        elif event == "phase":
             self.after_entry(s)
         elif event in ("before_action", "after_action", "attacked", "turn_start"):
             if self.bond >= 0 and min(s.ally_hp[self.bond], s.ally_hp[self.i]) <= 0:
@@ -455,6 +492,15 @@ class DanHengPT(_Support):
                     out["dr"] = self.rank(4)
                 if self.e >= 6:
                     out["ignore"] = self.rank(6, 2)
+        if actor in range(4):
+            if (s.units[self.i].cavern_id == "128" and self.pool[actor] > 0
+                    and s.ally_shield[actor] > 0):
+                out["cd"] = .15
+            bonus = self.redoubt[actor]
+            if actor == self.i and self.concert:
+                bonus += self.concert * sum(s.ally_shield[j] > 0 for j in _allies(s))
+            if bonus:
+                out["dmg"] = out.get("dmg", 0.) + bonus
         return out
 
     def memo_mods(self, s, owner):

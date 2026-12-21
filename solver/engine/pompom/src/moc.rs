@@ -521,3 +521,37 @@ impl Sim<'_> {
         self.refresh_board();
     }
 }
+
+#[cfg(test)]
+#[path = "../../stages/tests/support/terror.rs"]
+mod terror;
+#[test]
+fn terror_takes_one_turn_and_advances_duration_counters() {
+    let cfg = Config::new(&json!({"stage":"hoolay","global_sw":true})).unwrap();
+    let mut s = Sim::new(&cfg, 1, true, false);
+    s.moc.as_mut().unwrap().board = Some(terror::marked(Y));
+    s.q = Default::default();
+    s.energy.fill(0.);
+    s.wish = 0;
+    s.gauge.fill(10000.);
+    s.gauge[Y] = 0.;
+    s.gauge[E] = 1.;
+    s.respen[Y] = 2;
+    s.settle();
+    assert!(!s.can_act(Y));
+    assert_ne!(s.active, Y);
+    assert!(s.gauge[Y] > 9990.);
+    assert_eq!(s.respen[Y], 1);
+    assert!(s.moc.as_ref().unwrap().guard.protected(E));
+    let row = s
+        .rec
+        .as_ref()
+        .unwrap()
+        .events
+        .iter()
+        .find(|r| r["action"] == "Turn skipped")
+        .unwrap();
+    assert_eq!(row["input"], false);
+    s.on_board(|t| t.on_aha());
+    assert!(s.can_act(Y));
+}

@@ -11,6 +11,7 @@ mod dhil;
 mod gilgamesh;
 mod huohuo;
 mod pela;
+mod permansor;
 mod rin;
 mod ruan_mei;
 mod saber;
@@ -28,6 +29,7 @@ use dhil::Dhil;
 use gilgamesh::Gilgamesh;
 use huohuo::Huohuo;
 use pela::Pela;
+use permansor::Permansor;
 use rin::Rin;
 use ruan_mei::RuanMei;
 use saber::Saber;
@@ -54,6 +56,9 @@ trait Kit: Default {
         vec![i as i32]
     }
     fn ult(s: &mut State, i: usize, arg: i32);
+    fn summon_turn(_s: &mut State, _i: usize, _key: &str) {
+        unreachable!("only actors with a summon can schedule it")
+    }
     fn accepts_energy() -> bool {
         true
     }
@@ -104,6 +109,7 @@ macro_rules! register {
             pub(crate) fn after_entry(self,s:&mut State,i:usize){match self{$(Self::$name=>$name::after_entry(s,i)),+}}
             pub(crate) fn actions(self,s:&State,i:usize,out:&mut Vec<Act>){match self{$(Self::$name=>$name::actions(s,i,out)),+}}
             pub(crate) fn act(self,s:&mut State,i:usize,act:Act){match self{$(Self::$name=>$name::act(s,i,act)),+}}
+            pub(crate) fn summon_turn(self,s:&mut State,i:usize,key:&str){match self{$(Self::$name=>$name::summon_turn(s,i,key)),+}}
             pub(crate) fn accepts_energy(self)->bool{match self{$(Self::$name=>$name::accepts_energy()),+}}
             pub(crate) fn refill(self,s:&mut State,i:usize){match self{$(Self::$name=>$name::refill(s,i)),+}}
             pub(crate) fn ult_targets(self,s:&State,i:usize)->Vec<i32>{match self{$(Self::$name=>$name::ult_targets(s,i)),+}}
@@ -144,7 +150,8 @@ register!(
     Cerydra = "1412",
     Seele = "1102",
     Acheron = "1308",
-    Ashveil = "1504"
+    Ashveil = "1504",
+    Permansor = "1414"
 );
 
 /// The enum is the explicit set of event boundaries provided by this host.
@@ -214,12 +221,15 @@ pub(crate) enum Event<'a> {
         tag: &'static str,
         damage: f64,
         crit: bool,
+        is_summon: bool,
     },
+    SummonTurn(SummonId),
     Attack {
         actor: usize,
         targets: &'a [usize],
         tag: &'static str,
         spent: bool,
+        is_summon: bool,
     },
     Kill {
         actor: usize,

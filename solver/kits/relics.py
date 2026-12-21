@@ -10,7 +10,7 @@ from .engine import KitEngine
 
 # These casts target one ally in the supported kits. A blast heal and a
 # party-wide Ultimate cannot give Sacerdos to their primary target.
-SINGLE_SKILL = {"1202", "1306", "1412"}
+SINGLE_SKILL = {"1202", "1306", "1412", "1414"}
 SINGLE_ULT = {"1202"}
 ALLY_ULT = {"1202", "1217", "1306"}
 TIMED = {"114", "121", "122", "131"}

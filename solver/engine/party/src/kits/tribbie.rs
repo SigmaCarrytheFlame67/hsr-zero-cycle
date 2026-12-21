@@ -9,7 +9,9 @@ pub(crate) struct Tribbie {
     stacks: u8,
     stack_time: u8,
     used: u8,
-    damage: [f64; 4],
+    // Character and summon attacks have independent E1 totals, even
+    // when a self-Bondmate rider belongs to the same party slot.
+    damage: [f64; 8],
     pursued: f64,
     converting: bool,
 }
@@ -67,8 +69,9 @@ impl Tribbie {
         k.converting = false;
         k.pursued = 0.;
     }
-    fn attack(s: &mut State, i: usize, actor: usize, targets: &[usize]) {
-        let total = std::mem::take(&mut Self::get_mut(s, i).damage[actor]);
+    fn attack(s: &mut State, i: usize, actor: usize, targets: &[usize], is_summon: bool) {
+        let total =
+            std::mem::take(&mut Self::get_mut(s, i).damage[actor + 4 * usize::from(is_summon)]);
         // Summons keep their own stable IDs even after earlier waves of
         // adds die. Five targets can be alive with an index greater than 7.
         let mut seen = Vec::with_capacity(targets.len());
@@ -211,7 +214,11 @@ impl Kit for Tribbie {
     fn observe(s: &mut State, i: usize, event: &mut Event<'_>) {
         match event {
             Event::Hit {
-                actor, tag, damage, ..
+                actor,
+                tag,
+                damage,
+                is_summon,
+                ..
             } if Self::get(s, i).zone > 0 && s.eid(i) >= 1 => {
                 let k = Self::get_mut(s, i);
                 if k.converting {
@@ -219,16 +226,21 @@ impl Kit for Tribbie {
                         k.pursued += *damage;
                     }
                 } else if *tag != "true" {
-                    k.damage[*actor] += *damage;
+                    k.damage[*actor + 4 * usize::from(*is_summon)] += *damage;
                 }
             }
-            Event::Attack { actor, targets, .. } if !Self::get(s, i).converting => {
-                Self::attack(s, i, *actor, targets);
+            Event::Attack {
+                actor,
+                targets,
+                is_summon,
+                ..
+            } if !Self::get(s, i).converting => {
+                Self::attack(s, i, *actor, targets, *is_summon);
             }
             Event::AfterAction(a) => {
                 let j = a.slot();
                 let k = Self::get_mut(s, i);
-                k.damage = [0.; 4];
+                k.damage = [0.; 8];
                 if a.0 == "ult" && j != i && k.used & (1 << j) == 0 {
                     k.used |= 1 << j;
                     s.q.request(Act::new("busy", i, j as i32));
@@ -241,7 +253,7 @@ impl Kit for Tribbie {
                 let k = Self::get_mut(s, i);
                 k.numinosity = k.numinosity.saturating_sub(1);
                 k.zone = k.zone.saturating_sub(1);
-                k.damage = [0.; 4];
+                k.damage = [0.; 8];
             }
             Event::TurnEnd {
                 actor,
@@ -253,16 +265,17 @@ impl Kit for Tribbie {
                     k.stacks = 0;
                 }
             }
-            Event::Phase | Event::BeforeAction(_) | Event::EnemyTurn { .. } => {
-                Self::get_mut(s, i).damage = [0.; 4]
-            }
+            Event::Phase
+            | Event::BeforeAction(_)
+            | Event::EnemyTurn { .. }
+            | Event::SummonTurn(_) => Self::get_mut(s, i).damage = [0.; 8],
             _ => {}
         }
     }
     fn counters(s: &State, i: usize) -> Value {
         let k = Self::get(s, i);
         json!({"numinosity":k.numinosity,"zone":k.zone,"stacks":k.stacks,"stack_time":k.stack_time,
-            "used":k.used,"damage":k.damage})
+            "used":k.used,"damage":&k.damage[..4]})
     }
     fn score(s: &State, i: usize) -> f64 {
         let k = Self::get(s, i);

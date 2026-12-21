@@ -27,7 +27,7 @@ const teams = {
   "silver-wolf":"Silver Wolf LV.999 · Elation",
   nova:"Himeko Nova · March 7th",
   waveflair:"Aventurine · Waveflair",
-  party:"Build a team · 16 characters",
+  party:"Build a team · 17 characters",
 };
 function teamOptions(stage) {
   if(stage==="pompom")return teams;
@@ -48,7 +48,7 @@ function panelOptions(db,team,u) {
     team==="evanescia"?[signature[u.char_id],"21064"]:
     team===moa?[u.cone_id]:(db.supported_cones?.[u.char_id]||[u.cone_id]);
   return {cones,
-    caverns:[...new Set([...(custom?["101","102","108","110","112","114","121","122","124","130","131","mixed"]:["110","129","130","133"]),u.cavern_id])],
+    caverns:[...new Set([...(custom?["101","102","108","110","112","114","121","122","124","130","131",...(u.char_id==="1414"?["103","128"]:[]),"mixed"]:["110","129","130","133"]),u.cavern_id])],
     planars:[...new Set([...(custom?["301","302","306","308","309","310","311","312","314","317","319","320","328","mixed"]:["308","310","312","317","325","326","329"]),u.planar_id])]};
 }
 // Choosing a teammate already in another slot swaps both builds. Techniques
@@ -127,6 +127,7 @@ function setupFor(catalog,stage="pompom",team,gear) {
 // Each starter is a roster and a search budget. No seed from a saved win
 // and no combat inputs are attached to the starter.
 const startingTeams={
+  souldragon:["Archer · Rin, Sparkle, Dan Heng PT",["1015","1508","1306","1414"],300],
   archer:["Archer · Rin, Tribbie, Sparkle",["1015","1508","1403","1306"],300],
   boots:["Archer · build four SPD boots",["1015","1508","1403","1306"],300],
   acheron:["Archer · Rin, Acheron, Huohuo",["1015","1508","1308","1217"],800],
@@ -154,6 +155,10 @@ function starterSetup(db,stage,id){
   if(stage==="pompom"){
     c.job.max_av=limit;
     if(id!=="archer"){c.job.width=12;c.attempts=8;}
+  }
+  if(id==="souldragon"){
+    if(stage==="pompom")c.job.width=8;
+    if(["swarm-nightmare","lance-of-fury"].includes(stage))c.job.units.forEach(u=>u.eidolon=2);
   }
   if(id==="acheron"||id==="ashveil"){
     if(stage==="pompom")c.job.width=15;

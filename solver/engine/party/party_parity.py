@@ -28,7 +28,7 @@ CATALOG = json.loads((HERE / "catalog.json").read_text(encoding="utf8"))
 PANELS = {p["char_id"]: p for p in CATALOG["units"]}
 DEBUFFS = ("Figment", "Preemptive Strike", "Exposed", "Full Analysis", "Horror-Struck", "Archer: Quantum Weakness", "An Gal Ta Ki Gal Šè", "Thanatoplum Rebloom", "Gravity imprisonment", "Synthetic Black Hole", "Edge of the Void", "Weightless", "Butterfly Flurry",
            "Shrined Fire for Mirrored Soul", "Ashveil: Bait DEF Down", "Ashveil: Beware", "Ashveil: All-Type RES Down",
-           *(f"Mirage Fizzle:{i}" for i in range(4)), "Umbra Devourer")
+           *(f"Mirage Fizzle:{i}" for i in range(4)), "Umbra Devourer", "Souldragon vulnerability")
 
 
 class Packets(list):
@@ -69,13 +69,20 @@ def simulate(req, record=True):
     return sim
 
 
-def resources(k):
+def resources(k, s):
     def ttl(key, actor=None):
         return k.timers.get((key, k.i if actor is None else actor), 0)
 
     def clock(key):
         return [ttl(key, j) for j in range(4)]
 
+    if k.cid == "1414":
+        dragon = s.summons.get((k.i, k.DRAGON))
+        return dict(bond=None if k.bond < 0 else k.bond, enhanced=k.enhanced, source_atk=k.source_atk,
+                    dragon=None if dragon is None else [dragon.spd, dragon.gauge],
+                    shield=s.ally_shield, pool=k.pool[:4], underlying=k.underlying[:4],
+                    turns=clock("shield"), penetration=clock("penetration"),
+                    redoubt=clock("redoubt"), redoubt_dmg=k.redoubt)
     if k.cid == "1213":
         return dict(heart=k.heart, squama=k.squama, pen=k.pen, outroar=k.outroar, turns=k.outroar_turns)
     if k.cid == "1306":
@@ -150,7 +157,7 @@ def snapshot(s):
         sp=s.sp, cap=s.sp_cap, pl=s.points, pommy=s.pommy, bliss=s.work_bliss,
         draw=rng.getrandbits(32), cleared=s.cleared, wiped=s.wiped,
         legal=[] if s.wiped or s.cleared or s.av >= s.max_av else s.legal_actions(),
-        kits=[resources(k) for k in s.kits], packets=list(s.hit_log), gear=equipment(s),
+        kits=[resources(k, s) for k in s.kits], packets=list(s.hit_log), gear=equipment(s),
         debuffs=[[min(65535,s.debuffs.get((-10-t, name), 0)) for name in DEBUFFS] for t in range(5)],
     )
     s.hit_log.clear()
@@ -286,7 +293,7 @@ def requests(start=0, count=120, varied=False, max_av=300, seed=1, orders=None):
                 choices = [c["cone_id"] for c in CATALOG["cones"]
                            if c["path"] == PANELS[p["char_id"]]["path"]]
                 p.update(eidolon=rng.randrange(7), superimposition=rng.randrange(1, 6),
-                         cone_id=rng.choice(choices), cavern_id=rng.choice(["101", "102", "108", "110", "112", "114", "121", "122", "124", "130", "131", "mixed"]),
+                         cone_id=rng.choice(choices), cavern_id=rng.choice(["101", "102", "103", "108", "110", "112", "114", "121", "122", "124", "128", "130", "131", "mixed"]),
                          planar_id=rng.choice(["301", "302", "306", "308", "309", "310", "311", "312", "314", "317", "319", "320", "325", "326", "328", "mixed"]),
                          spd=rng.uniform(80, 210), res=rng.choice([10, 29.99, 30, 44]),
                          ehr=rng.uniform(0, 120), cr=rng.uniform(5, 100), cd=rng.uniform(50, 240),
@@ -375,6 +382,43 @@ def strikers(modes):
         check(cmd, traces)
 
 
+def souldragon(modes):
+    """Check independent summon gauges and per-recipient shield/equipment state."""
+    for ids in (("1414", "1015", "1508", "1306"), ("1414", "1412", "1403", "1217"),
+                ("1414", "1504", "1308", "1509")):
+        orders = list(permutations(ids))
+        for rank in range(7):
+            trials = []
+            for n, q in enumerate(requests(count=24, orders=orders, max_av=500, seed=11731 + rank * 24)):
+                owner = orders[n].index("1414")
+                for unit in q["units"]:
+                    unit["eidolon"] = rank
+                q["units"][owner].update(cavern_id=("128", "103", "110", "121")[n % 4],
+                                         cone_id="23051" if n % 3 else "21043", superimposition=1 + n % 5)
+                q["tech_starter"] = (rank + n) % 4
+                q["use_tech"] = [j != owner or n % 7 != 0 for j in range(4)]
+                trials.append(trace(q))
+            for mode in modes:
+                check(runner(mode), trials)
+
+    cases = (HERE / "examples/souldragon.jsonl").read_text(encoding="utf8").splitlines()
+    reqs = [json.loads(line) for line in cases]
+    assert all("path" not in q and "forced" not in q for q in reqs)
+    for mode in modes:
+        cmd = runner(mode)
+        results = batch(cmd, reqs)
+        replays = batch(cmd, [dict(q, op="replay", path=r["path"], verify=0)
+                              for q, r in zip(reqs, results)])
+        traces = []
+        for q, result, replay in zip(reqs, results, replays):
+            assert result["status"] == replay["status"] == "clear", (q, result["status"])
+            compare(result["events"], replay["events"])
+            assert any(e["actor"] == "Souldragon" and not e["input"] for e in result["events"])
+            if q["stage"] == "pompom":
+                traces.append(trace(q, result["path"]))
+        check(cmd, traces)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=120, help="Random paths, 0 to skip.")
@@ -384,12 +428,15 @@ def main():
     parser.add_argument("--varied", action="store_true")
     parser.add_argument("--all-teams", action="store_true", help="One slot order per quartet, overriding --count.")
     parser.add_argument("--runner", choices=["native", "wasm", "both"], default="wasm")
+    parser.add_argument("--souldragon", action="store_true", help="Check all Souldragon examples, orders and ranks.")
     parser.add_argument("--strikers", action="store_true", help="Check all striker examples, orders and ranks.")
     parser.add_argument("--examples", action="store_true", help="Run searches and verify found paths.")
     parser.add_argument("--first", type=int, default=1001)
     parser.add_argument("--verify", type=int, default=8, help="Held-out trials for each example.")
     args = parser.parse_args()
     modes = ["native", "wasm"] if args.runner == "both" else [args.runner]
+    if args.souldragon:
+        souldragon(modes)
     if args.strikers:
         strikers(modes)
     if args.examples:

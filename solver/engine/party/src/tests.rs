@@ -404,6 +404,7 @@ fn saber_overflow_survives_payment_and_joint_follow_has_two_owners() {
             targets: &[KING],
             tag: "skill",
             spent: false,
+            is_summon: false,
         });
     }
     assert_eq!(numbers(&s, 1)["pending"], true);
@@ -428,6 +429,7 @@ fn ruan_mei_rebloom_extends_each_enemy_only_once_until_its_next_break() {
             targets: &[KING, 1],
             tag: "basic",
             spent: false,
+            is_summon: false,
         })
     };
     attack(&mut s);
@@ -705,4 +707,153 @@ fn umbra_expires_and_refreshes_before_the_fourth_follow_up() {
         s.finish(1, &[0], "fua", false);
     }
     assert_eq!(s.mods(Query::panel(1)).atk, before);
+}
+
+fn permansor(rank: u8, cone: &str, cavern: &str, tech: bool) -> State {
+    let mut req = request(["1414", "1015", "1508", "1306"]);
+    req["units"][0] = json!({"char_id":"1414","eidolon":rank,"cone_id":cone,"cavern_id":cavern});
+    req["tech_starter"] = json!(1);
+    req["use_tech"] = json!([tech, false, false, false]);
+    State::new(Config::new(&req).unwrap(), 11, true)
+}
+
+#[test]
+fn automatic_bond_counts_as_one_single_target_sacerdos_skill() {
+    let mut s = permansor(0, "23051", "121", true);
+    let baseline = permansor(0, "23051", "mixed", true);
+    let before = baseline.mods(Query::panel(1)).cd;
+    assert!((s.mods(Query::panel(1)).cd - before - 0.18).abs() < 1e-9);
+    s.emit(Event::BeforeAction(Act("skill", 0, 1)));
+    s.role(0).act(&mut s, 0, Act("skill", 0, 1));
+    assert!((s.mods(Query::panel(1)).cd - before - 0.36).abs() < 1e-9);
+    assert_eq!(
+        s.mods(Query::panel(2)).cd,
+        baseline.mods(Query::panel(2)).cd
+    );
+}
+
+#[test]
+fn dragon_keeps_elapsed_time_when_bondmate_changes() {
+    let mut s = permansor(0, "23051", "mixed", false);
+    assert_eq!(s.gauge[0], 6000.);
+    assert!(s.summons.is_empty());
+    s.energy[0] = 0.;
+    s.role(0).act(&mut s, 0, Act("skill", 0, 1));
+    assert_eq!(s.summons[0].spd, 165.);
+    s.finish(1, &[KING], "basic", false);
+    assert_eq!(s.summons[0].gauge, 8500.);
+    assert!((s.energy[0] - 36. * s.u(0).err).abs() < 1e-8);
+    s.role(0).act(&mut s, 0, Act("skill", 0, 2));
+    s.finish(1, &[KING], "basic", false);
+    assert_eq!(s.summons.len(), 1);
+    assert_eq!(s.summons[0].gauge, 8500.);
+    s.finish(2, &[KING], "basic", false);
+    assert_eq!(s.summons[0].gauge, 7000.);
+    let mut child = s.clone();
+    child.elapse_summons(10.);
+    assert_eq!(child.summons[0].gauge, 5350.);
+    assert_eq!(s.summons[0].gauge, 7000.);
+    child.hp[2] = 0.;
+    child.emit(Event::Attacked {
+        actor: 2,
+        target: KING,
+        damage: 1.,
+    });
+    assert!(child.summons.is_empty());
+    assert!(numbers(&child, 0)["bond"].is_null());
+}
+
+#[test]
+fn dragon_preserves_old_charges_and_cannot_charge_its_own_follow_up() {
+    let mut s = permansor(2, "23051", "128", true);
+    assert_eq!(numbers(&s, 0)["bond"], 1);
+    s.role(0).act(&mut s, 0, Act("skill", 0, 0));
+    let sp = s.sp;
+    s.role(0).ult(&mut s, 0, 0);
+    assert_eq!(s.sp, sp + 1);
+    assert_eq!(numbers(&s, 0)["enhanced"], 4);
+    assert_eq!(s.summons[0].gauge, 0.);
+    let before = s.energy[0];
+    s.summon_turn(s.summons[0].id);
+    assert_eq!(s.energy[0], before);
+    assert_eq!(s.summons[0].gauge, 10000.);
+    assert_eq!(numbers(&s, 0)["enhanced"], 3);
+    s.role(0).ult(&mut s, 0, 0);
+    assert_eq!(numbers(&s, 0)["enhanced"], 7);
+}
+
+#[test]
+fn dragon_shield_caps_by_recipient_and_expires_independently() {
+    for (set, ratio) in [("103", 1.20), ("128", 1.22), ("mixed", 1.)] {
+        let mut s = permansor(0, "23051", set, true);
+        let expected = (0.2 * numbers(&s, 0)["source_atk"].as_f64().unwrap() + 400.) * ratio;
+        assert!((s.shield[1] - expected).abs() < 1e-7);
+        s.sp = 5;
+        for _ in 0..3 {
+            s.role(0).act(&mut s, 0, Act("skill", 0, 1));
+        }
+        assert!((s.shield[1] - 3. * expected).abs() < 1e-7);
+        s.emit(Event::TurnEnd {
+            actor: 1,
+            extra: true,
+        });
+        assert_eq!(numbers(&s, 0)["turns"][1], 3);
+        for _ in 0..3 {
+            s.emit(Event::TurnEnd {
+                actor: 1,
+                extra: false,
+            });
+        }
+        assert_eq!(s.shield[1], 0.);
+        assert!(s.shield[2] > 0.);
+    }
+}
+
+#[test]
+fn concert_and_recluse_count_only_unbroken_shields() {
+    let mut s = permansor(0, "21043", "128", true);
+    let before = s.mods(Query::panel(0)).dmg;
+    let cd = s.mods(Query::panel(2)).cd;
+    let old = s.hp[2];
+    s.take_hit(2, KING, s.shield[2] + 100.);
+    assert_eq!(s.shield[2], 0.);
+    assert!((s.hp[2] - old + 100.).abs() < 1e-8);
+    assert!((before - s.mods(Query::panel(0)).dmg - 0.04).abs() < 1e-8);
+    assert!((cd - s.mods(Query::panel(2)).cd - 0.15).abs() < 1e-8);
+}
+
+#[test]
+fn redoubt_uses_lowest_current_hp_and_snapshots_summon_ownership() {
+    let mut s = permansor(1, "23051", "128", true);
+    s.hp = [1000., 500., 1500., 1000.];
+    let heal = 0.10 * numbers(&s, 0)["source_atk"].as_f64().unwrap();
+    s.emit(Event::BeforeUltimate(Act("ult", 0, 0)));
+    assert!((s.hp[0] - 1000. - heal).abs() < 1e-7);
+    assert!((s.hp[1] - 500. - heal * 2.).abs() < 1e-7);
+    s.role(0).act(&mut s, 0, Act("skill", 0, 2));
+    assert_eq!(
+        numbers(&s, 0)["redoubt_dmg"],
+        json!([0.24, 0.36, 0.24, 0.24])
+    );
+    for _ in 0..3 {
+        s.emit(Event::TurnEnd {
+            actor: 1,
+            extra: false,
+        });
+    }
+    assert_eq!(numbers(&s, 0)["redoubt_dmg"], json!([0.24, 0., 0.24, 0.24]));
+}
+
+#[test]
+fn dragon_e6_aura_and_defense_ignore_follow_the_bond() {
+    let mut s = permansor(6, "23051", "128", true);
+    let base = s.mods(Query::panel(2));
+    assert!(s.has(KING, Debuff::Souldragon));
+    s.role(0).act(&mut s, 0, Act("skill", 0, 2));
+    let m = s.mods(Query::panel(2));
+    assert!((m.ignore - base.ignore - 0.12).abs() < 1e-8);
+    assert!((m.dr - base.dr - 0.20).abs() < 1e-8);
+    assert!(m.vuln >= 0.2);
+    s.role(0).ult(&mut s, 0, 0);
+    assert!((s.mods(Query::panel(2)).pen - m.pen - 0.18).abs() < 1e-8);
 }

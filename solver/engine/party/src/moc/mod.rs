@@ -208,6 +208,10 @@ impl State {
                     status[j] = 999;
                 }
             }
+            let dragon = Debuff::Souldragon as usize;
+            if self.debuffs.iter().any(|row| row[dragon] != 0) {
+                status[dragon] = u16::MAX;
+            }
             self.debuffs.resize(count, status);
             self.sync_umbra();
         }
@@ -244,6 +248,9 @@ impl State {
                 m.guard = hsr_common::firewall::Firewall::new(self.cfg.moc.unwrap().firewall);
                 m.instant_gauge = 10000.;
                 self.gauge.fill(10000.);
+                for x in &mut self.summons {
+                    x.gauge = 10000.;
+                }
                 self.zero_tick = 0;
                 self.zero_at.fill(0);
                 self.active = None;

@@ -4,13 +4,14 @@ use hsr_stages::BoardClock;
 #[derive(Clone, Copy)]
 enum Next {
     Player(usize),
+    Summon(SummonId),
     Stage(BoardClock),
     Instant,
 }
 
 impl State {
     pub(crate) fn moc_turn_start(&mut self, turn: Turn) -> bool {
-        self.on_board(|b| b.on_player_turn_start(turn.i, turn.extra));
+        self.on_board(|b| b.begin_player_turn(turn.i, turn.extra));
         self.sync_board();
         !self.done()
     }
@@ -37,6 +38,9 @@ impl State {
                 100 + i as u32
             };
             check(self.gauge[i] / self.spd[i], rank, Next::Player(i));
+        }
+        for x in &self.summons {
+            check(x.gauge / x.spd, 150, Next::Summon(x.id));
         }
         if let Some(e) = self.board().unwrap().next_event() {
             check(e.dt, 200, Next::Stage(e));
@@ -67,6 +71,7 @@ impl State {
         for i in SLOTS {
             self.gauge[i] = (self.gauge[i] - self.spd[i] * dt).max(0.);
         }
+        self.elapse_summons(dt);
         if dt > 0. {
             self.emit(Event::Elapsed(dt));
         }
@@ -80,6 +85,7 @@ impl State {
                 });
                 return;
             }
+            Next::Summon(id) => self.summon_turn(id),
             Next::Stage(e) => self.moc_enemy_turn(e),
             Next::Instant => self.neutral_instant(),
         }
@@ -192,7 +198,9 @@ impl State {
                         effects.ignore += m.ignore;
                         effects.pen += m.pen;
                     }
-                    Role::Sparkle | Role::Rin | Role::Tribbie => effects.vuln += m.vuln,
+                    Role::Sparkle | Role::Rin | Role::Tribbie | Role::Permansor => {
+                        effects.vuln += m.vuln
+                    }
                     _ => {}
                 }
             }

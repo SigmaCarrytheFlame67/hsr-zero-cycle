@@ -12,6 +12,7 @@ mod moc;
 mod relics;
 mod search;
 mod stage;
+mod summons;
 mod turns;
 pub use abi::run;
 use combat::{Debuff, Hit, Mods, Query};
@@ -19,6 +20,7 @@ use data::{Buff, Config, Elem, Unit};
 use kits::{Event, KitState, Role};
 pub use search::dispatch;
 use stage::{Add, Boss};
+use summons::{Summon, SummonId};
 const KING: usize = 0;
 const NO_ACTOR: usize = usize::MAX;
 const SLOTS: std::ops::Range<usize> = 0..4;
@@ -112,6 +114,7 @@ struct State {
     max_hp: [f64; 4],
     hp: [f64; 4],
     shield: [f64; 4],
+    summons: Vec<Summon>,
     energy: [f64; 4],
     moon: [Option<(bool, f64)>; 4],
     moon_ready: bool,
@@ -186,6 +189,7 @@ impl State {
             max_hp: hp,
             hp,
             shield: [0.; 4],
+            summons: Vec::new(),
             energy,
             moon: [None; 4],
             moon_ready: cfg.castorice,
@@ -414,6 +418,9 @@ impl State {
         let mut e = json!({"av":self.av,"wave":self.phase,"actor":actor,"action":action,"input":input,
             "target":target,"sp":self.sp,"energy":self.energy,"hp":self.boss.hp,"party_hp":self.hp,
             "toughness":self.boss.tough,"punchline":self.points,"pommy":self.pommy});
+        if !self.summons.is_empty() || self.shield.iter().any(|&v| v > 0.) {
+            e["party_shield"] = json!(self.shield);
+        }
         if input {
             if !self.window.is_empty() {
                 e["timing"] = json!(self.window);

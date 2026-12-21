@@ -95,7 +95,10 @@ impl State {
                     }
                     121 if (0..4).contains(&act.2)
                         && ((is_skill
-                            && matches!(role, Role::Tingyun | Role::Sparkle | Role::Cerydra))
+                            && matches!(
+                                role,
+                                Role::Tingyun | Role::Sparkle | Role::Cerydra | Role::Permansor
+                            ))
                             || (is_ult && role == Role::Tingyun)) =>
                     {
                         let j = act.2 as usize;

@@ -38,11 +38,12 @@ PARTY = [
     ("1102", "23001", 1, 1, "108", "309", 145),
     ("1308", "23024", 2, 1, "122", "314", 140),
     ("1504", "23056", 1, 1, "110", "306", 145),
+    ("1414", "23051", 1, 1, "128", "317", 160),
 ]
 CONES = ("23015", "24000", "21012", "21019", "21018", "23021", "23019",
          "23003", "20012", "21015", "22000", "23017", "21021", "20015",
          "24001", "21010", "23046", "23020", "23061", "24004", "23028", "21013", "21027", "23038", "23004", "23007", "23024", "23059", "23056",
-         "23045", "23062", "23048", "23001")
+         "23045", "23062", "23048", "23001", "23051", "21043")
 
 
 def unit_data(cid, cone, e, s, cavern, planar, speed):
@@ -58,6 +59,8 @@ def unit_data(cid, cone, e, s, cavern, planar, speed):
         goal = {"cr": 70, "relic_mains": {"rope": "atk", "orb": "element"}}
     elif cid in ("1102", "1509", "1504"):
         goal = {"cr": 85}
+    elif cid == "1414":
+        goal = {"relic_mains": {"rope": "err", "orb": "atk", "body": "atk"}}
     elif cid == "1303":
         goal = {"be": 160}
     elif cid == "1004":
@@ -118,6 +121,11 @@ def cone_data(cid):
             raw["team_vuln"] = 0.
             (_, raw["umbra_count"], raw["umbra_turns"], raw["umbra_atk"],
              raw["umbra_vuln"]) = c["params_by_s"][s - 1]
+        if cid == "23051":
+            (_, raw["redoubt_dmg"], raw["redoubt_summon"], raw["redoubt_turns"],
+             raw["redoubt_heal"], raw["redoubt_extra"]) = c["params_by_s"][s - 1]
+        if cid == "21043":
+            raw["concert"] = c["params_by_s"][s - 1][1]
         levels.append({k: v for k, v in raw.items() if v and k not in
                        ("cone_id", "name", "superimposition", "has_effect")})
     keys = sorted(set().union(*levels))
