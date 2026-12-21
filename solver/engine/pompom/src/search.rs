@@ -478,6 +478,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         "verification":verify(&c,&path,first,if s.won(){count}else{0})});
     if trace {
         out["states"] = json!(r.states);
+        out["details"] = Value::Array(r.details);
         out["packets"] = json!(r.packets)
     }
     if let Some(b) = s.board() {

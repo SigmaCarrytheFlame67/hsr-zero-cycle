@@ -114,12 +114,19 @@ impl Sim<'_> {
                         for &t in &v {
                             self.hit(Y, t, Hit::el(el[1] * scale, 20.).points(n as f64))
                         }
-                        for _ in 0..el[4] as usize {
+                        for bounce in 1..=el[4] as usize {
                             let t = self.roll(&v);
+                            if self.tracing() {
+                                self.detail(
+                                    "bounces",
+                                    json!({"index":bounce,"target":t,"name":self.add_name(t)}),
+                                );
+                            }
                             self.hit(
                                 Y,
                                 t,
                                 Hit {
+                                    bounce,
                                     limbo: true,
                                     ..Hit::el(el[5] * scale, 5.).points(n as f64)
                                 },
@@ -167,6 +174,7 @@ impl Sim<'_> {
                         let amount = ratio * total / left.len() as f64;
                         self.instant_damage = Some(0.);
                         for t in left {
+                            let before = self.before_hit_detail(t);
                             if self.moc.is_some() {
                                 if !self.alive(t) {
                                     continue;
@@ -178,7 +186,12 @@ impl Sim<'_> {
                             } else {
                                 self.apply(t, amount, 0., A, false, false)
                             }
-                            if self.rec.as_ref().is_some_and(|r| r.trace) {
+                            if let Some(before) = before {
+                                self.finish_hit_detail(
+                                    t,
+                                    before,
+                                    json!({"actor":A,"kind":"true","damage":amount,"coef":ratio}),
+                                );
                                 let target = self.packet_target(t);
                                 self.rec.as_mut().unwrap().packets.push(json!([
                                     A, target, "true", ratio, false, amount, self.tough
@@ -263,14 +276,21 @@ impl Sim<'_> {
                     )
                 }
             }
-            for _ in 0..n {
+            for bounce in 1..=n {
                 let t = self.roll(&v);
+                if self.tracing() {
+                    self.detail(
+                        "bounces",
+                        json!({"index":bounce,"target":t,"name":self.add_name(t)}),
+                    );
+                }
                 self.hit(
                     E,
                     t,
                     Hit {
                         mult,
                         ult: true,
+                        bounce,
                         limbo: true,
                         ..Hit::ordinary(u.skills.ult[2], 5.)
                     },
@@ -281,6 +301,7 @@ impl Sim<'_> {
                         t,
                         Hit {
                             mult,
+                            bounce,
                             limbo: true,
                             ..Hit::el(u.skills.talent[7], 0.).points(pts)
                         },
@@ -322,13 +343,20 @@ impl Sim<'_> {
             )
         }
         if !v.is_empty() {
-            for _ in 0..x[2] as usize {
+            for bounce in 1..=x[2] as usize {
                 let t = self.roll(&v);
+                if self.tracing() {
+                    self.detail(
+                        "bounces",
+                        json!({"index":bounce,"target":t,"name":self.add_name(t)}),
+                    );
+                }
                 self.hit(
                     A,
                     t,
                     Hit {
                         ult: true,
+                        bounce,
                         limbo: true,
                         ..Hit::el(x[3], 5.).points(cb)
                     },

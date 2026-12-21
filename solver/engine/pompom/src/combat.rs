@@ -13,6 +13,7 @@ pub(super) struct Hit {
     pub skill: bool,
     pub ult: bool,
     pub limbo: bool,
+    pub bounce: usize,
     pub borrow: usize,
     pub rider: bool,
 }
@@ -28,6 +29,7 @@ impl Hit {
             skill: false,
             ult: false,
             limbo: false,
+            bounce: 0,
             borrow: NONE,
             rider: false,
         }
@@ -301,6 +303,8 @@ impl Sim<'_> {
                 * (1. + vuln)
                 * (1. - dr)
         });
+        let before = self.before_hit_detail(t);
+        let mut factors = None;
         let dmg = if h.elation {
             let mut merry = h.merry;
             if p.e >= 2 {
@@ -332,6 +336,10 @@ impl Sim<'_> {
             if h.rider {
                 el = el.max(self.elation(Y))
             }
+            if before.is_some() {
+                factors = Some(json!({"base":7535.107, "mult":mult,"elation":el,
+                    "points":n,"merry":merry}));
+            }
             7535.107
                 * h.coef
                 * mult
@@ -360,6 +368,9 @@ impl Sim<'_> {
             } else {
                 u.atk + stage.as_ref().map_or(0., |s| s.atk_bonus * u.base_atk)
             };
+            if before.is_some() {
+                factors = Some(json!({"base":stat,"mult":h.mult,"boost":boost}));
+            }
             stat * h.coef
                 * h.mult
                 * cm
@@ -380,13 +391,19 @@ impl Sim<'_> {
         }
         if stage.is_some() {
             self.board_damage(attacker, t, dmg, h.tough, h.elation, break_mitigation);
-            return;
+        } else {
+            if let Some(amount) = self.instant_damage.as_mut() {
+                *amount += dmg
+            }
+            let tough = if t == 0 && element != 4 { h.tough } else { 0. };
+            self.apply(t, dmg, tough, attacker, h.elation, false);
         }
-        if let Some(amount) = self.instant_damage.as_mut() {
-            *amount += dmg
+        if let Some(before) = before {
+            let kind = if h.elation { "elation" } else { "ordinary" };
+            self.finish_hit_detail(t,before,json!({"actor":attacker,"stats":i,"kind":kind,"damage":dmg,
+                "bounce":h.bounce,"coef":h.coef,"crit":critical,"rate":rate,"cd":cd,"crit_mult":cm,
+                "def_mult":defense,"res":res,"pen":pen,"vuln":vuln,"reduction":dr,"stance":tm,"factors":factors}));
         }
-        let tough = if t == 0 && element != 4 { h.tough } else { 0. };
-        self.apply(t, dmg, tough, attacker, h.elation, false);
     }
 
     pub(super) fn post(&mut self, i: usize, targets: &[usize], spent: bool, mut elation: bool) {

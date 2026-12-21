@@ -416,6 +416,9 @@ impl Sim<'_> {
             event.as_object_mut().unwrap().extend(x.clone())
         }
         r.before = self.damage;
+        if r.trace {
+            r.details.push(std::mem::take(&mut r.detail));
+        }
         r.events.push(event);
     }
     pub(super) fn snapshot(&mut self) {

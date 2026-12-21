@@ -71,6 +71,9 @@ impl Sim<'_> {
         if i != E && couple {
             let share = n * 0.5;
             n -= share;
+            if self.tracing() {
+                self.detail("transfers", json!({"from":i,"share":share,"extra":if self.unit(E).e>=2 {share*0.5} else {0.}}));
+            }
             self.gain_cb(E, share);
             if self.unit(E).e >= 2 {
                 self.gain_cb(E, share * 0.5)
@@ -88,6 +91,9 @@ impl Sim<'_> {
             if self.ascend > 0 {
                 self.party += n;
                 if self.party >= 480. {
+                    if self.tracing() {
+                        self.detail("enhancements", json!({"before":self.party-n,"gain":n,"after":self.party%480.,"already_ready":self.boost}));
+                    }
                     self.party %= 480.;
                     self.boost = true
                 }
@@ -138,6 +144,7 @@ impl Sim<'_> {
             }
             + self.board().map_or(0., |b| b.ally_err_bonus(i));
         let gain = base * err + fixed;
+        let (previous, fox, bank) = (self.energy[i], self.fox, self.overflow);
         if i == E && gain > 0. {
             let actual = (u.max_en - self.energy[i]).max(0.).min(gain);
             self.energy[i] += actual;
@@ -151,6 +158,23 @@ impl Sim<'_> {
             }
         } else {
             self.energy[i] = (self.energy[i] + gain).clamp(0., u.max_en)
+        }
+        if self.tracing() && gain != 0. {
+            let source = if !couple && base > 0. {
+                "CB conversion"
+            } else if !couple {
+                "Overflow refund"
+            } else if base > 0. {
+                "Base"
+            } else {
+                "Fixed"
+            };
+            self.detail(
+                "energy",
+                json!({"actor":i,"source":source,"base":base,"err":err,"fixed":fixed,
+                "before":previous,"after":self.energy[i],"gained":self.energy[i]-previous,
+                "fox":self.fox-fox,"stored":self.overflow-bank}),
+            );
         }
     }
     pub(super) fn gain(&mut self, i: usize, base: f64) {

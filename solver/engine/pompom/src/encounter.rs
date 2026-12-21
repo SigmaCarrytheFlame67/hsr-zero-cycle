@@ -397,13 +397,31 @@ impl Sim<'_> {
             let dmg = base * share
                 + 90. * 236.53471 * 3. * share * mult
                 + if broken_now { burst * mult } else { 0. };
+            let before = self.before_hit_detail(0);
             self.apply(0, dmg, amount, NONE, false, true);
+            if let Some(before) = before {
+                self.finish_hit_detail(
+                    0,
+                    before,
+                    json!({"actor":NONE,"kind":"Pommy","damage":dmg,
+                    "share":share,"break_damage":if broken_now { burst * mult } else {0.}}),
+                );
+            }
         }
         let exit = self.stacks == 1;
         self.stacks = (self.stacks - 1).max(0);
         if exit && self.hp > 0. {
             self.steam = false;
-            self.apply(0, self.max_hp() * 0.10, 0., NONE, false, false)
+            let before = self.before_hit_detail(0);
+            let damage = self.max_hp() * 0.10;
+            self.apply(0, damage, 0., NONE, false, false);
+            if let Some(before) = before {
+                self.finish_hit_detail(
+                    0,
+                    before,
+                    json!({"actor":NONE,"kind":"Antibac","damage":damage}),
+                );
+            }
         }
         self.pommy_pending = false;
         self.charge(-80, false);

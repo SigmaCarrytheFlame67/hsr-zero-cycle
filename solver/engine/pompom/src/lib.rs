@@ -10,6 +10,7 @@ mod audit;
 mod combat;
 mod config;
 mod encounter;
+mod inspection;
 mod moc;
 mod resources;
 mod search;
@@ -209,6 +210,8 @@ struct Recorder {
     events: Vec<Value>,
     states: Vec<Value>,
     packets: Vec<Value>,
+    detail: Value,
+    details: Vec<Value>,
     extra: Value,
     trace: bool,
     window: String,
