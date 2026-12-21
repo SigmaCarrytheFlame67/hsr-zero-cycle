@@ -5,18 +5,20 @@ unconditional "properties" entry, including four-piece SPD changes. Only
 add the remaining battle effects here. Use combat stats for "current" and
 panel SPD for "before entering battle". MoC has its own equipment hooks.
 """
+from .dreamlit import DreamlitEngine
 from .engine import KitEngine
 
 # These casts target one ally in the supported kits. A blast heal and a
 # party-wide Ultimate cannot give Sacerdos to their primary target.
-SINGLE_SKILL = {"1202", "1306"}
+SINGLE_SKILL = {"1202", "1306", "1412"}
 SINGLE_ULT = {"1202"}
 ALLY_ULT = {"1202", "1217", "1306"}
 TIMED = {"114", "121", "122", "131"}
 
 
-class RelicEngine(KitEngine):
+class RelicEngine(DreamlitEngine, KitEngine):
     def _init_kits(self):
+        self._dream_setup()
         self._fleet = tuple(i for i, u in enumerate(self.units) if u.planar_id == "302")
         self._izumo = tuple(
             u.planar_id == "314" and any(i != j and u.path == ally.path
@@ -34,8 +36,12 @@ class RelicEngine(KitEngine):
     def _clone_kits(self, cp):
         super()._clone_kits(cp)
         cp._gear = self._gear.copy()
+        cp.dream_clocks = {i: tuple(row.copy() for row in rows)
+                           for i, rows in self.dream_clocks.items()}
 
     def emit(self, event, **kw):
+        if event == "before_action" and kw.get("kind") in ("skill", "ult") and not self._setting_up:
+            self._dream_on_ally(kw["actor"], kw["kind"], kw["arg"])
         if self._timed_sets and not self._setting_up and event in (
                 "turn_start", "turn_end", "before_action", "after_action"):
             self._relic_action(event, kw)

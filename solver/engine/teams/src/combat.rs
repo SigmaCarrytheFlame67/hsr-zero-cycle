@@ -93,7 +93,7 @@ impl State {
             cr += self.u(YG).cone[1];
             cd += self.u(YG).cone[2];
         }
-        cd += self.cfg.keel + if self.pearl.dream[1][i] > 0 { 0.12 } else { 0. };
+        cd += self.cfg.keel + self.dream.crit_damage(i);
         if self.sw() {
             cd += self.sparx_team_cd();
         }

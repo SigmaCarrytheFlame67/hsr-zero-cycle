@@ -71,6 +71,39 @@ function createPlanner(engine, notify = () => {}) {
       notes:ids.flatMap(id=>pool[id].notes)
     }));
   }
+  // Trace only one replay. Never carry the extra per-hit data in a beam,
+  // ranking sample, or verification batch.
+  function inspect(job,path,seed,expected) {
+    const isEva=(job.team==="evanescia"||(!job.team&&job.stage==="pompom"));
+    const withHits=isEva||(job.stage!=="pompom"&&["silver-wolf","nova","waveflair"].includes(job.team));
+    const r=invoke({...job,op:"replay",path,seed,verify:0,trace:withHits});
+    if(withHits) {
+      if(expected&&(expected.events.length!==r.events.length||expected.events.some((e,i)=>{
+        const row=r.events[i];
+        return e.actor!==row.actor||e.action!==row.action||e.av!==row.av||e.hp!==row.hp||e.damage!==row.damage;
+      })))throw new Error("The detailed replay diverged from the planned events.");
+      const details=r.details||r.events.map(()=>null);
+      if(details.length!==r.events.length)throw new Error("Incomplete combat trace.");
+      r.events.forEach((e,i)=>{
+        if(e.hits&&!details[i]?.hits)(details[i]||={}).hits=e.hits;
+        if(e.ticks)(details[i]||={}).ticks=e.ticks;
+        if(e.stage_energy&&!isEva){
+          (details[i]||={}).gains=e.stage_energy;
+          delete e.stage_energy;
+        }
+        if(!isEva&&e.formation){
+          for(const key of ["gauge","speed","instant","formation"]){
+            (details[i]||={})[key]=e[key];
+            delete e[key];
+          }
+        }
+        delete e.hits;delete e.ticks;
+      });
+      if(details.some(Boolean))r.details=details;
+      delete r.states;delete r.packets;
+    }
+    return r;
+  }
   function plan({job, first = 1, attempts = 32, trials = 500, goal = "first", gear}) {
     const start = performance.now();
     integer(first, "First seed", 0, 2147483647);
@@ -119,7 +152,8 @@ function createPlanner(engine, notify = () => {}) {
     if (best.notes) result.notes=[...(result.notes || []), ...best.notes];
     const planningMs = performance.now() - start;
     if (result.status === "clear") {
-      const replay = invoke({...winner, op:"replay", path:result.path});
+      const replay = inspect(winner,result.path,winner.seed,result);
+      if(replay.details)result.details=replay.details;
       if (replay.status !== "clear" || Math.abs(replay.av - result.av) > 1e-8 ||
           (replay.used ?? replay.executed ?? result.path.length) !== result.path.length) {
         throw new Error("The candidate did not reproduce its own planning run.");
@@ -135,7 +169,7 @@ function createPlanner(engine, notify = () => {}) {
       case "plan": return plan(data);
       case "diagnose": return diagnose(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, true);
-      case "replay": return invoke({...data.job, op:"replay", path:data.path, seed:data.seed, verify:0});
+      case "replay": return inspect(data.job,data.path,data.seed);
       default: throw new Error("Unknown worker request.");
     }
   };

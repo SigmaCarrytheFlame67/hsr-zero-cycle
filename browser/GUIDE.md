@@ -84,6 +84,8 @@ A four-line piece has at most six rolls on any one substat. A three-line piece h
 
 **Queue Ultimate** means press during the indicated input window. The action resolves later. An instruction to **hold** counts earlier offered Ultimate windows to pass. Check **All events** to locate the exact prompt. For Evanescia, expanding a resolving Ultimate shows held and effective Certified Banger, the enhancement and any overflow refund.
 
+Open a queued Ultimate and follow the link to its resolution. In the Evanescia preset, expand **damage entries** to see each target, CRIT result, HP lost and the factors behind that hit. The first Ultimate in the default clear has six bounces. Four land on immune targets. A blocked hit is listed separately because it never rolled for a CRIT. The same event shows Energy transactions, **Action values** and **Enemy state** where available. A queued action or extra turn can take priority over the shortest displayed AV.
+
 **Copy** copies the visible rotation. **Share** copies a link to the setup, which runs a new search. The download button saves a JSON report with the setup, seed, decisions, events and evaluation. Include it with the earliest disagreement and a timestamp when filing a bug. The game backend is private. This simulator can be internally consistent and still predict an incorrect in-game event.
 
 [Advanced](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/advanced.html) retains the [broader Python roster, exhaustive experiments and legacy controls](../solver/README.md). The [recorded Pom-Pom inputs](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/original.html) and [Hoolay playback](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186) are separate from the beta's blind searches.

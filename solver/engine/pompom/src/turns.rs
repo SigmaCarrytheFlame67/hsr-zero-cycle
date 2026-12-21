@@ -105,6 +105,9 @@ impl Sim<'_> {
     fn turn(&mut self, m: Move) {
         let Move(kind, i, arg) = m;
         self.tag(kind.id());
+        if kind == Skill && i == A {
+            self.dreamlit_on_ally(A, arg as usize);
+        }
         if kind == Skill && self.moc.is_some() {
             self.on_board(|t| t.on_skill(i));
         }
@@ -215,5 +218,33 @@ impl Sim<'_> {
             }
         }
         self.end_turn(i, extra);
+    }
+}
+
+#[cfg(test)]
+mod dreamlit_tests {
+    use super::*;
+
+    #[test]
+    fn emanator_skill_and_pearl_ultimate_are_independent() {
+        for stage in ["pompom", "yabuli"] {
+            let mut c = Config::new(&json!({"stage":stage})).unwrap();
+            c.u[A].cavern = 133;
+            c.u[P].cavern = 133;
+            let mut s = Sim::new(&c, 1, false, false);
+            s.layers[A] = vec![(10., 2)];
+            s.layers[E].clear();
+            s.turn(Move(Skill, A, E as i32));
+            assert_eq!(s.dream.elation(E), 0.16);
+            assert_eq!(s.dream.crit_damage(Y), 0.12);
+            s.pearl_cb = 9.5;
+            s.ult(P, E);
+            assert!(s.cb(P) >= 10.);
+            assert_eq!(s.dream.elation(E), 0.32);
+            assert_eq!(s.dream.crit_damage(Y), 0.12);
+            s.ult(P, E);
+            assert_eq!(s.dream.elation(E), 0.32);
+            assert_eq!(s.dream.crit_damage(Y), 0.24);
+        }
     }
 }

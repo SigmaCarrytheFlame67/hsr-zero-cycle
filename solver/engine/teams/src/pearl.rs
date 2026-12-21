@@ -13,9 +13,6 @@ pub(super) struct Pearl {
     pub pen: f64,
     pub merry: f64,
     pub elation: f64,
-    pub dream: [[u8; 4]; 2],
-    fresh: u8,
-    due: u8,
 }
 impl State {
     pub(super) fn setup_pearl(&mut self) {
@@ -52,16 +49,6 @@ impl State {
         }
     }
     pub(super) fn pearl_ult(&mut self, target: usize) {
-        if self.u(PE).cavern == 133 {
-            self.dream(0, target);
-            if self.cb(PE) >= 10. {
-                for i in SLOTS {
-                    if self.hp[i] > 0. {
-                        self.dream(1, i);
-                    }
-                }
-            }
-        }
         self.energy[PE] = 0.;
         let adv = 10000. * self.p(PE, 3, 5);
         if self.eid(PE) >= 2 {
@@ -81,36 +68,6 @@ impl State {
         if self.pearl.firewall == Some(i) {
             self.pearl.firewall = None;
             self.energy(PE, 0., self.u(PE).t(103, 0));
-        }
-    }
-    fn dream(&mut self, effect: usize, i: usize) {
-        self.pearl.dream[effect][i] = 3;
-        let bit = 1 << (4 * effect + i);
-        if i == self.normal_owner {
-            self.pearl.fresh |= bit;
-        }
-        self.pearl.due &= !bit;
-    }
-    pub(super) fn pearl_end_turn(&mut self, i: usize) {
-        for effect in 0..2 {
-            let timer = &mut self.pearl.dream[effect][i];
-            let bit = 1 << (4 * effect + i);
-            if *timer > 0 && self.pearl.fresh & bit == 0 {
-                if *timer == 1 {
-                    self.pearl.due |= bit;
-                } else {
-                    *timer -= 1;
-                }
-            }
-        }
-        self.pearl.fresh = 0;
-    }
-    pub(super) fn expire_dream(&mut self) {
-        while self.pearl.due != 0 {
-            let k = self.pearl.due.trailing_zeros() as usize;
-            self.pearl.due &= !(1 << k);
-            let turns = &mut self.pearl.dream[k / 4][k % 4];
-            *turns = turns.saturating_sub(1);
         }
     }
     pub(super) fn pearl_turn(&mut self, i: usize) {

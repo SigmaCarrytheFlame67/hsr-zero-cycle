@@ -294,7 +294,9 @@ class SilverWolf999(_ArcadeKit):
     def _extend(self, s):
         # Remodifier selects positive, timed buffs attached to SW. Buffs
         # clocked on a different character or a field are deliberately skipped.
-        timers = [s.respen, s.dream_turns, s.dream_cd_turns, s.aha_cd_turns]
+        timers = [s.respen, s.aha_cd_turns]
+        for elation, cd, _ in s.dream_clocks.values():
+            timers.extend((elation, cd))
         recipient_clocks = {
             "1202": ("ult_turns", "e1_turns"), "1224": ("buffs",),
             "1508": ("buff_turns",), "1407": ("roar",), "1409": ("speed_up",),

@@ -268,7 +268,7 @@ impl Sim<'_> {
             if self.any_ult() || self.active != NONE {
                 return;
             }
-            self.expire_dream();
+            self.dream.expire();
             if self.echo != NONE {
                 self.expire_echo();
                 continue;
@@ -375,6 +375,7 @@ impl Sim<'_> {
         if self.rec.is_none() {
             return;
         }
+        self.record_clocks();
         let cb = ALL.map(|k| self.cb(k));
         let encounter = self.board().map(|b| {
             (

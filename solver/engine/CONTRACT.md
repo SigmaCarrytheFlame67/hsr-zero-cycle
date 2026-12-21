@@ -35,6 +35,15 @@ Send `op:"diagnose"` with the same `path`, `first`, `verify` and build as verifi
 
 The [alignment rule](common/src/audit.rs) sees the current legal actions only. If the requested command is absent, it skips a missing wait or makes a legal wait until the original input can be used. It stops on a mandatory mismatch. No alternative attack or target is allowed. The planner independently replays each example from its seed and checks its non-wait commands against the original prefix. The exact count remains the search metric.
 
+### Inspect a replay
+
+With `team: "evanescia"`, add `"trace":true` to a search or replay request. The response includes `details` in the same order as `events`. Search records only the final replay. Keys can be absent on events without those effects. See [the trace tests](tests/inspection.rs) for examples of reconciling damage and Energy. The planner requests these details for the displayed route and leaves them off during candidate evaluation and fresh trials.
+
+* `hits` records per-hit targets, CRIT outcomes, damage, capped loss, Toughness changes and applicable multipliers. `actor` is the source and `stats` identifies the panel used. Stage hits can have fewer fields.
+* `bounces` preserves selection order. `immune` contains blocked hits, including multiple components of the same bounce. They stop before CRIT rolls.
+* `gauge` and `speed` give the four party distances and speeds. `instant` is the corresponding pair for Aha Instant. `formation` gives the current enemies. Distance divided by speed is the time to a normal turn assuming no intervening events.
+* Resource records belong to the event that applied them. Match queued Ultimates to the later resolution before comparing damage or Energy changes.
+
 ## Equipment
 
 The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For King Pom-Pom and all Floor 12 teams except Nova with Welt, `variants` takes four `units` and the `gear` controls from the planner. It returns a pool of unit panels and their individual pieces, plus a list of four-index combinations. The planner searches with the actual generated panels and returns the selected builds. Imported fixed panels do not prove that such pieces exist.

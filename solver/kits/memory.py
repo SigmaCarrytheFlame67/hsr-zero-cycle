@@ -30,11 +30,10 @@ def _memo_event(s, event, owner, **kw):
     if s.pe_slot >= 0:
         if event == "start" and s.kits[owner].memo_friendly(s):
             s._pearl_turn(10 + owner)
-        elif event == "action":
-            s.dream_cd_turns[4 + owner] = _tick(s.dream_cd_turns[4 + owner])
         elif event == "retire":
             s.pearl_memo_proc &= ~(1 << owner)
-            s.dream_cd_turns[4 + owner] = 0
+    if event in ("action", "retire") and getattr(s, "dream_primary", -1) >= 0:
+        s._dream_memo(owner, event == "retire")
     for kit in s.kits:
         handler = getattr(kit, "memo_event", None)
         if handler is not None:
@@ -157,10 +156,9 @@ class Memomaster(Kit):
         # The tag names the *attack* (e.g. an Ultimate). The summon flag
         # identifies the packet's source, including the second half of a joint.
         extra = {"summon": True, **(mods or {})}
-        if s.pe_slot >= 0:
-            # Dreamlit Actor's party buff is timed per recipient. Undo
-            # the owner's copy before reading the memosprite's clock.
-            delta = bool(s.dream_cd_turns[4 + self.i]) - bool(s.dream_cd_turns[self.i])
+        if getattr(s, "dream_primary", -1) >= 0:
+            # Use the summon's independent grants instead of its owner's.
+            delta = s._dream_count(1, 4 + self.i) - s._dream_count(1, self.i)
             if delta:
                 extra["cd"] = extra.get("cd", 0.) + .12 * delta
         for kit in s.kits:

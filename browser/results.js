@@ -99,7 +99,8 @@ function fightNotes() {
 function timing(e) {
   return e.cue||e.timing||"";
 }
-function detailFor(e,units) {
+function detailFor(r,idx,units) {
+  const e=r.events[idx];
   const resources=[
     ["SP",e.sp],["Punchline",e.pl??e.punchline],["Wishpower",e.wish],["Fox",e.fox],["Party Trick",e.party],
     ["Overflow",e.overflow],["Pommy",e.pommy],["MMR",e.mmr],["Mem",e.mem],["Assist",e.assist],
@@ -120,6 +121,7 @@ function detailFor(e,units) {
       return `<div><small>${escapeText(shortName(nameOf(u)))}</small><b>${resource}</b>${e.cb?`<small>${fmt(e.cb[i],2)} CB</small>`:""}</div>`;
     }).join("")}</div>`:""}
     ${tags.map(t=>`<p>${escapeText(t)}</p>`).join("")}
+    ${eventInspection(r,idx,units)}
   </div>`;
 }
 function findUnit(actor,units){
@@ -219,7 +221,7 @@ function renderResults(){
   $("timeline").addEventListener("toggle",event=>{
     const el=event.target;
     if(el.open&&el.dataset.event&&!el.querySelector(".step-info")){
-      el.insertAdjacentHTML("beforeend",detailFor(r.events[Number(el.dataset.event)],last.job.units));
+      el.insertAdjacentHTML("beforeend",detailFor(r,Number(el.dataset.event),last.job.units));
     }
   },true);
   if(viewing===null&&oldScroll===0)window.scrollTo(0,0);
@@ -227,6 +229,11 @@ function renderResults(){
 $("output").addEventListener("click",e=>{
   const button=e.target.closest("button");
   if(!button)return;
+  if(button.dataset.jump){
+    allEvents=true;renderSteps();
+    const dest=$("timeline").querySelector(`[data-event="${Number(button.dataset.jump)}"]`);
+    if(dest){dest.open=true;dest.querySelector("summary").focus();dest.scrollIntoView({block:"center"})}
+  }
   if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
   if(button.dataset.seed)replay(Number(button.dataset.seed));
   if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);

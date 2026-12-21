@@ -19,8 +19,6 @@ class PearlEngine:
         self.pearl_retain = (0., 0.)
         self.pearl_ink = ()
         self.pearl_cone = ()
-        self.dream_fresh = ()  # (effect, recipient) refreshed on their open turn
-        self.dream_due = ()    # last stack remains through this turn's queued actions
         self.pearl_e = self.units[self.pe_slot].eidolon if self.pe_slot >= 0 else -1
         self.pearl_saves = int(rank("1503", 1, 4)) if self.pearl_e >= 1 else 0
         self.pearl_pen = rank("1503", 6) if self.pearl_e >= 6 else 0.
@@ -60,15 +58,6 @@ class PearlEngine:
         i = self.pe_slot
         n = self.n_elation
         p = params("1503", self.pearl_e, 3)
-        if self.units[i].cavern_name == "Dreamlit Actor":
-            # Equip46 Ability51331 fires before Pearl gains Ultimate CB.
-            self._pearl_dream(0, target)
-            if self.cb(i) >= 10.:
-                for j, hp in enumerate(self.ally_hp):
-                    if hp > 0:
-                        self._pearl_dream(1, j)
-                for memo in _memos(self):
-                    self.dream_cd_turns[4 + memo.i] = 3
         self.energy[i] = 0.
         advance = 10000. * p[2 + min(3, n)]
         if self.pearl_e >= 2:
@@ -85,33 +74,6 @@ class PearlEngine:
     def _pearl_refund(self):
         self.firewall = -1
         self.gain_energy(self.pe_slot, fixed=trace("1503", 103))
-
-    def _pearl_dream(self, effect, recipient):
-        # 0 is target Elation, 1 is party CD. Both clocks belong to
-        # the wearer of the buff. ReplaceByCaster resets the lifetime.
-        timer = self.dream_cd_turns if effect else self.dream_turns
-        timer[recipient] = 3
-        key = (effect, recipient)
-        if recipient == self.normal_owner and key not in self.dream_fresh:
-            self.dream_fresh += (key,)
-        if key in self.dream_due:
-            self.dream_due = tuple(x for x in self.dream_due if x != key)
-
-    def _pearl_turn_end(self, actor, followups):
-        for effect, timers in enumerate((self.dream_turns, self.dream_cd_turns)):
-            key = (effect, actor)
-            if timers[actor] and key not in self.dream_fresh:
-                if followups and timers[actor] == 1:
-                    self.dream_due += (key,)
-                else:
-                    timers[actor] -= 1
-        self.dream_fresh = ()
-
-    def _pearl_expire_dream(self):
-        for effect, actor in self.dream_due:
-            timer = self.dream_cd_turns if effect else self.dream_turns
-            timer[actor] = max(0, timer[actor] - 1)
-        self.dream_due = ()
 
     def _pearl_faces(self):
         level = 2 if self.aha_slot >= 0 and self.units[self.aha_slot].eidolon >= 2 else 1

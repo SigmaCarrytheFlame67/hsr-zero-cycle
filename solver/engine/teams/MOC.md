@@ -41,10 +41,10 @@ These are simulated outcomes. The search sampled planning seeds 1–24, then scr
 | Nova | `hoolay` | 12 | 12 | 60.459 | 125.000 | 27 |
 | Nova | `swarm-nightmare` | 19 | 10 | 86.088 | 145.455 | 446 |
 | Nova | `lance-of-fury` | 13 | 10 | 53.642 | 109.081 | 224 |
-| Waveflair | `hoolay` | 1 | 10 | 57.978 | 83.333 | 250 |
-| Waveflair | `yabuli` | 18 | 10 | 57.978 | 132.837 | 251 |
-| Waveflair | `swarm-nightmare` | 7 | 10 | 57.978 | 96.339 | 544 |
-| Waveflair | `lance-of-fury` | 1 | 10 | 57.978 | 95.488 | 601 |
+| Waveflair | `hoolay` | 1 | 10 | 57.978 | 83.333 | 242 |
+| Waveflair | `yabuli` | 7 | 10 | 57.978 | 132.837 | 316 |
+| Waveflair | `swarm-nightmare` | 7 | 10 | 57.978 | 96.339 | 541 |
+| Waveflair | `lance-of-fury` | 7 | 10 | 57.978 | 96.407 | 435 |
 
 Nova on Yabuli is selectable. The tested default search did not find a clear. Many attacks struggle against the second barrier. A negative search result does not prove the team cannot clear.
 

@@ -2,6 +2,7 @@
 //! A search branch only needs its own cursor until the next 624-word refresh.
 use std::sync::Arc;
 pub mod audit;
+pub mod dreamlit;
 pub mod planars;
 
 const N: usize = 624;

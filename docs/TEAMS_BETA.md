@@ -6,9 +6,9 @@ The [Rust crate](../solver/engine/teams) searches both phases of Apocalyptic Sha
 |---|---|---:|---:|---:|
 | `silver-wolf` | Silver Wolf LV.999, Yao Guang, Sparxie, Pearl | 118 | 117.065 | 191/500 |
 | `nova` | Himeko Nova, March 7th (Hunt), Tribbie, Tingyun | 32 | 98.945 | 41/500 |
-| `waveflair` | Aventurine • Waveflair, Robin • Summeretto, The Dahlia, Aeon ★ Aha | 24 | 109.756 | 317/500 |
+| `waveflair` | Aventurine • Waveflair, Robin • Summeretto, The Dahlia, Aeon ★ Aha | 24 | 109.361 | 201/500 |
 
-These are reproducible results for the fixed panels in [roster.py](../solver/roster.py). The search has no saved rotation. Each verification seed replays the exact path, including waits. An unavailable command ends that trial. The simulation samples targeting, bounces, crits and kit rolls. It uses the Python simulator's RNG, so the rates describe this model. For Waveflair, 0 of the 120 trials where Robin took the first hit cleared. That observation alone cannot establish that every such opening must fail.
+These are reproducible results for the fixed panels in [roster.py](../solver/roster.py). The search has no saved rotation. Each verification seed replays the exact path, including waits. An unavailable command ends that trial. The simulation samples targeting, bounces, crits and kit rolls. It uses the Python simulator's RNG, so the rates describe this model. The Waveflair preset has [Dreamlit Actor](KITS_PEARL.md#gear) on Aha. Its seed 24 route cleared 111 of 134 trials when The Dahlia took the first hit and 90 of 111 when Aha did. All 255 trials opening on Robin or Aventurine failed. Other plans can have different requirements.
 
 ## Requests
 

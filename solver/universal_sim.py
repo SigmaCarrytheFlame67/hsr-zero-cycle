@@ -396,8 +396,6 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.punk_pending = tuple(i for i, u in enumerate(units)
                                   if u.planar_id == "325" and self.n_elation)
         self.converging = False
-        self.dream_cd_turns = [0] * 8  # four characters, then their memosprites
-        self.dream_turns = [0, 0, 0, 0]
         self.keel_count = sum(1 for u in units if u.planar_name == "Broken Keel"
                               and (not u.auto_spd or u.res >= .30 - 1e-8))
         # Only a wearer to the right of the first slot can buff the leader.
@@ -538,8 +536,6 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         cp.item_weights = self.item_weights.copy()
         cp.cb_layers = [[[a, d] for a, d in layers] for layers in self.cb_layers]
         cp.respen = self.respen.copy()
-        cp.dream_turns = self.dream_turns.copy()
-        cp.dream_cd_turns = self.dream_cd_turns.copy()
         cp.pearl_proc = self.pearl_proc.copy()
         cp.inserts = self.inserts.clone()
         cp.aha_cd_turns = self.aha_cd_turns.copy()
@@ -864,7 +860,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         if self.as_buff == "magic":
             magic = (0.0, 0.10, 0.20, 0.30, 0.60)[min(4, self.n_elation)]
         div = 0.10 if (self.diviner and any(x.cavern_name == "Diviner of Distant Reach" for x in self.units)) else 0.0
-        dream = 0.16 if (self.dream_turns[i] > 0) else 0.0
+        dream = .16 * self._dream_count(0, i)
 
         def _own(idx: int) -> float:
             ux = self.units[idx]
@@ -891,7 +887,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             val += self.lc_effs[idx].elation_bonus + self.lc_team_el + self.pearl_elation
             return val
 
-        yg_direct = (_own(self.yg_slot) + div + magic + (0.16 if self.dream_turns[self.yg_slot] > 0 else 0.0)) if self.yg_slot >= 0 else 0.0
+        yg_direct = (_own(self.yg_slot) + div + magic + .16 * self._dream_count(0, self.yg_slot)) if self.yg_slot >= 0 else 0.0
         zone_share = self.yao.skill[1] * yg_direct if self.yg_slot >= 0 and self.zone > 0 else 0.0
         if i == self.yg_slot:
             return yg_direct + zone_share
@@ -901,7 +897,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         u = self.units[i]
         cr = u.cr + (self.great_fortune[1] if self.fortune > 0 else 0.) + self.lc_effs[i].cr_bonus + self.lc_team_cr
         cd = u.cd + BIG_CD + (self.great_fortune[2] if self.fortune > 0 else 0.) + self.lc_effs[i].cd_bonus + self.lc_team_cd
-        cd += 0.10 * self.keel_count + (0.12 if self.dream_cd_turns[i] > 0 else 0.0)
+        cd += 0.10 * self.keel_count + .12 * self._dream_count(1, i)
         if self.aha_cd_turns[i] > 0:
             cd += self._aeon_talent[8]
         cd += self.generic_team_cd
@@ -1645,8 +1641,8 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
                 self.echo_pending = i
                 if not followups:
                     self._expire_echo()
-        if self.pe_slot >= 0:
-            self._pearl_turn_end(i, followups)
+        if self.dream_primary >= 0:
+            self._dream_turn_end(i, followups)
         if self.aha_cd_turns[i] > 0:
             self.aha_cd_turns[i] -= 1
         if self.respen[i] > 0:

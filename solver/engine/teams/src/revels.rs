@@ -57,14 +57,13 @@ impl State {
                 self.revel.echo = Some(i);
             }
         }
-        self.pearl_end_turn(i);
         self.revel.respen[i] = self.revel.respen[i].saturating_sub(1);
         if i == YG {
             self.revel.fortune = self.revel.fortune.saturating_sub(1);
         }
     }
     pub(super) fn expire_echo(&mut self) {
-        self.expire_dream();
+        self.dream.expire();
         if let Some(i) = self.revel.echo.take() {
             self.revel.layers[i].retain(|v| v.1 > 0);
         }
@@ -99,10 +98,7 @@ impl State {
         if self.cfg.buff == Buff::Magic {
             value += 0.60;
         }
-        if self.pearl.dream[0][i] > 0 {
-            value += 0.16;
-        }
-        value
+        value + self.dream.elation(i)
     }
     pub(super) fn elation(&self, i: usize) -> f64 {
         if self.wave() {

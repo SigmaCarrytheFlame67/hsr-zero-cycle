@@ -375,14 +375,7 @@ impl Sim<'_> {
     fn pearl_ult(&mut self, t: usize) {
         let u = self.unit(P);
         let x = &u.skills.ult;
-        if u.cavern == 133 {
-            self.dream_grant(0, t);
-            if self.cb(P) >= 10. {
-                for j in ALL {
-                    self.dream_grant(1, j)
-                }
-            }
-        }
+        self.dreamlit_on_ally(P, t);
         self.energy[P] = 0.;
         if u.e >= 2 {
             for j in [E, Y, A] {

@@ -21,6 +21,52 @@ impl Sim<'_> {
         r.detail[key].as_array_mut().unwrap().push(row);
     }
 
+    pub(super) fn record_clocks(&mut self) {
+        if !self.tracing() {
+            return;
+        }
+        let speed = ALL.map(|i| self.speed(i));
+        let instant = [self.instant_gauge, self.instant_speed()];
+        let formation = if let Some(board) = self.board() {
+            board
+                .live_targets()
+                .iter()
+                .map(|&t| {
+                    let e = &board.enemies()[t];
+                    json!({"id":t,"name":e.data.name,"hp":e.hp,"toughness":e.toughness,
+                    "locked":e.locked,"gauge":e.gauge})
+                })
+                .collect::<Vec<_>>()
+        } else {
+            let mut enemies = vec![
+                json!({"id":0,"name":BOSS,"hp":self.hp,"toughness":self.tough,
+                "gauge":self.boss_gauge,"locked":self.duty || self.adds.iter().any(|a|a.field && !a.dead)}),
+            ];
+            for (i, a) in self.adds.iter().enumerate() {
+                if !a.dead {
+                    enemies.push(json!({"id":i+1,"name":self.add_name(i+1),"hp":a.hp,
+                        "field":a.field,"gauge":a.gauge,"exposed":a.exposed}));
+                }
+            }
+            enemies
+        };
+        let detail = &mut self.rec.as_mut().unwrap().detail;
+        detail["gauge"] = json!(self.gauge);
+        detail["speed"] = json!(speed);
+        detail["instant"] = json!(instant);
+        detail["formation"] = Value::Array(formation);
+    }
+
+    pub(super) fn blocked(&mut self, actor: usize, t: usize, h: combat::Hit) {
+        if self.tracing() {
+            self.detail(
+                "immune",
+                json!({"actor":actor,"target":t,"name":self.add_name(t),
+                "bounce":h.bounce,"elation":h.elation}),
+            );
+        }
+    }
+
     pub(super) fn before_hit_detail(&self, t: usize) -> Option<Before> {
         if !self.tracing() {
             return None;

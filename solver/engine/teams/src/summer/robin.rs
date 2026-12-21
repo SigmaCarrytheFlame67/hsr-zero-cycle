@@ -301,6 +301,7 @@ impl State {
     pub(crate) fn bird_delta(&self, m: &mut Mods) {
         let r = &self.summer.robin;
         let (memo, unit) = (self.avent_buffs(BIRD), self.avent_buffs(ROBIN));
+        m.cd += self.dream.crit_damage(BIRD) - self.dream.crit_damage(ROBIN);
         m.cd += (memo.0 - unit.0) + (r.chord[BIRD].cd - r.chord[ROBIN].cd);
         m.ignore += memo.1 - unit.1;
         m.flat_atk += r.chord[BIRD].atk - r.chord[ROBIN].atk;

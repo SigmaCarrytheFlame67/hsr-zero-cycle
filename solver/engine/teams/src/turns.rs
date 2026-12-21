@@ -172,12 +172,42 @@ impl State {
             }
         } else {
             self.normal_owner = NO_ACTOR;
+            self.dream.end_turn(turn.i);
             if !self.is_nova() {
                 self.end_revels(turn.i);
             }
         }
     }
+    // Skill/Ultimate target codes can also represent enemies or kit-specific
+    // options. These are the actual single-ally casts in the three lineups.
+    fn dreamlit_on_ally(&mut self, a: Act) {
+        let i = a.slot();
+        if self.u(i).cavern != 133 || a.2 < 0 {
+            return;
+        }
+        if !matches!(
+            (self.cfg.team, a.0, i),
+            (Team::SilverWolf, "ult", PE)
+                | (Team::Waveflair, "ult", ROBIN)
+                | (Team::Waveflair, "skill", AHA)
+                | (Team::Nova, "skill", MARCH | TING)
+                | (Team::Nova, "ult", TING)
+        ) {
+            return;
+        }
+        let living = std::array::from_fn(|j| {
+            if j == BIRD {
+                self.wave() && self.summer.robin.present
+            } else {
+                self.hp[j] > 0.
+            }
+        });
+        self.dream
+            .grant(i, a.2 as usize, self.cb(i), self.normal_owner, living);
+    }
+
     fn cast_ult(&mut self, a: Act, buffered: bool) {
+        self.dreamlit_on_ally(a);
         let i = a.slot();
         self.acting = i;
         if self.is_nova() {
@@ -305,6 +335,9 @@ impl State {
         } else {
             a.0
         };
+        if tag == "skill" {
+            self.dreamlit_on_ally(a);
+        }
         if self.moc.is_some() && tag == "skill" {
             self.on_board(|t| t.on_skill(i));
         }
@@ -609,5 +642,52 @@ fn auto_label(kind: &str) -> &str {
         "emanator" => "Aha’s follow-up",
         "aha_crit" => "Work Wonders with THEM",
         _ => kind,
+    }
+}
+
+#[cfg(test)]
+mod dreamlit_tests {
+    use super::*;
+
+    #[test]
+    fn waveflair_checks_aha_before_emanator_and_includes_present_songbirds() {
+        for stage in ["pompom", "yabuli"] {
+            let mut cfg = Config::new(&json!({"team":"waveflair","stage":stage})).unwrap();
+            let actors = &mut Rc::get_mut(&mut cfg).unwrap().actors;
+            actors[AHA].cavern = 133;
+            actors[ROBIN].cavern = 133;
+            let mut s = State::new(cfg, 1, false);
+            s.summer.robin.present = true;
+            s.revel.layers[WAVE].clear();
+            s.revel.layers[AHA] = vec![(10., 2)];
+            s.start_turn(Turn {
+                i: AHA,
+                extra: false,
+                kind: "",
+            });
+            s.step(Act::new("skill", AHA, WAVE as i32));
+            assert_eq!(s.dream.elation(WAVE), 0.16);
+            assert_eq!(s.dream.crit_damage(BIRD), 0.12);
+            s.revel.layers[ROBIN].clear();
+            s.cast_ult(Act::new("ult", ROBIN, WAVE as i32), false);
+            assert_eq!(s.dream.elation(WAVE), 0.32);
+            assert_eq!(s.dream.crit_damage(AHA), 0.12);
+        }
+    }
+
+    #[test]
+    fn an_enemy_code_a_self_cast_and_a_team_skill_never_trigger() {
+        let mut cfg = Config::new(&json!({"team":"nova"})).unwrap();
+        for u in &mut Rc::get_mut(&mut cfg).unwrap().actors {
+            u.cavern = 133;
+        }
+        let mut s = State::new(cfg, 1, false);
+        s.dreamlit_on_ally(Act::new("ult", MARCH, -10));
+        s.dreamlit_on_ally(Act::new("skill", TING, TING as i32));
+        s.dreamlit_on_ally(Act::new("skill", TRI, -1));
+        assert!((0..4).all(|i| s.dream.elation(i) == 0.));
+        s.dreamlit_on_ally(Act::new("skill", MARCH, HIME as i32));
+        s.dreamlit_on_ally(Act::new("ult", TING, HIME as i32));
+        assert_eq!(s.dream.elation(HIME), 0.32);
     }
 }

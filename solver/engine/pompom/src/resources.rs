@@ -310,24 +310,12 @@ impl Sim<'_> {
             self.wiped = true
         }
     }
-    pub(super) fn dream_grant(&mut self, k: usize, i: usize) {
-        self.dream[k][i] = 3;
-        let bit = 1 << (k * 4 + i);
-        if self.normal == i {
-            self.fresh |= bit
+    pub(super) fn dreamlit_on_ally(&mut self, caster: usize, target: usize) {
+        if self.unit(caster).cavern == 133 {
+            let alive = std::array::from_fn(|i| i < 4 && self.health[i] > 0.);
+            self.dream
+                .grant(caster, target, self.cb(caster), self.normal, alive);
         }
-        self.due &= !bit;
-    }
-    pub(super) fn expire_dream(&mut self) {
-        if self.due == 0 {
-            return;
-        }
-        for j in 0..8 {
-            if self.due & (1 << j) != 0 {
-                self.dream[j / 4][j % 4] = 0
-            }
-        }
-        self.due = 0;
     }
 
     pub(super) fn start_turn(&mut self, i: usize, extra: bool) {
@@ -415,18 +403,7 @@ impl Sim<'_> {
                 self.echo = i
             }
         }
-        for k in 0..2 {
-            let bit = 1 << (k * 4 + i);
-            let t = &mut self.dream[k][i];
-            if *t > 0 && self.fresh & bit == 0 {
-                if *t == 1 {
-                    self.due |= bit
-                } else {
-                    *t -= 1
-                }
-            }
-        }
-        self.fresh = 0;
+        self.dream.end_turn(i);
         self.aha_cd[i] = (self.aha_cd[i] - 1).max(0);
         self.respen[i] = (self.respen[i] - 1).max(0);
         if i == self.c.fortune {

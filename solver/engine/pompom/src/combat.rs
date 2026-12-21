@@ -88,7 +88,7 @@ impl Sim<'_> {
         } else {
             self.c.keel
         };
-        cd += keel + if self.dream[1][i] > 0 { 0.12 } else { 0. };
+        cd += keel + self.dream.crit_damage(i);
         if self.aha_cd[i] > 0 {
             cd += self.unit(A).skills.talent[8]
         }
@@ -173,10 +173,7 @@ impl Sim<'_> {
         if self.c.buff == Buff::Magic {
             v += 0.60
         }
-        if self.dream[0][i] > 0 {
-            v += 0.16
-        }
-        v
+        v + self.dream.elation(i)
     }
     pub(super) fn elation(&self, i: usize) -> f64 {
         self.own(i)
@@ -223,6 +220,7 @@ impl Sim<'_> {
             (s.res, s.reduction, s.stance)
         } else if t == 0 {
             if self.immune(element) {
+                self.blocked(attacker,t,h);
                 return;
             }
             if self.broken {
@@ -237,6 +235,7 @@ impl Sim<'_> {
             let a = &self.adds[t - 1];
             let same = a.element == element;
             if same && a.field {
+                self.blocked(attacker,t,h);
                 return;
             }
             if a.exposed {

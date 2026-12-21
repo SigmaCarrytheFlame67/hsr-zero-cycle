@@ -333,11 +333,7 @@ impl State {
         if self.revel.respen[SW] > 0 {
             self.revel.respen[SW] += 1;
         }
-        for clock in &mut self.pearl.dream {
-            if clock[SW] > 0 {
-                clock[SW] += 1;
-            }
-        }
+        self.dream.extend(SW);
         for (_, d) in &mut self.revel.layers[SW] {
             *d += 1;
         }

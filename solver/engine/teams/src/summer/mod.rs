@@ -163,6 +163,7 @@ impl State {
             r.chord[i] = Default::default();
         }
         if i == BIRD {
+            self.dream.summon_tick(retire);
             return;
         }
         if i == WAVE {
@@ -211,6 +212,7 @@ impl State {
             };
         }
         bonus += self.avent_bonus(i);
+        bonus += self.dream.elation(i);
         if self.revel.diviner {
             bonus += 0.1;
         }
