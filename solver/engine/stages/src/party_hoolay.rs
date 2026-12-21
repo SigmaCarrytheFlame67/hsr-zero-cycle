@@ -133,7 +133,14 @@ fn shadow_strike(b: &mut Battle, i: usize, label: &str, ratio: f64, energy: f64)
         return;
     }
     let chance = 0.2 * 1.36 * (1. - b.effect_res(target));
-    if chance > 0. && b.random_stream().random() < chance && !b.cc_immune(target) {
+    if chance > 0. && b.random_stream().random() < chance {
+        if b.cc_immune(target) {
+            b.note(format!(
+                "Firewall prevents Imprisonment on {}",
+                b.actor_name(target, NAMES[target])
+            ));
+            return;
+        }
         b.custom[CONFINED + target] = 1.;
         b.adv_gauge(target, -5000.);
         b.controlled(target);

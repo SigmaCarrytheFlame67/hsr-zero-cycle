@@ -19,9 +19,7 @@ struct Debuffs {
 pub(super) struct Moc {
     board: Option<Box<StageBoard>>,
     foes: Vec<Debuffs>,
-    firewall: bool,
-    protect_pending: bool,
-    pub protected: [bool; 4],
+    pub guard: hsr_common::firewall::Firewall,
     instant: bool,
     pub first_av: Option<f64>,
     notes: Vec<String>,
@@ -35,9 +33,7 @@ impl Moc {
         Self {
             board: Some(Box::new(StageBoard::new(stage, elite_energy))),
             foes: vec![],
-            firewall,
-            protect_pending: false,
-            protected: [false; 4],
+            guard: hsr_common::firewall::Firewall::new(firewall),
             instant: false,
             first_av: None,
             notes: vec![],
@@ -108,14 +104,8 @@ impl State {
         }
         let outcome = self.on_board(|t| t.finish());
         let m = self.moc.as_mut().unwrap();
-        if m.protect_pending {
-            m.protected.fill(true);
-            m.protect_pending = false;
-            if self.events.is_some() {
-                m.notes
-                    .push("Firewall protects against further control".into());
-            }
-        }
+        m.guard
+            .finish_recorded(self.events.as_mut().and_then(|events| events.last_mut()));
         let new_bar = matches!(outcome, BoardOutcome::NewPhase);
         let label = match outcome {
             BoardOutcome::Ongoing => None,
@@ -144,8 +134,7 @@ impl State {
             BoardOutcome::NewWave => {
                 m.first_av = Some(self.av);
                 m.foes.clear();
-                m.firewall = self.cfg.firewall;
-                m.protected.fill(false);
+                m.guard = hsr_common::firewall::Firewall::new(self.cfg.firewall);
                 self.av = 0.;
                 self.gauge.fill(10000.);
                 self.zero_at.fill(0);

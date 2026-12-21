@@ -130,6 +130,7 @@ pub struct Config {
     pub floor: f64,
     pub max_av: f64,
     pub castorice: bool,
+    pub global_sw: bool,
     pub stage: Option<&'static dyn hsr_stages::Stage>,
     pub elite_energy: f64,
 }
@@ -362,6 +363,7 @@ impl Config {
                     .count() as f64,
             starter: number(req, "tech_starter", 0, 0, 3)?,
             castorice: read(req, "global_castorice", false)?,
+            global_sw: read(req, "global_sw", false)?,
             diviner: u.iter().any(|x| x.cavern == 130),
             converging: count("326") > 0.,
         })

@@ -159,9 +159,11 @@ impl State {
         }
         if self.moc.is_some() {
             self.on_board(|t| t.on_player_turn_end(turn.i, turn.extra));
-            if !turn.extra {
-                self.moc.as_mut().unwrap().protected[turn.i] = false;
-            }
+            self.moc
+                .as_mut()
+                .unwrap()
+                .guard
+                .end_turn(turn.i, turn.extra);
         }
         if self.sw() {
             self.arcade_turn_end(turn);

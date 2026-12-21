@@ -94,7 +94,7 @@ function renderForm() {
     const hasSw=j.team==="silver-wolf";
     settings+=toggle("global_castorice","Castorice",j.global_castorice);
     if(j.team==="party"&&as)settings+='<p class="hint">Silver Wolf and Aha have no modeled effect with these characters on this stage.</p>';
-    const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team)||(!as&&j.team==="party");
+    const supportsGlobals=["silver-wolf","nova","waveflair"].includes(j.team)||!as;
     if(supportsGlobals)settings+=toggle("global_sw","Silver Wolf LV.999"+(hasSw?" · on team":""),hasSw||j.global_sw,hasSw);
     if(supportsGlobals||hasAha)settings+=toggle("global_aha","Aeon ★ Aha"+(hasAha?" · on team":""),hasAha||j.global_aha,hasAha);
     if (!hasAha&&j.global_aha&&supportsGlobals) settings+=field("global_aha_base_spd","Aha base SPD",{94:"94 · Other cone",106:"106 · S1",108:"108 · S2",110:"110 · S3",112:"112 · S4",114:"114 · S5"},j.global_aha_base_spd);

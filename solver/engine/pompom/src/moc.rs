@@ -74,12 +74,13 @@ pub(super) struct Moc {
     pub tag: &'static str,
     pub notes: Vec<String>,
     pub crit_retry: bool,
+    pub guard: hsr_common::firewall::Firewall,
 }
 impl Moc {
     pub fn debt(&self, i: usize) -> f64 {
         self.effects[i].debt
     }
-    pub fn new(stage: &'static dyn Stage, elite_energy: f64) -> Self {
+    pub fn new(stage: &'static dyn Stage, elite_energy: f64, global_sw: bool) -> Self {
         Self {
             board: Some(Box::new(StageBoard::new(stage, elite_energy))),
             effects: vec![],
@@ -87,6 +88,7 @@ impl Moc {
             tag: "technique",
             notes: vec![],
             crit_retry: false,
+            guard: hsr_common::firewall::Firewall::new(global_sw),
         }
     }
 }
@@ -135,6 +137,12 @@ impl PartyHost for Sim<'_> {
     }
     fn advance_ally(&mut self, i: usize, g: f64) {
         self.advance(i, g)
+    }
+    fn cc_immune(&self, i: usize) -> bool {
+        self.moc.as_ref().unwrap().guard.protected(i)
+    }
+    fn controlled(&mut self, _i: usize) {
+        self.moc.as_mut().unwrap().guard.controlled();
     }
     fn effect_hit_rate(&self, i: usize) -> f64 {
         self.unit(i).ehr
@@ -264,6 +272,9 @@ impl Sim<'_> {
     }
     pub(super) fn finish_board(&mut self) {
         let result = self.on_board(|t| t.finish());
+        let m = self.moc.as_mut().unwrap();
+        m.guard
+            .finish_recorded(self.rec.as_mut().and_then(|r| r.events.last_mut()));
         let label = match result {
             BoardOutcome::Ongoing => None,
             BoardOutcome::Victory => {
@@ -287,6 +298,7 @@ impl Sim<'_> {
             BoardOutcome::NewWave => {
                 let m = self.moc.as_mut().unwrap();
                 m.first_av = Some(self.av);
+                m.guard = hsr_common::firewall::Firewall::new(self.c.global_sw);
                 m.effects.clear();
                 self.av = 0.;
                 self.gauge.fill(10000.);

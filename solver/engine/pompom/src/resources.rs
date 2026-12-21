@@ -377,6 +377,7 @@ impl Sim<'_> {
     pub(super) fn end_turn(&mut self, i: usize, extra: bool) {
         if self.moc.is_some() {
             self.on_board(|t| t.on_player_turn_end(i, extra));
+            self.moc.as_mut().unwrap().guard.end_turn(i, extra);
         }
         if extra {
             if i == self.temp_unit {

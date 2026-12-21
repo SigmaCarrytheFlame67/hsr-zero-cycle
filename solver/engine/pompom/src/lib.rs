@@ -329,7 +329,7 @@ impl<'a> Sim<'a> {
             }),
             moc: c
                 .stage
-                .map(|stage| Box::new(moc::Moc::new(stage, c.elite_energy))),
+                .map(|stage| Box::new(moc::Moc::new(stage, c.elite_energy, c.global_sw))),
             av: 0.,
             done: false,
             cleared: false,

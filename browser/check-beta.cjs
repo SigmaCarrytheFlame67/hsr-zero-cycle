@@ -246,6 +246,20 @@ for(const mutate of [x=>x.units[0].char_id=x.units[2].char_id,x=>x.units[0].cone
   mutate(invalid.job);
   assert.throws(()=>parseShared(JSON.stringify(invalid)));
 }
+// A low-damage panel leaves Decaying Shadow alive for a control roll.
+// Both arms must take the original delay. Protection follows the attack.
+{
+  const {job}=setupFor(db,"hoolay","evanescia");
+  for(const u of job.units)Object.assign(u,{eidolon:0,spd:100,res:0,cr:30,hp:5000,defense:2500,atk:1800});
+  for(const enabled of [true,false]){
+    const r=run({...job,op:"search",width:1,seed:8,global_sw:enabled});
+    const hit=r.events.find(e=>e.action.includes("Imprisonment delays Aeon ★ Aha"));
+    assert(hit);
+    const activations=r.events.filter(e=>e.stage_notes?.some(s=>s.includes("Firewall activates")));
+    assert.equal(activations.length,enabled?1:0);
+    if(enabled)assert.equal(activations[0],hit);
+  }
+}
 const featured=run({op:"cones",team:"silver-wolf",stage:"pompom"});
 assert.deepEqual(db.supported_cones,featured.supported);
 assert.equal(Object.keys(featured.cones).length,35);

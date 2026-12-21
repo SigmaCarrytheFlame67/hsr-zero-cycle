@@ -63,14 +63,11 @@ impl PartyHost for State {
     }
     fn cc_immune(&self, i: usize) -> bool {
         i < 4
-            && (self.moc.as_ref().unwrap().protected[i] || self.sw() && i == SW && self.arcade.god)
+            && (self.moc.as_ref().unwrap().guard.protected(i)
+                || self.sw() && i == SW && self.arcade.god)
     }
     fn controlled(&mut self, _i: usize) {
-        let m = self.moc.as_mut().unwrap();
-        if m.firewall {
-            m.firewall = false;
-            m.protect_pending = true;
-        }
+        self.moc.as_mut().unwrap().guard.controlled();
     }
     fn gain_energy(&mut self, i: usize, base: f64, fixed: f64, err_bonus: f64) {
         self.energy(i, base, fixed + base * err_bonus);
