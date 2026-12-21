@@ -26,6 +26,9 @@ impl Battle<'_> {
             if self.mem.present {
                 speed += 0.08;
             }
+            if self.config.globals.shared_shadow {
+                speed += self.stage.ally_speed_ratio(self, i);
+            }
             self.spd[i] = u.spd + speed * u.base_spd;
             let cap = u.hp
                 + if self.mem.deliverer && i == R {
@@ -34,7 +37,10 @@ impl Battle<'_> {
                     0.
                 };
             if self.ally_max_hp[i] != cap {
-                self.ally_hp[i] = (self.ally_hp[i] * cap / self.ally_max_hp[i]).min(cap);
+                // Changing maximum HP alone is not a Mooncocoon rescue.
+                if self.account.cocoon[i] == 0 || self.ally_hp[i] > 1. {
+                    self.ally_hp[i] = (self.ally_hp[i] * cap / self.ally_max_hp[i]).min(cap);
+                }
                 self.ally_max_hp[i] = cap;
             }
         }
@@ -62,6 +68,9 @@ impl Battle<'_> {
             }
         }
         self.stage.on_player_turn_start(self, a, extra);
+        if !extra && !self.account_start(a) {
+            return;
+        }
         self.refresh();
         if self.record {
             self.note(format!(
@@ -97,6 +106,7 @@ impl Battle<'_> {
             }
         }
         self.stage.on_player_turn_end(self, a, extra);
+        self.account.firewall.end_turn(a, extra);
     }
     fn sacerdos(&mut self, target: usize) {
         self.ting.sacerdos[target] = (self.ting.sacerdos[target] + 1).min(2);

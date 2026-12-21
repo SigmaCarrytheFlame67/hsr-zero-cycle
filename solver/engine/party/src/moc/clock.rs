@@ -16,9 +16,11 @@ impl State {
     }
     pub(crate) fn moc_turn_end(&mut self, turn: Turn) {
         self.on_board(|b| b.on_player_turn_end(turn.i, turn.extra));
-        if !turn.extra {
-            self.moc.as_mut().unwrap().protected[turn.i] = false;
-        }
+        self.moc
+            .as_mut()
+            .unwrap()
+            .guard
+            .end_turn(turn.i, turn.extra);
     }
     pub(crate) fn moc_clock(&mut self) {
         let mut best = (f64::INFINITY, u32::MAX, Next::Instant);

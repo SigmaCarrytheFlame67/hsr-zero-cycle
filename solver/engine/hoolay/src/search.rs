@@ -180,6 +180,8 @@ fn keep(nodes: Vec<Node>, width: usize, transition: bool) -> Vec<Node> {
             (5. * b.mem.charge) as i32,
             b.mem.support[H],
             b.ting.bene,
+            b.account.signature(),
+            ALL.map(|i| b.config.globals.shared_shadow && !b.stage.can_act(b, i)),
             b.inserts.clone(),
             b.enemies
                 .iter()

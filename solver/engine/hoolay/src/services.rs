@@ -219,7 +219,11 @@ impl Battle<'_> {
                 }
             }
         } else {
-            self.ally_hp[i] = (self.ally_hp[i] - damage).max(0.);
+            let before = self.ally_hp[i];
+            self.ally_hp[i] = (before - damage).max(0.);
+            if damage > 0. && before > 0. {
+                self.account_damage(i);
+            }
         }
     }
     pub fn strike(&mut self, i: usize, key: &str, target: Target, ratio: f64, energy: f64) {
@@ -368,6 +372,12 @@ impl Battle<'_> {
             "dmg":self.dealt-self.log.last_damage,"enemies":enemies,"clocks":clocks,
             "packets":self.log.packets,"gains":self.log.gains,"rolls":self.log.draws,
         }));
+        if self.config.globals.active() {
+            let row = self.log.trace.last_mut().unwrap();
+            row["instant"] = json!([self.instant_gauge, self.config.globals.instant_speed()]);
+            row["moon_cocoon"] = json!(self.account.cocoon);
+            row["firewall"] = json!(ALL.map(|i| self.account.firewall.protected(i)));
+        }
         self.log.last_damage = self.dealt;
         self.log.packets.clear();
         self.log.gains.clear();

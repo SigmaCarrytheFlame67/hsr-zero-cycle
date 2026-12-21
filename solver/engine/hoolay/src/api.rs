@@ -30,7 +30,7 @@ fn loadout(req: &Value, gear: &str, config: &mut Config) -> Result<bool, String>
             .as_object()
             .ok_or_else(|| format!("Expected a unit record for {who}"))?;
         for key in fields.keys() {
-            if base.get(key).is_none() {
+            if base.get(key).is_none() && !(i == 0 && globals::Options::field(key)) {
                 return Err(format!("Unsupported {who} setting {key}"));
             }
         }
@@ -123,6 +123,9 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if field(req, "stage", "hoolay")? != "hoolay" {
         return Err("Unknown Hoolay stage".into());
     }
+    if req["shared_shadow"] == true {
+        return Err("The shared Shadow model needs the complete floor 12 engine".into());
+    }
     run_stage(req, &Hoolay)
 }
 
@@ -187,6 +190,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     }
     let max_traces = toggle(req, "max_traces", false)?;
     let mut config = Config {
+        globals: globals::Options::read(req, hoolay, op)?,
         units,
         max_traces,
         elite_energy: elite as f64,
@@ -206,6 +210,7 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
     };
     let debug = toggle(req, "trace", false)?;
     let mut notes = vec![];
+    config.globals.notes(&mut notes);
     if tuned {
         notes.push(
             "Fixed panel SPD is a timing experiment. Other relic stats stay unchanged.".into(),
@@ -323,6 +328,15 @@ pub fn run_stage(req: &Value, stage: &'static dyn Stage) -> Result<Value, String
             "group":1036,"stage_id":stage.id(),"floor":12,"side":1,
             "title":"Borisin Warhead: Hoolay","level":stage.level(),"experimental":true,
             "turbulence":"+5 Punchline per Ultimate"
+        });
+    }
+    if config.globals.active() {
+        output["globals"] = json!({
+            "global_aha":config.globals.aha.is_some(),
+            "instant_spd":config.globals.instant_speed(),
+            "global_sw":config.globals.sw,
+            "global_castorice":config.globals.castorice,
+            "shared_shadow":config.globals.shared_shadow
         });
     }
     if debug {

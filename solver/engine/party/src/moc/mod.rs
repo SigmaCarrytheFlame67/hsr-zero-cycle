@@ -78,9 +78,7 @@ pub(super) struct Moc {
     pub(super) board: Option<Box<StageBoard>>,
     active_foe: usize,
     instant_gauge: f64,
-    firewall: bool,
-    pending: bool,
-    protected: [bool; 4],
+    guard: hsr_common::firewall::Firewall,
     notes: Vec<String>,
     gains: Vec<Value>,
     hits: Vec<Value>,
@@ -95,9 +93,7 @@ impl Moc {
             board: Some(Box::new(StageBoard::new(config.stage, config.elite_energy))),
             active_foe: NO_ACTOR,
             instant_gauge: 10000.,
-            firewall: config.firewall,
-            pending: false,
-            protected: [false; 4],
+            guard: hsr_common::firewall::Firewall::new(config.firewall),
             notes: vec![],
             gains: vec![],
             hits: vec![],
@@ -219,10 +215,8 @@ impl State {
     pub(super) fn finish_board(&mut self) {
         let result = self.on_board(|t| t.finish());
         let m = self.moc.as_mut().unwrap();
-        if m.pending {
-            m.pending = false;
-            m.protected.fill(true);
-        }
+        m.guard
+            .finish_recorded(self.events.as_mut().and_then(|events| events.last_mut()));
         if self.wiped || self.halted || self.timed_out {
             return;
         }
@@ -247,8 +241,7 @@ impl State {
                 self.phase = 2;
                 self.phase_change = Some(self.av);
                 self.av = 0.;
-                m.firewall = self.cfg.moc.unwrap().firewall;
-                m.protected.fill(false);
+                m.guard = hsr_common::firewall::Firewall::new(self.cfg.moc.unwrap().firewall);
                 m.instant_gauge = 10000.;
                 self.gauge.fill(10000.);
                 self.zero_tick = 0;

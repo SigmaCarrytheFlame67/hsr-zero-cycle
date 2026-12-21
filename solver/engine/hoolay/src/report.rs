@@ -127,6 +127,12 @@ pub(super) fn events(b: &Battle) -> Vec<Value> {
             "barrier":row["barrier"],"remaining":row["remaining"],"enemy_hp":row["enemy_hp"],
             "protocol":row["protocol"],"dec":row["dec"],"verdict":row["verdict"]});
         if !target.is_empty(){out["target"]=json!(target);}
+        if let Some(instant)=row.get("instant") {
+            out["instant"]=instant.clone();
+            out["party_hp"]=row["hp"].clone();
+            out["moon_cocoon"]=row["moon_cocoon"].clone();
+            out["firewall"]=row["firewall"].clone();
+        }
         out
     }).collect()
 }

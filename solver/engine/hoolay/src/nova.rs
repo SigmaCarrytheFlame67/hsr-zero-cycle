@@ -36,6 +36,7 @@ impl Battle<'_> {
     pub(super) fn trigger_nova(&mut self) {
         let n = &self.nova;
         if n.pending
+            || !self.stage.can_act(self, H)
             || n.remaining <= 0
             || n.driving
             || n.continuation > 0

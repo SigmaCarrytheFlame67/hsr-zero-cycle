@@ -5,6 +5,7 @@ mod bridge;
 pub use bridge::*;
 mod clock;
 mod damage;
+mod globals;
 mod hoolay;
 mod kits;
 mod nova;
@@ -150,6 +151,7 @@ struct Bindings {
 }
 #[derive(Clone, Copy)]
 struct Config {
+    globals: globals::Options,
     units: [Unit; 4],
     e: [u8; 4],
     s: [usize; 4],
@@ -163,6 +165,7 @@ struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            globals: globals::Options::default(),
             units: CARD,
             e: [0, 4, 6, 6],
             s: [5; 4],
@@ -206,6 +209,7 @@ pub struct Battle<'host> {
     pub event_clocks: [Option<(f64, f64)>; 4],
     pub points: i32,
     config: Config,
+    account: globals::Account,
     seed: u64,
     victory: bool,
     record: bool,

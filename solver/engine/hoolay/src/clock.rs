@@ -50,6 +50,7 @@ impl Battle<'_> {
             bridge: bridge::Binding::default(),
             stage,
             config,
+            account: globals::Account::new(config.globals.castorice),
             seed,
             record,
             rng: PyRng::new(seed),
@@ -107,6 +108,7 @@ impl Battle<'_> {
             self.first_av = Some(self.av);
         }
         self.wave = wave;
+        self.account_wave();
         self.av = 0.;
         self.phase = 1;
         self.moon_entries = 0;
@@ -214,7 +216,12 @@ impl Battle<'_> {
         // Punchline change. ActionStateFalse suspends it while PL is zero.
         // Fixed, no-consume Instants are separately requested by the stage.
         if self.points > 0 {
-            items.push((Clock::Instant, self.instant_gauge, 80., 300));
+            items.push((
+                Clock::Instant,
+                self.instant_gauge,
+                self.config.globals.instant_speed(),
+                300,
+            ));
         }
         let &(kind, distance, speed, _) = items
             .iter()
@@ -392,7 +399,10 @@ impl Battle<'_> {
             return moves;
         }
         for i in ALL {
-            if self.ally_hp[i] > 0. && self.energy[i] + 1e-6 >= self.config.units[i].cap {
+            if self.ally_hp[i] > 0.
+                && self.energy[i] + 1e-6 >= self.config.units[i].cap
+                && self.stage.can_act(self, i)
+            {
                 if i == T {
                     for j in ALL {
                         if self.ally_hp[j] > 0. {
@@ -432,7 +442,8 @@ impl Battle<'_> {
                     _ => moves.push(Action(Skill, actor, -1)),
                 }
             }
-            if self.ally_hp[H] > 0. && (a == H || self.nova.uses > 0) {
+            if self.ally_hp[H] > 0. && (a == H || self.nova.uses > 0) && self.stage.can_act(self, H)
+            {
                 moves.push(Action(Assist, actor, -1));
             }
         } else {
@@ -489,6 +500,7 @@ impl Battle<'_> {
     pub(super) fn step(&mut self, action: Action) {
         if action == WAIT {
             self.wait();
+            self.account_boundary();
             return;
         }
         let Action(kind, a, arg) = action;
@@ -524,6 +536,7 @@ impl Battle<'_> {
             row["extra"] = json!(extra);
             row["pending"] = json!(pending);
         }
+        self.account_boundary();
     }
 }
 

@@ -177,13 +177,19 @@ impl Battle<'_> {
         self.is_external()
     }
     pub fn cc_immune(&self, slot: usize) -> bool {
-        slot < 4 && self.bridge.host.as_ref().is_some_and(|h| h.cc_immune(slot))
+        slot < 4
+            && self.bridge.host.as_ref().map_or_else(
+                || self.account.firewall.protected(slot),
+                |h| h.cc_immune(slot),
+            )
     }
     pub fn controlled(&mut self, slot: usize) {
         if slot < 4 {
             self.push_party();
             if let Some(host) = &mut self.bridge.host {
                 host.controlled(slot);
+            } else {
+                self.account.firewall.controlled();
             }
             self.pull_party();
         }

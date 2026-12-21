@@ -81,14 +81,10 @@ impl PartyHost for State {
         self.u(slot).path == "Elation"
     }
     fn cc_immune(&self, slot: usize) -> bool {
-        self.moc.as_ref().unwrap().protected[slot]
+        self.moc.as_ref().unwrap().guard.protected(slot)
     }
     fn controlled(&mut self, _slot: usize) {
-        let m = self.moc.as_mut().unwrap();
-        if m.firewall {
-            m.firewall = false;
-            m.pending = true;
-        }
+        self.moc.as_mut().unwrap().guard.controlled();
     }
     fn gain_energy(&mut self, i: usize, base: f64, fixed: f64, bonus: f64) {
         self.with_err(i, base, fixed, bonus);

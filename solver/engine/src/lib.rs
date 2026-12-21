@@ -37,6 +37,9 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         {
             hsr_teams::dispatch(req)
         }
+        "hoolay" if req["shared_shadow"] == true => {
+            hsr_hoolay::run_stage(req, hsr_stages::stage_for_party("hoolay", None)?)
+        }
         "hoolay" => hsr_hoolay::dispatch(req),
         "swarm-nightmare" | "lance-of-fury" | "yabuli" => hsr_stages::dispatch(req),
         _ => Err("Unknown stage".into()),
