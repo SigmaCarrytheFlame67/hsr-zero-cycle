@@ -42,9 +42,11 @@ These are simulated outcomes. The search sampled planning seeds 1–24, then scr
 | Nova | `swarm-nightmare` | 19 | 10 | 86.088 | 145.455 | 446 |
 | Nova | `lance-of-fury` | 13 | 10 | 53.642 | 109.081 | 224 |
 | Waveflair | `hoolay` | 1 | 10 | 57.978 | 83.333 | 242 |
-| Waveflair | `yabuli` | 7 | 10 | 57.978 | 132.837 | 316 |
+| Waveflair | `yabuli` | 8 | 10 | 59.124 | 105.420 | 785 |
 | Waveflair | `swarm-nightmare` | 7 | 10 | 57.978 | 96.339 | 541 |
 | Waveflair | `lance-of-fury` | 7 | 10 | 57.978 | 96.407 | 435 |
+
+The table uses fixed regression seeds. The site's automatic ranking uses a different sample. On Waveflair versus Yabuli at width 10, planning seeds 1–24 followed by screening seeds 25–152 selected seed 8 with 102/128 clears. Its next 1,000 replays on seeds 153–1152 cleared 766 times. This route assumes that an Instant can continue after the wave changes. Summer Rides the Surf restores one SP on each wave entry, subject to the cap.
 
 Nova on Yabuli is selectable. The tested default search did not find a clear. Many attacks struggle against the second barrier. A negative search result does not prove the team cannot clear.
 

@@ -500,9 +500,11 @@ impl State {
     }
     fn roll_item(&mut self) -> usize {
         let mut w = self.arcade.item_weights;
+        // SilverWolf999_00_RollItemIndex compares TDF_CurBP with TDF_MaxBP.
+        // Sparxie's signature raises the cap. The lower threshold stays 4.
         w[1] *= if self.sp <= 1 {
             10.
-        } else if self.sp >= 5 {
+        } else if self.sp >= self.cfg.sp_cap {
             0.001
         } else if self.sp >= 4 {
             0.1
@@ -662,6 +664,39 @@ impl State {
         self.request_e2();
         if self.arcade.uses == 0 && !self.arcade.e2_pending && self.arcade.chain.is_none() {
             self.q.request(Act::new("sw_exit", SW, -1));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loot_checks_the_actual_sp_cap_before_the_four_point_threshold() {
+        for (cone, cap) in [("21064", 5), ("23053", 8)] {
+            let cfg = Config::new(&json!({"team":"silver-wolf","units":[{},{},
+                {"cone_id":cone},{}]}))
+            .unwrap();
+            let mut s = State::new(cfg, 1, false);
+            assert_eq!(s.cfg.sp_cap, cap);
+            for sp in 0..=cap {
+                s.sp = sp;
+                // Make item 2 the only available roll. Its next weight is
+                // exactly 1% of the conditional weight used here.
+                s.arcade.item_weights = [0., 1., 0.];
+                assert_eq!(s.roll_item(), 1);
+                let expected = if sp <= 1 {
+                    10.
+                } else if sp >= cap {
+                    0.001
+                } else if sp >= 4 {
+                    0.1
+                } else {
+                    1.
+                };
+                assert!((s.arcade.item_weights[1] - 0.01 * expected).abs() < 1e-12);
+            }
         }
     }
 }

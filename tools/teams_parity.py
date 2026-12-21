@@ -216,6 +216,22 @@ def test_inputs(teams, start, count, varied, generated=False):
             yield req
 
 
+def silver_wolf_cones():
+    """Cone swaps implemented independently in both featured-team simulators."""
+    switches = (
+        {0: "21064"}, {1: "21064"}, {2: "23053"}, {3: "23055"},
+        {2: "23053", 3: "23055"},
+        {0: "21064", 1: "21064", 2: "23053", 3: "23055"},
+    )
+    for choices in switches:
+        for rank in range(1, 6):
+            units = [{} for _ in range(4)]
+            for slot, cone in choices.items():
+                units[slot] = dict(cone_id=cone, superimposition=rank)
+            for seed in range(1, 5):
+                yield dict(team="silver-wolf", stage="pompom", seed=seed, max_av=300, units=units)
+
+
 def verify(req, path):
     """Stop each fresh trial as soon as the exact requested action is unavailable."""
     first, count = req["first"], req["verify"]
@@ -288,6 +304,8 @@ def main():
     p.add_argument("--start", type=int, default=1)
     p.add_argument("--varied", action="store_true")
     p.add_argument("--generated", action="store_true")
+    p.add_argument("--cones", action="store_true",
+                   help="add 120 Silver Wolf cone-swap paths across all five ranks")
     p.add_argument("--search", type=int, metavar="REPLAYS",
                    help="also search default panels, then verify each path on REPLAYS fresh seeds")
     p.add_argument("--tune", action="store_true",
@@ -300,6 +318,10 @@ def main():
     teams = args.team or ["silver-wolf", "nova", "waveflair"]
     tests = test_inputs(teams, args.start, args.count, args.varied, args.generated)
     trials = [trace(req) for req in tests]
+    if args.cones:
+        if "silver-wolf" not in teams:
+            p.error("--cones requires the Silver Wolf team")
+        trials.extend(trace(req) for req in silver_wolf_cones())
     for cmd in runners(args.runner):
         if trials:
             check(cmd, trials)

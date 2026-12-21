@@ -27,10 +27,15 @@ impl State {
         self.setup_dahlia();
         self.setup_robin();
     }
-    pub(crate) fn summer_entry(&mut self) {
+    // MEquip_23064_Main.OnEnterBattle, priority -80. Unlike Robin's
+    // signature, this callback has no WaveCount == 1 predicate.
+    fn summer_rides_the_surf(&mut self) {
         if self.u(WAVE).lc == 23064 {
             self.spend(WAVE, 1, false);
         }
+    }
+    pub(crate) fn summer_entry(&mut self) {
+        self.summer_rides_the_surf();
         self.robin_entry();
         self.dahlia_entry();
     }
@@ -53,6 +58,7 @@ impl State {
     }
     pub(crate) fn summer_wave(&mut self) {
         self.summer_new_turn();
+        self.summer_rides_the_surf();
         self.robin_wave();
     }
     pub(crate) fn summer_targets(&self, i: usize) -> Vec<i32> {
@@ -291,6 +297,52 @@ mod tests {
         let next = s.cfg.aha_base + a.max(b) * 0.2 + a.min(b) * 0.1;
         assert!((s.aha_speed - next).abs() < 1e-9);
         assert_eq!(s.summer.avent.aha_bonus, 0.);
+    }
+
+    #[test]
+    fn summer_rides_the_surf_restores_one_sp_per_wave_and_respects_the_cap() {
+        // Remove The Dahlia's signature to isolate the first-wave grant.
+        for (cone, bonus) in [("23064", 1), ("21064", 0)] {
+            let cfg = Config::new(&json!({"team":"waveflair", "stage":"yabuli",
+                "units":[{"cone_id":cone},{},{"cone_id":"21044"},{}],
+                "use_tech":[false,false,false,false]}))
+            .unwrap();
+            let mut s = State::new(cfg, 1, false);
+            assert_eq!(s.sp, 3 + bonus);
+            s.sp = 1;
+            s.summer_wave();
+            assert_eq!(s.sp, 1 + bonus);
+            s.sp = s.cfg.sp_cap;
+            s.summer_wave();
+            assert_eq!(s.sp, s.cfg.sp_cap);
+        }
+    }
+
+    #[test]
+    fn wave_transition_emits_surf_sp_before_the_remaining_instant_actions() {
+        let r = dispatch(&json!({"team":"waveflair","stage":"yabuli","op":"search",
+            "seed":1,"width":1}))
+        .unwrap();
+        let log = r["events"].as_array().unwrap();
+        let split = log
+            .iter()
+            .position(|row| row["action"] == "Wave 2 begins")
+            .unwrap();
+        let old = log[split - 1]["sp"].as_u64().unwrap();
+        assert!(old < 5);
+        assert_eq!(log[split]["sp"], old + 1);
+    }
+
+    #[test]
+    fn summer_rides_the_surf_does_not_refund_at_king_phase_two() {
+        let cfg = Config::new(&json!({"team":"waveflair", "stage":"pompom"})).unwrap();
+        let mut s = State::new(cfg, 1, false);
+        assert_eq!(s.u(WAVE).lc, 23064);
+        s.sp = 1;
+        s.boss.hp = 0.;
+        s.finish_action();
+        assert_eq!(s.phase, 2);
+        assert_eq!(s.sp, 1);
     }
 
     #[test]

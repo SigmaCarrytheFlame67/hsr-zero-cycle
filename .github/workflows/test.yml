@@ -64,7 +64,7 @@ jobs:
           python -B tools/relics_parity.py --wasm browser/dist/engine.wasm --pipeline
           python -B tools/hoolay_parity.py --wasm browser/dist/engine.wasm
           cargo build --manifest-path solver/engine/teams/Cargo.toml --locked --release --target wasm32-unknown-unknown --example teams_wasm --features parity
-          python -B tools/teams_parity.py --runner wasm --varied --count 20
+          python -B tools/teams_parity.py --runner wasm --varied --cones --count 20
           cargo build --manifest-path solver/engine/party/Cargo.toml --locked --release --target wasm32-unknown-unknown --example party_wasm --features parity
           python -B solver/engine/party/party_parity.py --runner wasm --examples --count 0 --verify 25
           python -B solver/engine/party/party_parity.py --runner wasm --varied --count 100
