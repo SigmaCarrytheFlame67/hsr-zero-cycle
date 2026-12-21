@@ -36,7 +36,7 @@ function renderTeam() {
     <button type="button" data-edit="${i}" class="member" title="Edit ${escapeText(nameOf(u))}’s build">
       ${portrait(u)}
       <span class="identity"><strong>${escapeText(shortName(nameOf(u)))}</strong><small>${escapeText(db.cones[u.cone_id] || u.cone)}</small></span>
-      <span class="unit-data">E${u.eidolon} <b>S${u.superimposition}</b><small>${tuning(i)?"Target ":""}${fmt(u.spd,3)} SPD</small></span>
+      <span class="unit-data">E${u.eidolon} <b>S${u.superimposition}</b><small>${tuning(i)&&config.gear.mode==="pace"?"Turn "+config.gear.pace.slots[i].turns:(tuning(i)?"Target ":"")+fmt(u.spd,3)+" SPD"}</small></span>
       ${icon("edit")}
     </button>`).join("");
 }
@@ -153,10 +153,16 @@ function changeSetting(e) {
     config.gear.mode=value;renderGear();renderTeam();changed();return;
   }
   if(/^tune\d$/.test(id)){
-    config.gear.active[Number(id.slice(-1))]=value;renderTeam();changed();return;
+    config.gear.active[Number(id.slice(-1))]=value;renderTeam();paceEnabled();changed();return;
+  }
+  if(id.startsWith("pace-")&&config.gear?.mode==="pace"){
+    const [,key,index]=id.split("-");
+    if(index!==undefined)config.gear.pace.slots[Number(index)][key]=Number(value);
+    else config.gear.pace[key]=el.type==="checkbox"?value:Number(value);
+    renderTeam();changed();return;
   }
   if(config.gear&&Object.hasOwn(config.gear,id)){
-    config.gear[id]=el.type==="checkbox"?value:Number(value);changed();return;
+    config.gear[id]=el.type==="checkbox"?value:Number(value);paceEnabled();changed();return;
   }
   if(id==="goal"){
     config.goal=value==="zero"?"first":value;
@@ -194,6 +200,7 @@ function edit(i, selected=config.job.units[i]) {
     <button type="button" class="icon-button" id="close-modal" aria-label="Close">${icon("x")}</button></div>`;
   const auto=tuning(i);
   const stats = as?["spd","err","cr","cd","atk","defense","hp","dmg_bonus"]:["spd"];
+  if(auto&&config.gear.mode==="pace")stats.shift();
   if(custom)stats.push("ehr","res","healing","be");
   const min={ehr:0,res:0,healing:0,be:0,cr:0,cd:0,dmg_bonus:0,spd:u.min_spd??30,err:100};
   const max={ehr:1000,res:1000,healing:1000,be:1000,cr:300,cd:1000,dmg_bonus:500,spd:u.max_spd??400,err:300};

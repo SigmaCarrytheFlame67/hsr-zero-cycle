@@ -84,6 +84,18 @@ For a featured squad, expand **Additional stats** for Effect RES, Effect Hit Rat
 | Build relics | Generate the nearest equippable six-piece build to the SPD target. Other numbers are preferences. |
 | Tune SPD | Test the baseline builds and neighboring ±0.1 SPD targets for each enabled slot. Duplicate builds are skipped. |
 | Wide tuning | Also probe ±0.3 and ±2.3 SPD and pairs of opposing changes. This is a bounded search. |
+| AV breakpoints | Set a turn number for each teammate and an AV cutoff. Compare the lowest eligible speed with alternatives that use fewer SPD rolls. |
+
+### Try a speed breakpoint
+
+Open [Yabuli with AV breakpoints](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=yabuli&example=pace). Choose **Preview six pieces** to see where the second turn lands. At constant speed, Evanescia acts twice in 149.925 AV at 133.4 SPD, while 133.3 takes 150.038 AV. The preview offers ATK boots with 11 SPD rolls. The search can also test SPD boots at 134.032 with zero SPD rolls.
+
+* **Before AV** is a strict cutoff. A turn exactly at 150 misses the wave. Choose **Turns** separately for each character. Uncheck a character in **Relic options** to leave their build alone.
+* **Eagle Ults** counts full 25% advances before the turn, only on builds with Eagle. Select **Also try Eagle** to compare set combinations. An Ultimate too close to the next turn can waste part of its advance.
+* **SPD ±** is a flat speed estimate. **Include Vonwacq on entry** counts the opening 40% advance for a wearer reaching 120 SPD. Turn it off to estimate the next wave without that opening.
+* **Also test one speed below each cutoff** includes a slower neighbor. A buff, delay or advance can change the actual order. The next search still simulates the timing from battle entry.
+
+Check **Generated builds** for the winning pieces. This example cleared both waves using four SPD boots with zero speed substats and won 633 of 2,000 fresh trials. A zero-AV Pom-Pom run relies on special actions and advances, so use the original preset for that benchmark.
 
 **Useful rolls per unit** is the budget for stats valued by that character. The rest are filler. **Starting lines** controls upgrade capacity. **Relic options** lets you lock roll tiers, leave selected slots on manual panels and try Eagle. Edit a character to lock body, feet, sphere and rope mains. **Preview six pieces** shows the nearest builds before tuning. **Generated builds** in the results shows the exact pieces used in the displayed replay.
 

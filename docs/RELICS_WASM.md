@@ -19,6 +19,21 @@ The planner evaluates allowed boots and all discrete SPD roll totals under that 
 
 The resulting build is an equippable suggestion. The planner does not know which pieces an account owns, estimate drop probability or prove global damage optimality. A desired CRIT or ATK panel is a preference. A particular speed target may change several other stats.
 
+## Choosing a speed by turn number
+
+The [breakpoint planner](../solver/engine/relics/src/pace.rs) uses the [action gauge formula](https://hsr.keqingmains.com/misc/speed-guide/) to propose panel speeds. The combat engine independently applies the actual advances, delays, buffs and resource gates.
+
+```text
+advance = 4,000 for an eligible opening Vonwacq + 2,500 per full Eagle trigger
+estimated AV = max(0, 10,000 × turns − advance) / (panel SPD + flat bonus)
+```
+
+The model counts Vonwacq only for set 308 with entry enabled and adjusted SPD of at least 120. Eagle requires set 110. The estimate assumes each advance lands before the deadline and can be fully used. With speed changes or an early Ultimate that pushes the gauge below zero, a constant-speed estimate can miss the actual turn order. See [KQM's relic notes](https://hsr.keqingmains.com/misc/relics-overview/).
+
+Pass the same unit as a build request to `{"op":"breakpoints","unit":…,"max_subs":40,"turns":2,"deadline":150,"bonus":0,"eagle":0,"entry":true}`. The planner visits every boot and SPD total permitted by the locks, tier choices, line count and useful roll budget. It retains the lowest speed strictly inside the deadline, the least expensive qualifying speed in SPD rolls, and the fastest speed outside it. Equal panels collapse. An unreachable goal returns only the fastest build, marked with `meets: false`. This is a result about the speed estimate only.
+
+For a team, `variants` accepts `gear.mode = "pace"` and a `gear.pace` object with `deadline`, `entry`, `slower` and four `slots`. Each slot has `turns`, `bonus` and `eagle`. The planner tries the two main objectives together and one cheaper slot at a time. With `compare_eagle`, it also tries all set substitutions for those two objectives. With `slower` it varies one failing neighbor at a time. The combat search receives generated panels without any assumed speed adjustment or free advances.
+
 ## Request a build
 
 ```json

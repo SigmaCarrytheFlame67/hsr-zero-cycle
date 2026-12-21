@@ -13,7 +13,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     if req["op"] == "variants" {
         return equipment::variants(req);
     }
-    if matches!(req["op"].as_str(), Some("build" | "tune")) {
+    if matches!(req["op"].as_str(), Some("build" | "tune" | "breakpoints")) {
         return hsr_relics::dispatch(req);
     }
     match req["stage"].as_str().unwrap_or("pompom") {

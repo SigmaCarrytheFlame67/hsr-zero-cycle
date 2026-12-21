@@ -6,7 +6,7 @@ const labels = {
   ehr:"Effect Hit Rate %", res:"Effect RES %", healing:"Healing %", be:"Break Effect %", spd:"SPD", cr:"CRIT Rate %", cd:"CRIT DMG %", err:"Energy Regen %", atk:"ATK", hp:"HP",
   defense:"DEF", dmg_bonus:"DMG bonus %", eidolon:"Eidolon", superimposition:"Superimposition",
 };
-const gearModes={fixed:"Fixed SPD",target:"Build relics",nearby:"Tune SPD",wide:"Wide tuning"};
+const gearModes={fixed:"Fixed SPD",target:"Build relics",nearby:"Tune SPD",wide:"Wide tuning",pace:"AV breakpoints"};
 const commonMains={auto:"Auto",atk:"ATK %",hp:"HP %",def:"DEF %"};
 const lockable={
   body:{...commonMains,cr:"CRIT Rate",cd:"CRIT DMG",heal:"Healing",ehr:"Effect Hit Rate"},
@@ -62,7 +62,7 @@ function putMember(config,slot,panel) {
       if(dim===from)j.active_dim_slot=slot;
       else if(dim===slot)j.active_dim_slot=from;
       j.units[from]=j.units[slot];
-      for(const values of [j.use_tech,config.gear.active]){
+      for(const values of [j.use_tech,config.gear.active,config.gear.pace.slots]){
         [values[from],values[slot]]=[values[slot],values[from]];
       }
     }else if(from<0&&dim===slot)j.active_dim_slot=-1;
@@ -71,7 +71,8 @@ function putMember(config,slot,panel) {
   if(j.team==="party"&&!j.units.some(u=>u.char_id==="1308"))delete j.all_targets;
 }
 function gearDefaults(){
-  return {mode:"fixed",active:[true,true,true,true],max_subs:40,initial_substats:4,substat_tier:1,speed_tier:-1,compare_eagle:false};
+  return {mode:"fixed",active:[true,true,true,true],max_subs:40,initial_substats:4,substat_tier:1,speed_tier:-1,compare_eagle:false,
+    pace:{deadline:150,entry:true,slower:false,slots:Array.from({length:4},()=>({turns:2,eagle:0,bonus:0}))}};
 }
 function overlap(a,b) {
   const ids=new Set(a.units.map(u=>u.char_id));

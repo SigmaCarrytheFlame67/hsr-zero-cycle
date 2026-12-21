@@ -17,6 +17,7 @@ function renderGear(){
   }
   if(!tuning()){$("relic-controls").innerHTML="";return}
   const text={target:"Build the nearest six-piece setup for each SPD target.",
+    pace:"Find the slowest speed that meets a turn cutoff. Also test builds that spend fewer rolls on SPD.",
     nearby:"Try the targets above and nearby builds at ±0.1 SPD, one character at a time.",
     wide:"Also test ±0.3 and ±2.3 SPD targets and paired changes. Wide searches take longer."};
   const quality={0:"Low",1:"Medium",2:"High"};
@@ -26,6 +27,7 @@ function renderGear(){
       ${numberBox("max_subs","Useful rolls per unit",g.max_subs,0,54,1)}
       ${field("initial_substats","Starting lines",{3:"3 lines",4:"4 lines"},g.initial_substats)}
     </div>
+    ${g.mode==="pace"?paceControls(job,g):""}
     <details class="gear-more"><summary>Relic options ${icon("chevron")}</summary>
       <div class="pair">
         ${field("speed_tier","SPD rolls",{"-1":"Mixed",0:"2.0",1:"2.3",2:"2.6"},g.speed_tier)}
@@ -38,6 +40,7 @@ function renderGear(){
     </details>
     <button type="button" id="preview-gear" class="secondary">Preview six pieces</button>
   </div>`;
+  paceEnabled();
   $("preview-gear").onclick=()=>{
     if(!$("setup").reportValidity())return;
     send({task:"preview",job,gear:g},"Constructing six-piece builds…",data=>{
@@ -49,7 +52,7 @@ function renderGear(){
 
 function gearReport({builds,units}) {
   if(!builds)return "";
-  return builds.map((build,i)=>{
+  return paceSummary(builds)+builds.map((build,i)=>{
     if(!build)return "";
     const u=units[i];
     const pieces=build.pieces.map(p=>`<div class="piece"><div>
@@ -73,4 +76,63 @@ function generatedResults(){
     <p>SPD and stats used for this replay. Your entries on the left are the requested targets.</p>
     ${gearReport({builds:last.builds,units:last.job.units})}
   </div></details>`;
+}
+
+
+function paceControls(job,gear){
+  const p=gear.pace;
+  const zero=job.stage==="pompom"&&job.max_av===0;
+  const rows=slotNames().map((name,i)=>{
+    const s=p.slots[i];
+    return `<div class="pace-row" id="pace-row-${i}">
+      <span title="${escapeText(name)}">${escapeText(shortName(name))}</span>
+      ${[["turns","Turns",1,12,1],["eagle","Eagle Ults",0,12,1],["bonus","SPD change",-50,300,"any"]].map(([key,label,min,max,step])=>
+        `<input id="pace-${key}-${i}" type="number" step="${step}" min="${min}" max="${max}" required
+          aria-label="${escapeText(shortName(name))} · ${label}" value="${s[key]}">`).join("")}
+    </div>`;
+  }).join("");
+  return `<div class="pace-box">
+    <div class="pace-cutoff">${numberBox("pace-deadline","Before AV",p.deadline,0.01,2000)}
+      <p class="hint">${zero?"0 AV clears rely on advances and extra actions. This cutoff is only a planning aid.":"The turn must fall strictly before the cutoff. A new MoC wave resets its clock."}</p>
+    </div>
+    <div class="pace-row pace-header"><span>Character</span><span>Turns</span><span>Eagle Ults</span><span>SPD ±</span></div>
+    ${rows}
+    <p class="hint">Count full 25% advances from Eagle before the target turn. SPD ± is a constant flat change. The fight uses real buffs and Ult timing.</p>
+    ${toggle("pace-entry","Include Vonwacq on entry",p.entry)}
+    ${toggle("pace-slower","Also test one speed below each cutoff",p.slower)}
+  </div>`;
+}
+function paceEnabled(){
+  const g=config.gear;
+  if(g?.mode!=="pace")return;
+  g.active.forEach((active,i)=>{
+    $("pace-row-"+i).classList.toggle("inactive",!active);
+    for(const key of ["turns","eagle","bonus"]){
+      const el=$("pace-"+key+"-"+i);
+      const needsSet=key==="eagle"&&config.job.units[i].cavern_id!=="110"&&!g.compare_eagle;
+      el.disabled=!active||needsSet;
+      el.title=needsSet?"Equip Eagle or compare Eagle in Relic options.":"";
+    }
+  });
+}
+function paceSummary(builds){
+  if(!builds.some(b=>b?.pace))return "";
+  const rows=builds.map(b=>{
+    if(!b?.pace)return "";
+    const p=b.pace;
+    const flags=[p.entry?"Vonwacq":"",p.eagle?"Eagle ×"+p.eagle:"",p.bonus?(p.bonus>0?"+":"")+fmt(p.bonus,3)+" SPD":""].filter(Boolean);
+    const extra=flags.length?" · "+flags.join(" · "):"";
+    const gap=p.deadline-p.time;
+    const delta=Math.abs(gap)<0.00000001?"at cutoff":fmt(Math.abs(gap),4)+(gap>0?" AV early":" AV late");
+    const result=p.minimum==null?"Fastest legal build misses this estimate.":`Minimum ${fmt(p.minimum,3)} SPD · Fewest SPD rolls ${p.rolls} at ${fmt(p.economy,3)} SPD`;
+    const slow=p.below!=null&&p.minimum!=null?" · "+fmt(p.below,3)+" falls short":"";
+    return `<div class="pace-estimate${p.meets?"":" late"}">
+      <div><b>${escapeText(shortName(b.name))} · ${fmt(b.spd,3)} SPD</b><strong>${delta}</strong></div>
+      <span>Turn ${p.turns} at ${fmt(p.time,4)} / ${fmt(p.deadline,3)} AV${extra}</span>
+      <small>${result}${slow}</small>
+    </div>`;
+  }).join("");
+  return `<div class="pace-results"><h4>Estimated turn timing</h4>${rows}
+    <p class="hint">Estimates assume constant speed and no wasted advances. Check the combat log for the actual turn order.</p>
+  </div>`;
 }

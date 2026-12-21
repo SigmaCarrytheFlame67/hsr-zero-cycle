@@ -2,6 +2,7 @@
 //! enter the returned panel unless the chosen pieces actually grant them.
 mod data;
 mod gear;
+mod pace;
 mod plan;
 
 use data::integer;
@@ -20,6 +21,9 @@ fn boolean(req: &Value, k: &str) -> Result<bool, String> {
 /// `grid` to enumerate distinct speeds or `compact` to omit piece reports
 /// during repeated simulations. Compact mode applies all validation.
 pub fn dispatch(req: &Value) -> Result<Value, String> {
+    if req["op"] == "breakpoints" {
+        return pace::candidates(req);
+    }
     if !matches!(req["op"].as_str(), Some("build" | "tune")) {
         return Err("Expected a build or tune request".into());
     }

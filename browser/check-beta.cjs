@@ -142,6 +142,7 @@ function checkJob(job,attempts,mustClear){
 }
 const {setupFor,starterSetup,startingTeams,floorSetups,compatiblePairs,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
+require("./check-pace.cjs")(run,db);
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
 assert.equal(hero.result.status,"clear");
@@ -247,6 +248,57 @@ for(const id of ["acheron","ashveil"]){
       roundtrip(config);
     }else assert(result.events.some(e=>e.resources?.some(k=>k?.gluttony>0)));
   }
+}
+{
+  const c=setupFor(db,"yabuli","evanescia");
+  c.gear.mode="pace";c.goal="first";
+  roundtrip(c);
+  const query={op:"breakpoints",unit:c.job.units[0],turns:2,deadline:150};
+  const crossing=run(query).options;
+  assert.deepEqual(crossing.map(v=>v.unit.spd),[133.4,134.032,133.3]);
+  assert.deepEqual(crossing.map(v=>v.build.speed_rolls),[11,0,12]);
+  assert.deepEqual(crossing.map(v=>v.build.pace.meets),[true,true,false]);
+  for(const v of crossing)assert(Math.abs(v.build.pace.time-20000/v.unit.spd)<1e-8);
+  const impossible=run({...query,turns:12,max_subs:0}).options;
+  assert.equal(impossible.length,1);
+  assert.equal(impossible[0].build.pace.kind,"fastest");
+  assert.equal(impossible[0].build.pace.minimum,null);
+  assert.match(run({...query,deadline:0}).error,/AV cutoff/);
+  assert.match(run({...query,eagle:0.5}).error,/integer/);
+  const data=plan({task:"plan",...c});
+  assert.equal(data.result.status,"clear");
+  assert.equal(data.stats.checked,2);
+  assert.equal(data.result.verification.clears,633);
+  assert.deepEqual(data.builds.map(b=>b.speed_rolls),[0,0,0,0]);
+  assert(data.builds.every(b=>b.pieces[3].main_key==="SpeedDelta"&&b.pace.meets));
+  const edited=setupFor(db,"hoolay","party");
+  const g=edited.gear;
+  g.mode="pace";g.compare_eagle=true;
+  g.pace.slots[0]={turns:3,bonus:6,eagle:1};
+  g.pace.slots[2]={turns:2,bonus:-2.5,eagle:2};
+  g.pace.entry=false;g.pace.slower=true;g.pace.deadline=140.5;g.active[3]=false;
+  putMember(edited,2,edited.job.units[0]);
+  assert.equal(g.pace.slots[2].turns,3);
+  roundtrip(edited);
+  const variants=run({...edited.job,gear:g,op:"variants"});
+  assert(!variants.error);
+  assert.equal(variants.teams.length,new Set(variants.teams.map(v=>v.join(","))).size);
+  for(const ids of variants.teams){
+    const team=ids.map(id=>variants.pool[id]);
+    assert.deepEqual(team[3].unit,edited.job.units[3]);
+    for(const [i,v] of team.slice(0,3).entries()){
+      const p=v.build.pace,slot=g.pace.slots[i];
+      assert(!p.entry);
+      assert.equal(p.eagle,v.unit.cavern_id==="110"?slot.eagle:0);
+      assert.equal(p.time,(slot.turns*10000-p.eagle*2500)/(v.unit.spd+slot.bonus));
+      assert.equal(p.meets,p.time<140.5-1e-8);
+    }
+  }
+  assert(variants.pool.some(v=>v.build?.pace.kind==="below"));
+  const corrupt=JSON.parse(serializeSetup(edited));
+  corrupt.gear.pace.slots[1].turns=12.3;
+  assert.throws(()=>parseShared(JSON.stringify(corrupt)));
+  console.log("AV breakpoint search · Yabuli · four SPD boots · 633/2000");
 }
 const edits=structuredClone(cfg);
 edits.job.use_tech[3]=false;

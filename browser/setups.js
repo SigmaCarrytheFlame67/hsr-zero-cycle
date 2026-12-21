@@ -48,6 +48,19 @@ function setupCodec(db,profiles) {
         }
         if(Array.isArray(g.active)&&g.active.length===4&&g.active.every(x=>typeof x==="boolean"))fresh.gear.active=g.active;
         fresh.gear.compare_eagle=g.compare_eagle===true;
+        if(g.pace){
+          const pace=fresh.gear.pace, src=g.pace;
+          if(Number.isFinite(src.deadline))pace.deadline=src.deadline;
+          for(const key of ["entry","slower"])if(typeof src[key]==="boolean")pace[key]=src[key];
+          if(src.slots!==undefined){
+            if(!Array.isArray(src.slots)||src.slots.length!==4)throw new Error("Expected four action targets.");
+            pace.slots.forEach((slot,i)=>{
+              for(const key of ["turns","bonus","eagle"]){
+                if(Number.isFinite(src.slots[i]?.[key]))slot[key]=src.slots[i][key];
+              }
+            });
+          }
+        }
       }
     }
     fresh.job.units.forEach((u,i)=>{
@@ -105,6 +118,11 @@ function setupCodec(db,profiles) {
       options(c.gear.initial_substats,[3,4]);
       bounded(c.gear.speed_tier,-1,2);
       bounded(c.gear.substat_tier,0,2);
+      bounded(c.gear.pace.deadline,0.01,2000,false);
+      for(const slot of c.gear.pace.slots){
+        bounded(slot.turns,1,12);bounded(slot.eagle,0,12);
+        bounded(slot.bonus,-50,300,false);
+      }
     }
     for(const u of j.units) {
       bounded(u.eidolon,0,6);

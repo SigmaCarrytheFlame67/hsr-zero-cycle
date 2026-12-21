@@ -206,7 +206,7 @@ function createPlanner(engine, notify = () => {}) {
   }
   return ({task, ...data}) => {
     switch(task) {
-      case "preview": return explore(data.job, {...data.gear, mode:"target", compare_eagle:false})[0];
+      case "preview": return explore(data.job, {...data.gear, mode:data.gear.mode==="pace"?"pace":"target", compare_eagle:false})[0];
       case "plan": return plan(data);
       case "compare": return compare(data);
       case "floor": return floor(data);

@@ -58,7 +58,7 @@ pub fn alternatives(req: &Value) -> Result<Value, String> {
                 .ok_or("Roll budget must be 0 through 54")?;
             let rebuild = match gear["mode"].as_str() {
                 Some("fixed") => true,
-                Some("target" | "nearby" | "wide") => false,
+                Some("target" | "nearby" | "wide" | "pace") => false,
                 _ => return Err("Unknown build mode".into()),
             };
             if !gear["active"].as_array().is_some_and(|a| {

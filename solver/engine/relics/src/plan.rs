@@ -155,22 +155,10 @@ impl Plan {
         self.budget
             .min((if boot == SPD { 5 } else { 6 }) * (self.initial + 2))
     }
-    pub fn options(&self, include_grid: bool) -> Options {
+    /// Visit each legal SPD roll total with its boot main and roll cost.
+    /// Distinct boots and roll counts can land on the same panel speed.
+    pub(crate) fn each_speed(&self, mut visit: impl FnMut(Speed)) {
         let roll = roll(SPD);
-        let mut best = None;
-        let mut range = [f64::INFINITY, 0_f64];
-        let mut grid = vec![];
-        // A given total may be made with different roll counts. An exact
-        // discrete comparison favours the cheapest at each speed, then
-        // the tier sum closest to all-medium, then the higher speed.
-        let score = |x: Speed| {
-            (
-                speed((x.value - self.unit.target).abs()),
-                x.count,
-                x.count.abs_diff(x.steps),
-                -x.value,
-            )
-        };
         for &boot in &self.boots {
             let start = self.base_speed
                 + if boot == SPD {
@@ -187,23 +175,41 @@ impl Plan {
                 };
                 for steps in levels {
                     let value = speed(start + roll.base * count as f64 + roll.step * steps as f64);
-                    if include_grid {
-                        grid.push(value);
-                    }
-                    range[0] = range[0].min(value);
-                    range[1] = range[1].max(value);
-                    let candidate = Speed {
+                    visit(Speed {
                         value,
                         boot,
                         count,
                         steps,
-                    };
-                    if best.is_none_or(|old| score(candidate) < score(old)) {
-                        best = Some(candidate);
-                    }
+                    });
                 }
             }
         }
+    }
+    pub fn options(&self, include_grid: bool) -> Options {
+        let mut best = None;
+        let mut range = [f64::INFINITY, 0_f64];
+        let mut grid = vec![];
+        // A given total may be made with different roll counts. An exact
+        // discrete comparison favours the cheapest at each speed, then
+        // the tier sum closest to all-medium, then the higher speed.
+        let score = |x: Speed| {
+            (
+                speed((x.value - self.unit.target).abs()),
+                x.count,
+                x.count.abs_diff(x.steps),
+                -x.value,
+            )
+        };
+        self.each_speed(|candidate| {
+            if include_grid {
+                grid.push(candidate.value);
+            }
+            range[0] = range[0].min(candidate.value);
+            range[1] = range[1].max(candidate.value);
+            if best.is_none_or(|old| score(candidate) < score(old)) {
+                best = Some(candidate);
+            }
+        });
         grid.sort_unstable_by(f64::total_cmp);
         grid.dedup();
         Options {

@@ -5,20 +5,25 @@ use serde_json::{json, Value};
 
 const SHIFTS: [f64; 6] = [-0.1, 0.1, -0.3, 0.3, -2.3, 2.3];
 
-fn option(raw: &Value, gear: &Value, shift: f64, eagle: bool) -> Result<Value, String> {
+fn prepared(raw: &Value, gear: &Value, eagle: bool) -> Value {
     let mut unit = raw.clone();
     for k in ["initial_substats", "substat_tier", "speed_tier"] {
         if let Some(v) = gear.get(k) {
             unit[k] = v.clone();
         }
     }
+    if eagle {
+        unit["cavern_id"] = json!("110");
+    }
+    unit
+}
+
+fn option(raw: &Value, gear: &Value, shift: f64, eagle: bool) -> Result<Value, String> {
+    let mut unit = prepared(raw, gear, eagle);
     let speed = unit["spd"]
         .as_f64()
         .ok_or("Specify a target panel speed for each character")?;
     unit["spd_target"] = json!(speed + shift);
-    if eagle {
-        unit["cavern_id"] = json!("110");
-    }
     let budget = gear.get("max_subs").cloned().unwrap_or(json!(40));
     let mut report = hsr_relics::dispatch(&json!({
         "op":"build", "max_subs":budget, "units":[unit]
@@ -39,6 +44,116 @@ fn alternate(pool: &mut Vec<Value>, candidate: Value) -> usize {
     i
 }
 
+/// Probe the first reachable speed and the least expensive SPD threshold.
+/// Include all Eagle substitutions for each objective. Tests just below a
+/// breakpoint vary one slot at a time to keep interactive search bounded.
+fn pace_variants(units: &[Value], gear: &Value, active: [bool; 4]) -> Result<Value, String> {
+    let goal = &gear["pace"];
+    let slots = goal
+        .get("slots")
+        .map(|xs| {
+            xs.as_array()
+                .filter(|a| a.len() == 4)
+                .ok_or("Choose four action targets")
+        })
+        .transpose()?;
+    let mut pool = Vec::new();
+    let mut main = [[0usize; 2]; 4];
+    let mut eagle = main;
+    let mut slower = [[None; 2]; 4];
+    for (i, u) in units.iter().enumerate() {
+        if !active[i] {
+            let id = pool.len();
+            pool.push(json!({"unit":u,"notes":[],"build":null}));
+            main[i] = [id; 2];
+            eagle[i] = main[i];
+            continue;
+        }
+        for is_eagle in [false, true] {
+            if is_eagle && (gear["compare_eagle"] != true || u["cavern_id"] == "110") {
+                eagle[i] = main[i];
+                break;
+            }
+            let unit = prepared(u, gear, is_eagle);
+            let mut query = json!({"op":"breakpoints","unit":unit});
+            if let Some(budget) = gear.get("max_subs") {
+                query["max_subs"] = budget.clone()
+            }
+            for key in ["deadline", "entry"] {
+                if let Some(value) = goal.get(key) {
+                    query[key] = value.clone()
+                }
+            }
+            if let Some(v) = slots {
+                for key in ["turns", "eagle", "bonus"] {
+                    if let Some(value) = v[i].get(key) {
+                        query[key] = value.clone()
+                    }
+                }
+            }
+            let mut report =
+                hsr_relics::dispatch(&query).map_err(|err| format!("Slot {}. {err}", i + 1))?;
+            let options = report["options"]
+                .as_array_mut()
+                .filter(|x| !x.is_empty())
+                .ok_or("No attainable SPD options")?;
+            let mut selected = [0usize; 2];
+            for v in options {
+                let kind = &v["build"]["pace"]["kind"];
+                if kind == "below" {
+                    if goal["slower"] == true {
+                        slower[i][usize::from(is_eagle)] = Some(alternate(&mut pool, v.take()))
+                    }
+                } else if kind == "economy" {
+                    selected[1] = alternate(&mut pool, v.take());
+                } else {
+                    selected = [alternate(&mut pool, v.take()); 2];
+                }
+            }
+            if is_eagle {
+                eagle[i] = selected
+            } else {
+                main[i] = selected
+            }
+        }
+    }
+    let mut teams = Vec::new();
+    let mut keep = |ids: [usize; 4]| {
+        if !teams.contains(&ids) {
+            teams.push(ids)
+        }
+    };
+    let base = main.map(|s| s[0]);
+    keep(base);
+    keep(main.map(|s| s[1]));
+    for i in 0..4 {
+        let mut team = base;
+        team[i] = main[i][1];
+        keep(team);
+    }
+    // Four slots allow at most sixteen ways to replace sets. Each mixed
+    // lineup is independently re-built for its changed base speed.
+    for mask in 1..16 {
+        for axis in 0..2 {
+            keep(std::array::from_fn(|i| {
+                if mask & (1 << i) == 0 {
+                    main[i][axis]
+                } else {
+                    eagle[i][axis]
+                }
+            }));
+        }
+    }
+    for (i, pair) in slower.iter().enumerate() {
+        for &id in pair.iter().flatten() {
+            let mut team = base;
+            team[i] = id;
+            keep(team);
+        }
+    }
+    Ok(json!({"pool":pool,"teams":teams}))
+}
+
 pub fn variants(req: &Value) -> Result<Value, String> {
     let moc = matches!(
         req["stage"].as_str(),
@@ -57,7 +172,7 @@ pub fn variants(req: &Value) -> Result<Value, String> {
         .ok_or("Expected a party of four")?;
     let gear = &req["gear"];
     let shifts = match gear["mode"].as_str() {
-        Some("target") => 0,
+        Some("target" | "pace") => 0,
         Some("nearby") => 2,
         Some("wide") => SHIFTS.len(),
         _ => return Err("Choose a relic search size.".into()),
@@ -69,6 +184,9 @@ pub fn variants(req: &Value) -> Result<Value, String> {
     };
     if !active.contains(&true) {
         return Err("Select a character for relic tuning.".into());
+    }
+    if gear["mode"] == "pace" {
+        return pace_variants(units, gear, active);
     }
     let mut pool = Vec::new();
     for (i, u) in units.iter().enumerate() {

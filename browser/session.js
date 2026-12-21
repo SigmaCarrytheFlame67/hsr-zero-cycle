@@ -162,6 +162,9 @@ async function init(){
   const stage=Object.hasOwn(stages,qs.get("stage"))?qs.get("stage"):"pompom";
   const team=Object.hasOwn(teamOptions(stage),qs.get("team"))?qs.get("team"):undefined;
   config=team==="party"?starterSetup(db,stage,qs.get("example")):defaults(stage,team);
+  if(stage==="yabuli"&&config.job.team==="evanescia"&&qs.get("example")==="pace"){
+    config.gear.mode="pace";config.goal="first";
+  }
   if(shared){
     try{
       const parsed=parseShared(shared);
