@@ -339,8 +339,28 @@ fn unsupported_transition_is_identified_separately_from_deadline() {
     req["seed"] = json!(226);
     req["width"] = json!(1);
     let result = dispatch(&req).unwrap();
+    assert_eq!(result["status"], "incomplete");
+    assert_eq!(result["av"], 150.);
+    let carol = result["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| {
+            e["action"]
+                .as_str()
+                .is_some_and(|name| name.starts_with("Carol of Heat Death"))
+        })
+        .unwrap();
+    close(carol["av"].as_f64().unwrap(), 148.26293235384);
+
+    let mut req = request("yabuli", ["1106", "1004", "1217", "1306"]);
+    req["width"] = json!(1);
+    req["units"][1]["eidolon"] = json!(0);
+    req["units"][2]["eidolon"] = json!(0);
+    req["use_tech"] = json!([true, false, true, true]);
+    let result = dispatch(&req).unwrap();
     assert_eq!(result["status"], "unsupported");
-    assert!(result["reason"].as_str().unwrap().contains("Corrosion"));
+    assert!(result["reason"].as_str().unwrap().contains("Entanglement"));
     assert!(result["remaining"].as_f64().unwrap() > 0.);
 
     let mut req = request("yabuli", FATE);

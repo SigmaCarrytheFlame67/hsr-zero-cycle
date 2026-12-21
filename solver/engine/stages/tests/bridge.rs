@@ -543,6 +543,41 @@ fn hoolay_host_handles_rebel_shadow_and_initial_wolf_clock() {
 }
 
 #[test]
+fn carol_precedes_the_archer_and_clears_corrosion_at_the_attack_boundary() {
+    let (mut b, mut p) = game("swarm-nightmare", None);
+    assert_eq!(next(&mut b, &mut p), Some(0));
+    let before = p.state.hp;
+    for actor in [1, 0, 1, 0] {
+        assert_eq!(next(&mut b, &mut p), Some(actor));
+    }
+    p.hits.clear();
+    let mut with_summon = b.clone();
+    let mut extra = p.clone();
+    extra.summon = Some(1);
+    let e = with_summon.next_event().unwrap();
+    with_summon.advance(e.dt);
+    with_summon.with_host(&mut extra, |t| t.resolve(e));
+    assert!(with_summon.stop().contains("summon Corrosion"));
+    assert!(extra.hits.is_empty());
+
+    let current = p.state.hp;
+    assert_eq!(next(&mut b, &mut p), Some(1));
+    close(b.av(), 148.26293235384);
+    assert_eq!(p.hits.len(), 8);
+    for i in 0..4 {
+        let extra_damage = 0.5 * (before[i] - current[i]);
+        assert_eq!((p.hits[i].slot, p.hits[i + 4].slot), (i, i));
+        close(p.hits[i].raw, 4.5 * 625.5117 + extra_damage);
+        close(p.hits[i].energy, 10.);
+        close(p.hits[i + 4].raw, 2.5 * 0.8 * 625.5117);
+        close(p.hits[i + 4].energy, 10.);
+    }
+    let hp = p.state.hp[1];
+    b.with_host(&mut p, |t| t.after_attack(1, &[0, 1], "skill"));
+    close(p.state.hp[1] - hp, p.hits[5].raw * 0.5 * 0.4);
+}
+
+#[test]
 fn nemesis_controls_advance_crit_eligibility_and_wind_shear_resistance() {
     let (mut b, mut p) = game("swarm-nightmare", Some(3));
     discard_opening(&mut b, &mut p);

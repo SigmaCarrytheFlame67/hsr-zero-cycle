@@ -250,6 +250,31 @@ fn dark_attack(b: &mut Battle, i: usize) {
     rally_hit(b, hp, true);
 }
 
+fn carol_attack(b: &mut Battle, i: usize) {
+    // Settle any full heals first. The controller stores the recovery HP
+    // threshold, so each ally has its own outstanding amount at cast time.
+    rally_hit(b, b.ally_hp, false);
+    let s = skill(403303004);
+    let attack = b.enemies[i].data.atk * s.p[0];
+    let mut names = Vec::with_capacity(4);
+    for slot in b.party() {
+        let outstanding = (b.custom[RALLY + slot] - b.ally_hp[slot]).max(0.);
+        // The 55/15/15/15 split partitions ATK. Hit one has the only
+        // DamageValue, already per hit (see the Blade E1 check in STAGES_47).
+        // Aggregate as one attack so Energy and hit triggers fire once.
+        b.receive_single(slot, attack + s.p[1] * outstanding, s.energy);
+        names.push(b.actor_name(slot, NAMES[slot]));
+    }
+    // Both RallyHP modifiers are removed before the Archer's next attack.
+    // Only Carol's attack subtracts HP.
+    b.custom[RALLY..RALLY + 4].fill(0.);
+    b.note(format!(
+        "Dark Sun Gryphon Carol of Heat Death -> {}",
+        names.join(" ")
+    ));
+    stop_if_defeated(b);
+}
+
 fn dark_gryphon(b: &mut Battle, i: usize) {
     if b.enemies[i].custom[6] > 0. {
         b.enemies[i].custom[6] -= 1.;
@@ -263,15 +288,7 @@ fn dark_gryphon(b: &mut Battle, i: usize) {
             b.interrupt("Carol of Heat Death requires summon Corrosion");
             return;
         }
-        if (0..4).any(|slot| b.custom[RALLY + slot] > b.ally_hp[slot]) {
-            b.interrupt(
-                "Carol of Heat Death has a first-hit Corrosion term with unverified split scaling",
-            );
-            return;
-        }
-        // At zero outstanding Corrosion the first hit has no flat rider.
-        rally_hit(b, b.ally_hp, false);
-        skill(403303004).attack(b, i, "Carol of Heat Death", Target::All);
+        carol_attack(b, i);
         b.enemies[i].flag = 1;
     } else {
         dark_attack(b, i);

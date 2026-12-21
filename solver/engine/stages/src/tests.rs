@@ -109,9 +109,6 @@ fn carol_with_fully_recovered_party_deals_one_attack_and_ten_energy() {
     let loss = before[H] - b.ally_hp[H];
     stage.enemy_turn(&mut b, 1);
     assert_eq!(b.enemies[1].flag, 5);
-    let mut corroded = b.clone();
-    stage.enemy_turn(&mut corroded, 1);
-    assert!(corroded.stop.contains("Corrosion"));
 
     b.ally_hp = before;
     b.energy.fill(0.);
@@ -121,6 +118,41 @@ fn carol_with_fully_recovered_party_deals_one_attack_and_ten_energy() {
     close(before[H] - b.ally_hp[H], loss * 4.5 / 3.);
     assert!(b.energy[H] >= 10. && b.energy[H] < 15.);
     close(stage.ally_dmg_bonus(&b, H), 0.5);
+}
+
+#[test]
+fn carol_converts_each_remaining_reserve_once_before_defense() {
+    let stage = &SWARMS[0];
+    let mut b = fixture(stage, 1);
+    let start = b.ally_hp;
+    stage.enemy_turn(&mut b, 1);
+    let archer = first(&b, ARCHER.id).unwrap();
+    b.direct_damage(archer, ARCHER.hp, -1);
+    b.settle_kills();
+    stage.enemy_turn(&mut b, 1);
+    let after = b.ally_hp;
+    // Two Blacklight Emissions dealt 600% ATK. Use actual HP loss to
+    // isolate each slot's defense, then partially recover one of them.
+    stage.after_attack(&mut b, W, &[0, 1, 0], "skill");
+    b.ally_hp[T] = start[T];
+    b.energy.fill(0.);
+    let before = b.ally_hp;
+    stage.enemy_turn(&mut b, 1);
+    assert!(b.stop.is_empty(), "{}", b.stop);
+    for slot in [H, W, R, T] {
+        let loss = start[slot] - after[slot];
+        let defense = loss / (6. * DARK.atk);
+        let reserve = loss * [0.5, 0.3, 0.5, 0.][slot];
+        close(
+            before[slot] - b.ally_hp[slot],
+            (4.5 * DARK.atk + reserve) * defense,
+        );
+        assert!((10.0..15.0).contains(&b.energy[slot]));
+        // No Archer survived. There is nothing left to heal from Carol.
+        let hp = b.ally_hp[slot];
+        stage.after_attack(&mut b, slot, &[0, 1], "skill");
+        close(hp, b.ally_hp[slot]);
+    }
 }
 
 #[test]
