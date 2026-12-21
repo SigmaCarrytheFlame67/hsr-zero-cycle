@@ -154,6 +154,72 @@ fn pace_variants(units: &[Value], gear: &Value, active: [bool; 4]) -> Result<Val
     Ok(json!({"pool":pool,"teams":teams}))
 }
 
+/// Build the current panel plus all single-character set changes. Sample
+/// eight joint changes to catch interactions without taking the product
+/// of all four lists. Each slot keeps its own target and locked mains.
+fn set_variants(
+    team: &Value,
+    units: &[Value],
+    gear: &Value,
+    active: [bool; 4],
+) -> Result<Value, String> {
+    let mut pool = Vec::new();
+    let mut choices: [Vec<usize>; 4] = Default::default();
+    for (i, u) in units.iter().enumerate() {
+        if !active[i] {
+            choices[i].push(pool.len());
+            pool.push(json!({"unit":u,"notes":[],"build":null}));
+            continue;
+        }
+        for pair in crate::investments::set_pairs(team, u, i)? {
+            let mut candidate = u.clone();
+            for key in ["cavern_id", "planar_id"] {
+                candidate[key] = pair[key].clone();
+            }
+            let panel =
+                option(&candidate, gear, 0., false).map_err(|e| format!("Slot {}. {e}", i + 1))?;
+            let id = alternate(&mut pool, panel);
+            if !choices[i].contains(&id) {
+                choices[i].push(id);
+            }
+        }
+        if choices[i].is_empty() {
+            return Err(format!("No set options for slot {}", i + 1));
+        }
+    }
+    let base: [usize; 4] = std::array::from_fn(|i| choices[i][0]);
+    let mut teams = vec![base];
+    // Interleave characters so early exits don't always favor the first slot.
+    let depth = choices.iter().map(Vec::len).max().unwrap_or(0);
+    for j in 1..depth {
+        for (i, ids) in choices.iter().enumerate() {
+            if let Some(&id) = ids.get(j) {
+                let mut candidate = base;
+                candidate[i] = id;
+                teams.push(candidate);
+            }
+        }
+    }
+    if choices.iter().filter(|v| v.len() > 1).count() > 1 {
+        for k in 0..8 {
+            let row = std::array::from_fn(|i| {
+                let n = choices[i].len() - 1;
+                if n == 0 {
+                    return base[i];
+                }
+                // Alternate between halves of each list, staggering the
+                // support planars instead of always repeating one party buff.
+                let offset = k / 2 + (k % 2) * n.div_ceil(2) + 2 * i;
+                choices[i][1 + offset % n]
+            });
+            if !teams.contains(&row) {
+                teams.push(row)
+            }
+        }
+    }
+    Ok(json!({"pool":pool,"teams":teams}))
+}
+
 pub fn variants(req: &Value) -> Result<Value, String> {
     let moc = matches!(
         req["stage"].as_str(),
@@ -172,7 +238,7 @@ pub fn variants(req: &Value) -> Result<Value, String> {
         .ok_or("Expected a party of four")?;
     let gear = &req["gear"];
     let shifts = match gear["mode"].as_str() {
-        Some("target" | "pace") => 0,
+        Some("target" | "pace" | "sets") => 0,
         Some("nearby") => 2,
         Some("wide") => SHIFTS.len(),
         _ => return Err("Choose a relic search size.".into()),
@@ -184,6 +250,9 @@ pub fn variants(req: &Value) -> Result<Value, String> {
     };
     if !active.contains(&true) {
         return Err("Select a character for relic tuning.".into());
+    }
+    if gear["mode"] == "sets" {
+        return set_variants(&req["team"], units, gear, active);
     }
     if gear["mode"] == "pace" {
         return pace_variants(units, gear, active);

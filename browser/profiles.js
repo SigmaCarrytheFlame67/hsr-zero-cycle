@@ -6,7 +6,7 @@ const labels = {
   ehr:"Effect Hit Rate %", res:"Effect RES %", healing:"Healing %", be:"Break Effect %", spd:"SPD", cr:"CRIT Rate %", cd:"CRIT DMG %", err:"Energy Regen %", atk:"ATK", hp:"HP",
   defense:"DEF", dmg_bonus:"DMG bonus %", eidolon:"Eidolon", superimposition:"Superimposition",
 };
-const gearModes={fixed:"Fixed SPD",target:"Build relics",nearby:"Tune SPD",wide:"Wide tuning",pace:"AV breakpoints"};
+const gearModes={fixed:"Fixed SPD",target:"Build relics",sets:"Auto sets",nearby:"Tune SPD",wide:"Wide tuning",pace:"AV breakpoints"};
 const commonMains={auto:"Auto",atk:"ATK %",hp:"HP %",def:"DEF %"};
 const lockable={
   body:{...commonMains,cr:"CRIT Rate",cd:"CRIT DMG",heal:"Healing",ehr:"Effect Hit Rate"},
@@ -73,6 +73,18 @@ function putMember(config,slot,panel) {
 function gearDefaults(){
   return {mode:"fixed",active:[true,true,true,true],max_subs:40,initial_substats:4,substat_tier:1,speed_tier:-1,compare_eagle:false,
     pace:{deadline:150,entry:true,slower:false,slots:Array.from({length:4},()=>({turns:2,eagle:0,bonus:0}))}};
+}
+// Carry over set IDs only. Keep editable targets, main-stat locks, search
+// limits and untouched teammates. The next search regenerates the pieces.
+function keepSets(source,units){
+  const next=structuredClone(source);
+  next.gear.mode="target";
+  next.gear.compare_eagle=false;
+  next.job.units.forEach((u,i)=>{
+    if(!next.gear.active[i])return;
+    for(const k of ["cavern_id","planar_id"])u[k]=units[i][k];
+  });
+  return next;
 }
 function overlap(a,b) {
   const ids=new Set(a.units.map(u=>u.char_id));
@@ -228,4 +240,4 @@ function compatiblePairs(stage,records){
   // Fresh replay rates are displayed only. They never choose a pair.
   return results.sort((a,b)=>b.score-a.score||b.sum-a.sum||a.cost-b.cost||a.worst-b.worst);
 }
-if(typeof module==="object")module.exports={setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
+if(typeof module==="object")module.exports={keepSets,setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};

@@ -18,6 +18,8 @@ Open the [Evanescia preset](https://sigmacarrytheflame67.github.io/hsr-zero-cycl
 
 [Try Waveflair on Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair). Choose **Plan by first hit → Try 32 searches**. The solver compares one fixed rotation with choosing a rotation when you see who gets hit. [See the controlled comparison](docs/OPENING_ROUTES.md), including a team where adapting lost more runs than it saved.
 
+[Let the solver pick relic sets and a rotation](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?example=sets). The generated starting builds miss 0 AV on seeds 1–32. The search changes Yao Guang to Eagle, reaches 177 SPD and finds 0 AV on seed 14. Expand **Generated builds** and choose **Keep these sets** to try speed tuning on the result. [See the replay counts](docs/RELICS_WASM.md#team-search-example).
+
 Open **Compare investment → Test sets** on the default result to compare Pearl’s ten [relic combinations](docs/RELICS_WASM.md#character-set-lists) at the same roll budget. Open a row to see the pieces and replay that search.
 
 [Try AV breakpoints on Yabuli](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=yabuli&example=pace). The solver compares legal builds around a turn cutoff. Click **Preview six pieces** to see what it starts with, then open **Generated builds** to see which one won. [How speed tuning works](docs/RELICS_WASM.md).

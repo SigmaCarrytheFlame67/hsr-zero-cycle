@@ -72,5 +72,65 @@ module.exports=function checkSets(run,db){
   assert.equal(row.config.job.units[1].relic_mains.feet,"spd");
   assert.equal(row.config.job.units[1].planar_id,"329");
   assert.throws(()=>plan({task:"compare",axis:"sets",slot:4,config:other}),/slot/);
+  const source=setupFor(db);
+  source.gear.mode="sets";
+  const variants=c=>run({op:"variants",stage:c.job.stage,team:c.job.team,units:c.job.units,gear:c.gear});
+  const auto=plan({task:"plan",...source});
+  assert.equal(auto.result.status,"clear");
+  assert.equal(auto.job.seed,14);
+  assert.equal(auto.result.av,0);
+  assert.equal(auto.stats.panels,39);
+  assert.equal(auto.result.verification.clears,6);
+  assert.deepEqual(auto.builds.map(b=>b.speed_rolls),[1,26,15,12]);
+  assert.equal(auto.job.units[1].cavern_id,"110");
+  assert.equal(auto.job.units[1].planar_id,"308");
+  const kept=profiles.keepSets(source,auto.job.units);
+  assert.equal(kept.gear.mode,"target");
+  assert.equal(source.gear.mode,"sets");
+  assert.equal(source.job.units[1].cavern_id,"130");
+  for(const cfg of [source,kept])assert.deepEqual(codec.parseShared(codec.serializeSetup(cfg)),cfg);
+  const again=plan({task:"plan",...kept});
+  assert.deepEqual(auto.builds,again.builds);
+  assert.deepEqual(auto.job,again.job);
+  assert.deepEqual(auto.result.path,again.result.path);
+  assert.deepEqual(auto.result.verification,again.result.verification);
+  for(let mask=1;mask<=15;mask++){
+    const cfg=setupFor(db,"yabuli");
+    cfg.gear.mode="sets";
+    cfg.gear.compare_eagle=true;
+    cfg.gear.active=cfg.gear.active.map((_,i)=>!!(mask&(1<<i)));
+    cfg.job.units.forEach(u=>u.relic_mains={feet:"spd"});
+    const {pool,teams}=variants(cfg);
+    assert.equal(new Set(teams.map(row=>row.join())).size,teams.length);
+    let expectedSingles=1;
+    cfg.gear.active.forEach((yes,i)=>{
+      const ids=new Set(teams.map(row=>row[i]));
+      if(!yes){
+        assert.equal(ids.size,1);
+        const p=pool[teams[0][i]];
+        assert.deepEqual(p.unit,cfg.job.units[i]);
+        assert.equal(p.build,null);
+        return;
+      }
+      const {options}=run({op:"alternatives",axis:"sets",team:cfg.job.team,units:cfg.job.units,slot:i,limit:64});
+      expectedSingles+=options.length-1;
+      const key=u=>u.cavern_id+"-"+u.planar_id;
+      assert.deepEqual([...ids].map(id=>key(pool[id].unit)),options.map(key));
+      for(const id of ids){
+        const {build:b}=pool[id];
+        assert.equal(b.pieces.length,6);
+        assert.equal(b.pieces[3].main_key,"SpeedDelta");
+        assert(b.pieces[3].lines.every(l=>l.key!=="SpeedDelta"));
+        assert(b.pieces.every(p=>p.lines.every(l=>l.key!==p.main_key&&l.count<=6)));
+        assert(b.useful<=40);
+        assert(teams.some(row=>row[i]===id&&row.every((v,k)=>k===i||v===teams[0][k])));
+      }
+    });
+    assert(teams.length>=expectedSingles&&teams.length<=expectedSingles+8);
+    if(cfg.gear.active.filter(Boolean).length>1)assert(teams.length>expectedSingles);
+  }
+  const trials=plan({task:"compare",axis:"rolls",limit:1,config:{...source,attempts:1,trials:1}});
+  assert.equal(trials.rows[0].config.gear.mode,"sets");
+  console.log("Auto sets · 15 slot masks · selected sets replay under Build relics");
   console.log("Relic shortlists · "+pairs+" rebuilt set pairs · round-trip and legal pieces");
 };

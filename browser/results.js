@@ -345,4 +345,5 @@ $("output").addEventListener("click",e=>{
   if(button.dataset.compare)compareInvestment(button.dataset.compare,!!button.dataset.more);
   if(button.dataset.build!==undefined)openComparison(Number(button.dataset.build));
   if(button.hasAttribute("data-back-build"))backToComparison();
+  if(button.hasAttribute("data-keep-sets"))applySets();
 });

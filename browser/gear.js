@@ -17,6 +17,7 @@ function renderGear(){
   }
   if(!tuning()){$("relic-controls").innerHTML="";return}
   const text={target:"Build the nearest six-piece setup for each SPD target.",
+    sets:"Try each selected character’s set list at your SPD targets, then up to eight combined swaps. Each combination gets its own rotation search.",
     pace:"Find the slowest speed that meets a turn cutoff. Also test builds that spend fewer rolls on SPD.",
     nearby:"Try the targets above and nearby builds at ±0.1 SPD, one character at a time.",
     wide:"Also test ±0.3 and ±2.3 SPD targets and paired changes. Wide searches take longer."};
@@ -35,10 +36,10 @@ function renderGear(){
       </div>
       <h4>Generate for</h4>
       <div class="pair locks">${slotNames().map((n,i)=>toggle("tune"+i,shortName(n),g.active[i])).join("")}</div>
-      ${toggle("compare_eagle","Also try Eagle on each selected unit",g.compare_eagle)}
+      ${g.mode==="sets"?"":toggle("compare_eagle","Also try Eagle on each selected unit",g.compare_eagle)}
       <p class="hint">Unchecked slots keep their manual stats. Edit a character to lock a main stat.</p>
     </details>
-    <button type="button" id="preview-gear" class="secondary">Preview six pieces</button>
+    <button type="button" id="preview-gear" class="secondary">${g.mode==="sets"?"Preview starting sets":"Preview six pieces"}</button>
   </div>`;
   paceEnabled();
   $("preview-gear").onclick=()=>{
@@ -69,11 +70,33 @@ function gearReport({builds,units}) {
       </div></details>`
   }).join("")+`<p class="hint">Each × count includes the initial roll. Dim lines are filler. These theoretical pieces meet the roll limits. Account ownership is unknown.</p>`;
 }
+function setSummary(){
+  if(last.config.gear?.mode!=="sets")return "";
+  const swaps=last.job.units.flatMap((u,i)=>{
+    const before=last.config.job.units[i];
+    const labels=[];
+    for(const [key,names] of [["cavern_id",db.caverns],["planar_id",db.planars]]){
+      if(before[key]!==u[key])labels.push((names[before[key]]||"Mixed")+" → "+(names[u[key]]||"Mixed"));
+    }
+    return labels.length?[`<div><b>${escapeText(shortName(nameOf(u)))}</b><span>${escapeText(labels.join(" · "))}</span></div>`]:[];
+  });
+  return `<div class="picked-sets">${swaps.join("")||"The selected build uses the starting sets."}
+    ${viewing?"":'<button type="button" class="secondary" data-keep-sets>Keep these sets</button><small>Copies these sets to the team and reruns Build relics. You can then tune SPD.</small>'}
+  </div>`;
+}
+function applySets(){
+  if(!last||dirty||busy||viewing||last.config.gear?.mode!=="sets")return;
+  config=keepSets(last.config,last.job.units);
+  renderForm();
+  changed();
+  search(false);
+}
 function generatedResults(){
   if(!last.builds)return "";
   return `<details class="panel inspect" id="gear-results"><summary>${icon("adjust")}<b>Generated builds</b>
     <span>${last.stats.panels} candidate${last.stats.panels===1?"":"s"}</span>${icon("chevron")}</summary><div class="inner">
     <p>SPD and stats used for this replay. Your entries on the left are the requested targets.</p>
+    ${setSummary()}
     ${gearReport({builds:last.builds,units:last.job.units})}
   </div></details>`;
 }

@@ -57,6 +57,8 @@ With `team: "evanescia"`, add `"trace":true` to a search or replay request. The 
 
 The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For King Pom-Pom and all Floor 12 teams except Nova with Welt, `variants` takes four `units` and the `gear` controls from the planner. It returns a pool of unit panels and their individual pieces, plus a list of four-index combinations. The planner searches with the actual generated panels and returns the selected builds. Imported fixed panels do not prove that such pieces exist.
 
+With `gear.mode="sets"`, the first team is rebuilt from the supplied sets. Later rows cover one slot at a time, followed by up to eight joint substitutions. `gear.active` selects which slots can change. This mode ignores `compare_eagle`. Its shortlists already include Eagle where applicable. The same generated panel is shared between candidates that equip that combination. The browser's **Keep these sets** copies the selected IDs back into `target` mode and starts a fresh search.
+
 ### Compare investment
 
 `op: "alternatives"` takes the four editable `units`, `axis` of `eidolons`, `sets` or `rolls`, zero-based `start` and `limit` from 1 to 64. It returns the requested page of `options`, its exclusive `end` and the full `count`. The roll axis requires `gear`. Fixed inputs switch to nearby legal SPD tuning for that axis. A previous result, path or winning panel never controls enumeration.

@@ -120,9 +120,19 @@ For a featured squad, expand **Additional stats** for Effect RES, Effect Hit Rat
 | --- | --- |
 | Fixed SPD | Manual out-of-combat stats. Keep them consistent with the character, cone, relics and traces you intend to test. A what-if panel can exceed what real pieces provide. |
 | Build relics | Generate the nearest equippable six-piece build to the SPD target. Other numbers are preferences. |
+| Auto sets | Rebuild at the same speed targets. Try the equipped sets, single-character switches, and up to eight combined changes. |
 | Tune SPD | Test the baseline builds and neighboring ±0.1 SPD targets for each enabled slot. Duplicate builds are skipped. |
 | Wide tuning | Also probe ±0.3 and ±2.3 SPD and pairs of opposing changes. This is a bounded search. |
 | AV breakpoints | Set a turn number for each teammate and an AV cutoff. Compare the lowest eligible speed with alternatives that use fewer SPD rolls. |
+
+### Search for sets and a rotation
+
+Open [Auto sets on King Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?example=sets). This starts with the same characters and investment as the fixed example. It rebuilds all four sets of six pieces. Open **Generated builds** and look for Yao Guang’s change from Diviner to Eagle. Expand her row for a breakdown of the 26 rolls that get her to 177 SPD.
+
+- **Preview starting sets** shows the first candidate. The winning sets can differ.
+- **Keep these sets** copies just the selected set IDs into your team and runs **Build relics** again. Choose **Tune SPD** or **Wide tuning** for a second search around those sets.
+- Choose **Repeatable 0 AV** to rank all successful plans. The example checks 39 team builds on each of 32 seeds. It ranks successes on the next 128 seeds, then tests the best on 500 more.
+- For quicker tests, turn off characters under **Relic options → Generate for**. Their original manual panels stay fixed. Use **Compare investment → Test sets** to see a row for each of one character’s options.
 
 ### Try a speed breakpoint
 

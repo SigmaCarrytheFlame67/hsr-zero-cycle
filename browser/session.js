@@ -187,6 +187,9 @@ async function init(){
   if(stage==="yabuli"&&config.job.team==="evanescia"&&qs.get("example")==="pace"){
     config.gear.mode="pace";config.goal="first";
   }
+  if(stage==="pompom"&&config.job.team==="evanescia"&&qs.get("example")==="sets"){
+    config.gear.mode="sets";
+  }
   if(shared){
     try{
       const parsed=parseShared(shared);

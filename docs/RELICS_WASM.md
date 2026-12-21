@@ -101,6 +101,19 @@ Choosing the slightly slower point frees two useful rolls. With seed 21, width 4
 
 Use **Compare investment → Test sets** to compare the pairs at the requested speed. Each row gets fresh legal pieces. A different set can change the rolls left for other stats. Check the [custom team model](../solver/engine/party/README.md) for conditional effects that are still missing. When changing the JSON, run `node browser/check-beta.cjs` after the build. It verifies that every listed choice can be equipped, shared and rebuilt.
 
+### Team search example
+
+[Auto sets](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?example=sets) rebuilds the current choices first. It interleaves single-character changes across the active slots and then samples up to eight joint changes, alternating between halves of each list. All candidates use the same targets, main stat locks, useful roll cap, tier settings and planning seed range. The worker starts with the first seed and checks the candidates in order. Strict 0 AV stops at the first clear. The repeatability goal ranks all successes on another 128 seeds. The final replay seeds never choose the plan.
+
+The Evanescia example has 39 team builds, including the starting one. Every selected character has 40 useful rolls and six four-line pieces. The starting combination alone misses on seeds 1–32. A Yao Guang change from Diviner to Eagle still reaches 177 SPD with 26 SPD rolls. The other three use 1, 15 and 12 SPD rolls.
+
+| Goal | Planning searches | First seed of chosen route | 500 fresh trials | Next 10,000 |
+| --- | ---: | ---: | ---: | ---: |
+| Strict 0 AV | 524 | 14 | 6 on seeds 33–532 | 84 on 533–10,532 |
+| Repeatable 0 AV | 1,248 | 17 | 8 on seeds 161–660 | 224 on 661–10,660 |
+
+On a shared set of 10,000 more seeds (10,661–20,660), the first route won 66 times and the repeatability choice won 215 times, including 11 wins in common. The two paths use identical six-piece builds. These are simulated counts and neither result proves the best combination. A checked slot always gets rebuilt. An unchecked slot keeps its original manual panel. Use **Keep these sets** before retuning speed to apply the gear choices to the editable setup.
+
 ## Relics that depend on combat
 
 The six-piece panel includes always-on properties. Conditional effects run during the search and replay, so a fixed panel must exclude those bonuses. Changing a fixed panel's set keeps its other numbers unchanged. Use **Build relics** to recalculate them.
