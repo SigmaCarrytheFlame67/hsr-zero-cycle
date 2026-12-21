@@ -161,7 +161,20 @@ function createPlanner(engine, notify = () => {}) {
       result.verification = verify(winner, result.path, sampleStart, trials, report);
     } else if (limited) result.status = "incomplete";
     return {job:winner, result, builds, stats:{expanded, checked, solved, goal, first, attempts,
-      planningMs, elapsed:performance.now()-start, tuning, panels:panels.length}};
+      planningMs, elapsed:performance.now()-start, tuning,ranked:tuning&&result.status==="clear"?best.score:0,panels:panels.length}};
+  }
+  function floor({setups}){
+    if(!Array.isArray(setups)||setups.length>12||!setups.length)throw new Error("Choose at least one compatible Floor 12 preset.");
+    const records=[];
+    for(const config of setups){
+      if(config.job.stage==="pompom"||config.goal!=="repeat")throw new Error("Expected a Floor 12 preset.");
+      const report=fraction=>notify({type:"progress",phase:"floor",team:config.job.team,stage:config.job.stage,
+        now:records.length+fraction,completed:records.length,total:setups.length});
+      report(0);
+      const data=plan(config,d=>report(d.phase==="verify" ? 0.85+0.15*d.now/d.total : 0.85*d.now/d.total));
+      records.push({...data,config});
+    }
+    return records;
   }
   function compare({config,axis,start=0,limit=12}){
     // The input is the editable setup. Never pass a previous result, selected
@@ -196,6 +209,7 @@ function createPlanner(engine, notify = () => {}) {
       case "preview": return explore(data.job, {...data.gear, mode:"target", compare_eagle:false})[0];
       case "plan": return plan(data);
       case "compare": return compare(data);
+      case "floor": return floor(data);
       case "diagnose": return diagnose(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, notify);
       case "replay": return inspect(data.job,data.path,data.seed);

@@ -241,6 +241,8 @@ $("output").addEventListener("click",e=>{
   if(button.dataset.seed)replay(Number(button.dataset.seed));
   if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);
   if(button.dataset.audit)runAudit(button.dataset.audit==="more");
+  if(button.dataset.scan)scanFloor(button.dataset.scan==="lock");
+  if(button.dataset.match!==undefined)selectFloorPair(Number(button.dataset.match));
   if(button.dataset.compare)compareInvestment(button.dataset.compare,!!button.dataset.more);
   if(button.dataset.build!==undefined)openComparison(Number(button.dataset.build));
   if(button.hasAttribute("data-back-build"))backToComparison();

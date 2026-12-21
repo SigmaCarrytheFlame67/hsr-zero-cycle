@@ -50,6 +50,11 @@ function send(payload, message, accept, progress) {
     worker.onmessage=({data:d})=>{
       if(d.type==="progress"){
         $("progress").value=d.now/d.total;
+        if(d.phase==="floor"){
+          const name=teamOptions(d.stage)[d.team].split(" · ")[0];
+          $("activity").textContent=`Testing ${d.completed+1} of ${d.total} · ${stages[d.stage].name} · ${name}`;
+          return;
+        }
         if(d.phase==="compare"){
           $("activity").textContent=`Testing builds · ${fmt(d.completed)} / ${fmt(d.count)} completed`;
           progress?.(d);

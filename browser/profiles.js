@@ -153,4 +153,43 @@ function starterSetup(db,stage,id){
   }
   return c;
 }
-if(typeof module==="object")module.exports={setupFor,starterSetup,startingTeams,dimensionSlots,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
+// Both sides use the very same planning, selection and reporting blocks.
+// Each team needs just one search even when several partners are compatible.
+function floorSetups(db,stage,anchor=null){
+  const s=stages[stage];
+  if(!s?.other)throw new Error("Select a Floor 12 encounter.");
+  if(anchor&&anchor.job.stage!==stage)throw new Error("A locked team belongs to the selected side.");
+  const jobs=[];
+  for(const key of [stage,s.other]){
+    if(anchor&&key===stage)continue;
+    for(const team of Object.keys(teamOptions(key))){
+      const c=setupFor(db,key,team);
+      if(anchor&&overlap(anchor.job,c.job).length)continue;
+      c.first=1;c.attempts=32;c.goal="repeat";c.trials=2000;
+      jobs.push(c);
+    }
+  }
+  return jobs;
+}
+function compatiblePairs(stage,records){
+  if(!stages[stage]?.other)throw new Error("A Floor 12 rotation is required.");
+  const side=stages[stage].label.startsWith("12-1")?stage:stages[stage].other;
+  const other=stages[side].other;
+  const valid=(s,r)=>r.job.stage===s&&r.result.status==="clear"&&r.result.waves?.length===2&&
+    r.result.waves.every(av=>Number.isFinite(av)&&av>=0&&av<150);
+  const results=[];
+  for(const a of records.filter(r=>valid(side,r))){
+    for(const b of records.filter(r=>valid(other,r))){
+      if(overlap(a.job,b.job).length)continue;
+      const pair=[a,b],ranks=pair.flatMap(r=>r.job.units.map(u=>u.eidolon));
+      const rates=pair.map(r=>r.stats.tuning?r.stats.ranked/r.stats.tuning:1);
+      // A pinned side is already selected. If its rank sample has no wins,
+      // prefer the partner with the stronger independent ranking sample.
+      results.push({pair,score:rates[0]*rates[1],sum:rates[0]+rates[1],
+        cost:ranks.reduce((x,y)=>x+y,0),worst:Math.max(...a.result.waves,...b.result.waves)});
+    }
+  }
+  // Fresh replay rates are displayed only. They never choose a pair.
+  return results.sort((a,b)=>b.score-a.score||b.sum-a.sum||a.cost-b.cost||a.worst-b.worst);
+}
+if(typeof module==="object")module.exports={setupFor,starterSetup,startingTeams,dimensionSlots,floorSetups,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};

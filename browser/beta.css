@@ -496,3 +496,23 @@ dialog .hint{margin:16px 0 0}
 .extra-panel summary{justify-content:space-between;color:var(--soft);font-size:.89rem}
 .extra-panel summary svg{width:16px;height:16px}
 .extra-panel .pair{margin-top:10px}
+
+
+#floor-options{margin-top:10px;border-top:1px solid var(--line);padding:10px 0 2px;color:var(--soft)}
+#floor-options summary{justify-content:space-between;color:var(--lav);font-weight:560;gap:6px}
+#floor-options summary svg{height:15px;width:15px}
+#floor-options p{margin:8px 0;font-size:.85rem}
+#floor-options .audit-actions{margin-top:12px}
+.match-list{margin:12px 0}
+.match-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;border-top:1px solid var(--line);padding:12px 0;align-items:start}
+.match-row .pair-roster strong,.match-row .pair-roster span{display:block}
+.match-row .pair-roster span{color:var(--mint);margin-top:4px}
+.match-row .pair-roster span small{display:inline}
+.match-row .pair-roster{min-width:0;overflow-wrap:anywhere}
+.match-row .use-pair{align-self:center;text-align:right}
+.match-list .more-misses summary{padding:6px 0}
+@media(max-width:610px){
+  .match-row{gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .match-row .use-pair{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;gap:12px;flex-direction:row-reverse}
+  .match-row .use-pair .secondary{min-height:38px}
+}

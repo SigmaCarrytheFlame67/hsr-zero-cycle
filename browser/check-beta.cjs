@@ -117,6 +117,7 @@ for(const b of generated.builds){
 }
 console.log("Tuned 0 AV · 24 pieces · "+generated.stats.elapsed.toFixed(1)+" ms");
 
+const checkedTeams=[];
 function checkJob(job,attempts,mustClear){
   const {result,stats}=plan({task:"plan",job,attempts,goal:"repeat",trials:job.stage==="pompom"?500:2000});
   const replay=plan({task:"replay",job,path:result.path,seed:result.seed});
@@ -136,9 +137,10 @@ function checkJob(job,attempts,mustClear){
     assert.equal(result.verification.count,0);
     assert(result.remaining>0);
   }
+  if(job.stage!=="pompom")checkedTeams.push({job,result,stats});
   console.log(job.stage,job.team,result.status,result.seed,result.waves,result.verification.clears+"/"+result.verification.count,stats.elapsed.toFixed(1)+" ms");
 }
-const {setupFor,starterSetup,startingTeams,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
+const {setupFor,starterSetup,startingTeams,floorSetups,compatiblePairs,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
@@ -313,6 +315,38 @@ for (const [stage,s] of Object.entries(stages)) {
     }
   }
 }
+for(const stage of ["hoolay","swarm-nightmare"]){
+  const other=stages[stage].other;
+  const all=floorSetups(db,stage);
+  assert.equal(all.length,12);
+  assert(all.every(c=>c.goal==="repeat"&&c.attempts===32&&c.first===1&&c.trials===2000));
+  const combos=compatiblePairs(other,checkedTeams);
+  assert(combos.length>1);
+  for(const {pair:[a,b]} of combos){
+    assert.equal(a.job.stage,stage);
+    assert.equal(b.job.stage,other);
+    assert.equal(overlap(a.job,b.job).length,0);
+    assert.equal(a.result.status,"clear");
+    assert.equal(b.result.status,"clear");
+  }
+  const lock=combos[0].pair[0], eligible=floorSetups(db,stage,lock);
+  assert(eligible.length>0&&eligible.length<6);
+  assert(eligible.every(c=>c.job.stage===other&&!overlap(lock.job,c.job).length));
+  // Ranking may only see the training clears. Reversing verification data
+  // must leave the order unchanged.
+  const rows=checkedTeams.map(r=>({...r,result:{...r.result,verification:{clears:2000-r.result.verification.clears}}}));
+  const ids=groups=>groups.map(g=>g.pair.map(r=>r.job.team));
+  assert.deepEqual(ids(compatiblePairs(stage,rows)),ids(combos));
+  const slow={...lock,result:{...lock.result,waves:[1,150]}};
+  assert.equal(compatiblePairs(stage,[slow,combos[0].pair[1]]).length,0);
+}
+const probeJobs=floorSetups(db,"hoolay").filter(c=>c.job.team==="evanescia").map(c=>({...c,attempts:1,trials:2}));
+const probeRecords=plan({task:"floor",setups:probeJobs});
+assert.equal(probeRecords.length,2);
+assert.equal(probeRecords[0].result.verification.first,130);
+assert(probeRecords.every(r=>r.stats.tuning===128&&r.stats.ranked>=0&&r.stats.ranked<=128));
+assert.throws(()=>plan({task:"floor",setups:[setupFor(db)]}),/Floor 12/);
+assert.throws(()=>floorSetups(db,"pompom"),/Floor 12/);
 assert.match(run({stage:"moc-11",op:"search"}).error,/stage/);
 assert(run({op:"replay",path:[["ult",99,99]]}).error);
 assert(run({op:"verify",path:[],verify:10001}).error);

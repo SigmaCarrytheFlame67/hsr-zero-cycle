@@ -69,6 +69,7 @@ function floorSummary(){
     </div>
     ${!paired&&stage==="yabuli"&&preset?.startsWith("nova")?"<small>The Himeko presets struggled against Yabuli’s barrier. Try Hoolay with Waveflair to leave Silver Wolf available.</small>":""}
     ${paired?`<small>Two independent simulations with eight distinct characters. ${complete?"Both teams cleared both waves under 150 AV each.":"At least one side still needs a clear."}</small>`:""}
+    ${floorComparison()}
   </div>`;
 }
 function activatePartner(){
@@ -77,4 +78,91 @@ function activatePartner(){
   openSide(stage,true);
   const el=dirty&&!busy?$("setup"):$("results");
   el.scrollIntoView({block:"start"});
+}
+
+
+// The full records are kept only for this browser session. Sharing a pair
+// saves two ordinary editable configurations, never search output.
+const floorReports=new WeakMap();
+function floorComparison(){
+  const report=floorReports.get(last);
+  const valid=last.result.status==="clear";
+  const count=report?.pairs.length;
+  const options=valid&&floorSetups(db,last.job.stage,last).length;
+  const locked=options?'<button type="button" class="secondary" data-scan="lock">Keep this team</button>':"";
+  const actions=`<div class="audit-actions">${locked}<button type="button" class="secondary" data-scan="all">Compare all presets</button></div>`;
+  const summary=report?fmt(count)+" compatible "+(count===1?"pair":"pairs"):"Compare Floor 12 teams";
+  const intro=options?"Keep this result and try compatible partners, or search six presets per side.":"Search six preset teams per side.";
+  return `<details id="floor-options"><summary>${summary} ${icon("chevron")}</summary>
+    <p>${intro} Each new search uses the preset builds, 32 planning seeds and 2,000 fresh replays for a clear.</p>
+    ${actions}
+    <div id="pair-output" aria-live="polite">${report?pairRows(report):""}</div>
+  </details>`;
+}
+function pairRows(report){
+  const roster=({job,result})=>{
+    const v=result.verification;
+    const names=job.units.map(u=>shortName(nameOf(u)));
+    const name=job.team==="party"?names.slice(0,2).join(" + "):teamOptions(job.stage)[job.team].replace(" · Elation","").replace("Aventurine · ","");
+    const line=names.map((n,i)=>n+" E"+job.units[i].eidolon).join(" · ");
+    return `<div class="pair-roster"><strong>${escapeText(name)}</strong>
+      <span>${fmt(v.clears)} / ${fmt(v.count)} <small>fresh wins</small></span>
+      <small>${escapeText(line)}</small>
+    </div>`;
+  };
+  const rows=report.pairs.map(({pair:[a,b],cost},i)=>{
+    const active=runs.get(a.job.stage)===a&&runs.get(b.job.stage)===b;
+    return `<div class="match-row">
+      ${roster(a)}${roster(b)}
+      <div class="use-pair"><button class="secondary" type="button" data-match="${i}"${active?" disabled":""}>${active?"Loaded":"Open pair"}</button>
+        <small>${cost} eidolon${cost===1?"":"s"}</small></div>
+    </div>`;
+  });
+  const total=report.records.length;
+  const clears=report.records.filter(r=>r.result.status==="clear").length;
+  const label=report.locked?"Keeping the "+stages[report.anchor].name+" result":"All preset teams";
+  const empty='<p>No compatible double clear was found within these searches. Try different builds or a wider search.</p>';
+  const [first,second]=report.sides.map(id=>stages[id].name);
+  const extra=rows.length>4?`<details class="more-misses"><summary>Show ${rows.length-4} more pairs ${icon("chevron")}</summary>${rows.slice(4).join("")}</details>`:"";
+  return `<h4>${label} · ${clears} of ${total} teams cleared</h4>
+    ${!rows.length?empty:`<p>12-1 · ${first} &nbsp; / &nbsp; 12-2 · ${second}</p>
+    <small>Ranked on 128 separate trials per new search. Shown below are the fresh results for each side. Both waves must clear before 150 AV each.</small>
+    <div class="match-list">${rows.slice(0,4).join("")}${extra}</div>
+    <small>Each pair has eight different characters. Check the equipment and eidolons before trying it in game.</small>`}`;
+}
+function scanFloor(lock){
+  if(!last||dirty||busy||viewing)return;
+  const anchor=last.job.stage;
+  const other=stages[anchor].other;
+  const sides=stages[anchor].label.startsWith("12-1")?[anchor,other]:[other,anchor];
+  const setups=floorSetups(db,anchor,lock?last:null);
+  if(!setups.length)return;
+  const previous=floorReports.get(last);
+  if(previous&&previous.locked===lock&&(!lock||previous.records[0]===last)){
+    $("pair-output").innerHTML=pairRows(previous);
+    toast("These teams have already been checked with the same settings.");
+    return;
+  }
+  $("results").scrollIntoView({block:"start"});
+  send({task:"floor",setups},"Comparing Floor 12 teams…",records=>{
+    if(lock)records.unshift(last);
+    const report={anchor,locked:lock,records,sides,pairs:compatiblePairs(anchor,records)};
+    floorReports.set(last,report);
+    renderResults();
+    $("floor-options").open=true;
+    $("floor-options").scrollIntoView({block:"start"});
+  });
+}
+function selectFloorPair(index){
+  if(!last||dirty||busy||viewing)return;
+  const report=floorReports.get(last);
+  const result=report?.pairs[index];
+  if(!result)return;
+  const selected=result.pair.find(r=>r.job.stage===last.job.stage);
+  for(const r of result.pair){
+    runs.set(r.job.stage,r);
+    floorReports.set(r,report);
+  }
+  restore(selected);
+  $("results").scrollIntoView({block:"start"});
 }
