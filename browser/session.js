@@ -36,7 +36,7 @@ function stop(announce=true) {
   worker=null;
   switchBusy(false,announce?"Search stopped. Previous results are unchanged.":"");
 }
-function send(payload, message, accept) {
+function send(payload, message, accept, progress) {
   if(busy)return;
   switchBusy(true,message);
   const fail=msg=>{
@@ -50,6 +50,11 @@ function send(payload, message, accept) {
     worker.onmessage=({data:d})=>{
       if(d.type==="progress"){
         $("progress").value=d.now/d.total;
+        if(d.phase==="compare"){
+          $("activity").textContent=`Testing builds · ${fmt(d.completed)} / ${fmt(d.count)} completed`;
+          progress?.(d);
+          return;
+        }
         $("activity").textContent=d.phase==="plan"?
           `Searching ${fmt(d.now)} / ${fmt(d.total)} · ${fmt(d.expanded)} actions explored`:
           `Replaying the same inputs · ${fmt(d.now)} / ${fmt(d.total)} fresh trials`;

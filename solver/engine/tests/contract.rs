@@ -7,6 +7,48 @@ fn run(req: Value) -> Value {
 }
 
 #[test]
+fn investments_enum_is_complete_and_keeps_investments_bounded() {
+    use std::collections::BTreeSet;
+    let limits = [1, 1, 2, 0];
+    let mut job =
+        json!({"op":"alternatives","axis":"eidolons","units":limits.map(|e|json!({"eidolon":e}))});
+    let list = run(job.clone());
+    assert_eq!(list["count"], 11);
+    assert_eq!(list["options"][0]["total"], 0);
+    let mut seen = BTreeSet::new();
+    for item in list["options"].as_array().unwrap() {
+        let e: [u8; 4] = serde_json::from_value(item["eidolons"].clone()).unwrap();
+        assert!(e.iter().zip(limits).all(|(v, cap)| *v <= cap));
+        assert!(seen.insert(e));
+    }
+    assert!(!seen.contains(&limits));
+    job["axis"] = json!("rolls");
+    job["gear"] = json!({"max_subs":40,"mode":"fixed","active":[true,true,true,true]});
+    job["limit"] = json!(9);
+    let a = run(job.clone());
+    assert_eq!(a["count"], 41);
+    assert_eq!(a["options"][0], json!({"max_subs":40,"mode":"nearby"}));
+    assert_eq!(a["options"][1]["max_subs"], 35);
+    assert_eq!(a["options"][8]["max_subs"], 0);
+    job["start"] = json!(9);
+    job["limit"] = json!(64);
+    let b = run(job.clone());
+    let budgets: BTreeSet<_> = [&a, &b]
+        .into_iter()
+        .flat_map(|p| p["options"].as_array().unwrap())
+        .map(|row| row["max_subs"].as_u64().unwrap())
+        .collect();
+    assert_eq!(budgets, (0..=40).collect());
+    job["gear"]["mode"] = json!("target");
+    assert_eq!(run(job.clone())["count"], 40);
+    job["gear"]["max_subs"] = json!(55);
+    assert!(dispatch(&job).is_err());
+    job["axis"] = json!("eidolons");
+    job["units"][0]["eidolon"] = json!(7);
+    assert!(dispatch(&job).is_err());
+}
+
+#[test]
 fn blind_evanescia_plan_replays_and_holds_out_combat_rolls() {
     let r = run(
         json!({"stage":"pompom","team":"evanescia","op":"search","seed":21,

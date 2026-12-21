@@ -186,6 +186,7 @@ function copySteps(){
 function renderResults(){
   const {inputs,won,r}=resultView();
   const inspecting=$("rng")?.open;
+  const comparing=$("compare")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
     ${viewing?`<div class="replay-banner">${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
@@ -193,6 +194,7 @@ function renderResults(){
     ${floorSummary()}
     ${generatedResults()}
     ${diagnostics()}
+    ${investmentPanel()}
     <div class="panel rotation">
       <div class="head"><h2>${won?"Rotation":"Partial rotation"}</h2>
         <div class="tools">
@@ -212,6 +214,7 @@ function renderResults(){
   $("jump").hidden=false;
   $("jump").textContent=won?("View clear ↓"):"View attempt ↓";
   $("rng").open=!!inspecting;
+  if($("compare"))$("compare").open=!!comparing&&!!last.comparisons;
   $("replay-form").onsubmit=e=>{e.preventDefault();replay(Number($("replay-seed").value))};
   if($("test-pin"))$("test-pin").onclick=()=>testPin($("pin").value===""?null:Number($("pin").value));
   if($("other-side"))$("other-side").onclick=activatePartner;
@@ -238,4 +241,7 @@ $("output").addEventListener("click",e=>{
   if(button.dataset.seed)replay(Number(button.dataset.seed));
   if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);
   if(button.dataset.audit)runAudit(button.dataset.audit==="more");
+  if(button.dataset.compare)compareInvestment(button.dataset.compare,!!button.dataset.more);
+  if(button.dataset.build!==undefined)openComparison(Number(button.dataset.build));
+  if(button.hasAttribute("data-back-build"))backToComparison();
 });

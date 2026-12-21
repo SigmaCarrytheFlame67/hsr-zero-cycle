@@ -26,7 +26,7 @@ function createPlanner(engine, notify = () => {}) {
         if (!sample[key]) sample[key] = [0, 0, 0, 0];
         batch[key].forEach((n,i) => sample[key][i] += n);
       }
-      if (report) notify({type:"progress", phase:"verify", now:sample.count, total:count});
+      if (report) report({type:"progress", phase:"verify", now:sample.count, total:count});
     }
     return sample;
   }
@@ -104,7 +104,7 @@ function createPlanner(engine, notify = () => {}) {
     }
     return r;
   }
-  function plan({job, first = 1, attempts = 32, trials = 500, goal = "first", gear}) {
+  function plan({job, first = 1, attempts = 32, trials = 500, goal = "first", gear}, report=notify) {
     const start = performance.now();
     integer(first, "First seed", 0, 2147483647);
     integer(attempts, "Planning seeds", 1, 10000);
@@ -132,7 +132,7 @@ function createPlanner(engine, notify = () => {}) {
           checked++;
           if (performance.now() - lastUpdate > 75) {
             lastUpdate = performance.now();
-            notify({type:"progress", phase:"plan", now:checked, total, expanded, solved});
+            report({type:"progress", phase:"plan", now:checked, total, expanded, solved});
           }
           if (!ok && best && (best.result.status === "clear" || compareMiss(best.result, result) <= 0)) continue;
           let score = -Infinity;
@@ -158,17 +158,46 @@ function createPlanner(engine, notify = () => {}) {
           (replay.used ?? replay.executed ?? result.path.length) !== result.path.length) {
         throw new Error("The candidate did not reproduce its own planning run.");
       }
-      result.verification = verify(winner, result.path, sampleStart, trials, true);
+      result.verification = verify(winner, result.path, sampleStart, trials, report);
     } else if (limited) result.status = "incomplete";
     return {job:winner, result, builds, stats:{expanded, checked, solved, goal, first, attempts,
       planningMs, elapsed:performance.now()-start, tuning, panels:panels.length}};
+  }
+  function compare({config,axis,start=0,limit=12}){
+    // The input is the editable setup. Never pass a previous result, selected
+    // panel, winning seed, path or diagnostic to the next optimization.
+    const {job,gear}=config;
+    const {options,count,end}=invoke({op:"alternatives",axis,units:job.units,gear,start,limit});
+    const rows=[];
+    for(const option of options){
+      const candidate=structuredClone(config);
+      if(axis==="eidolons"){
+        candidate.job.units.forEach((u,i)=>u.eidolon=option.eidolons[i]);
+      }else{
+        Object.assign(candidate.gear,option);
+      }
+      const progress=(fraction,row)=>notify({type:"progress",phase:"compare",axis,
+        now:rows.length+fraction,total:options.length,completed:start+rows.length,count,row});
+      progress(0);
+      const p=plan(candidate,d=>progress(d.phase==="verify" ? 0.9+0.1*d.now/d.total : 0.9*d.now/d.total));
+      const r=p.result,v=r.verification,ok=r.status==="clear";
+      const row={option,config:candidate,status:r.status,reason:r.reason,seed:p.job.seed,
+        av:r.av,waves:r.waves,phase:r.phase,hp:r.remaining??r.enemy_hp??r.hp,
+        checked:p.stats.checked,expanded:p.stats.expanded,elapsed:p.stats.elapsed,
+        verification:ok?{clears:v.clears,first:v.first,count:v.count}:null,
+        spd:p.job.units.map(u=>u.spd),rolls:p.builds?.map(b=>b?.useful??null)};
+      rows.push(row);
+      progress(0,row);
+    }
+    return {axis,start,end,count,rows};
   }
   return ({task, ...data}) => {
     switch(task) {
       case "preview": return explore(data.job, {...data.gear, mode:"target", compare_eagle:false})[0];
       case "plan": return plan(data);
+      case "compare": return compare(data);
       case "diagnose": return diagnose(data);
-      case "verify": return verify(data.job, data.path, data.first, data.count, true);
+      case "verify": return verify(data.job, data.path, data.first, data.count, notify);
       case "replay": return inspect(data.job,data.path,data.seed);
       default: throw new Error("Unknown worker request.");
     }

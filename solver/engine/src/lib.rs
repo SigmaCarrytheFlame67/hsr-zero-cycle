@@ -1,10 +1,14 @@
 //! Public browser ABI. Only complete jobs cross the worker boundary.
 use serde_json::{json, Value};
 mod equipment;
+mod investments;
 
 pub fn dispatch(req: &Value) -> Result<Value, String> {
     if !req.is_object() {
         return Err("Expected a job object".into());
+    }
+    if req["op"] == "alternatives" {
+        return investments::alternatives(req);
     }
     if req["op"] == "variants" {
         return equipment::variants(req);

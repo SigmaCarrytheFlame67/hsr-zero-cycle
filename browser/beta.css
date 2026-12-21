@@ -472,3 +472,22 @@ dialog .hint{margin:16px 0 0}
  .hit-info{padding-left:12px}
  .gain{padding-inline:9px;grid-template-columns:1fr}
 }
+
+
+#compare .audit-actions{margin:12px 0}
+.comparison{margin:14px 0 0;border-top:1px solid var(--line)}
+.compare-list{margin:10px 0 12px}
+.compare-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.compare-row>span{min-width:0;overflow-wrap:anywhere}
+.compare-row b,.compare-row small{display:block}
+.compare-row b{font-size:.88rem;color:var(--soft)}
+.compare-row.success>span:nth-child(2) b{color:var(--mint)}
+.compare-row small{margin-top:2px}
+#alternatives .hint{margin-top:6px}
+@media(max-width:480px){
+ #compare>summary span{display:none}
+ .compare-row{gap:6px}
+ .compare-row b{font-size:.81rem}
+ .compare-row small{font-size:.76rem}
+ .compare-row .secondary{padding:6px 8px}
+}
