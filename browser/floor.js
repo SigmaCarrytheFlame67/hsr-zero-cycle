@@ -54,9 +54,26 @@ function floorState(run){
     r.result.waves?.length===2&&r.result.waves.every(av=>av<150));
   return {other,stage,common,paired,complete};
 }
+// Mark only the two results from the same sample search. A later edit or
+// new run on either side must remove the shared-build claim.
+const samplePartners=new WeakMap();
+function searchFourStar(stage,initial=false){
+  if(busy||(!initial&&(!last||dirty||viewing))||!stages[stage]?.other)return;
+  const setups=fourStarFloor(db,stage);
+  send({task:"floor",setups},"Searching both Floor 12 sides…",records=>{
+    const [a,b]=records;
+    samplePartners.set(a,b);
+    samplePartners.set(b,a);
+    for(const r of records)runs.set(r.job.stage,r);
+    restore(records.find(r=>r.job.stage===stage));
+    if(!initial)$("results").scrollIntoView({block:"start"});
+  });
+}
 function floorSummary(){
   if(viewing||last.job.stage==="pompom")return "";
   const {stage,other,common,paired,complete}=floorState(last);
+  const sample=paired&&samplePartners.get(last)===other;
+  const alternate=stages[last.job.stage].rotation===1036?"swarm-nightmare":"hoolay";
   const option=otherSetups.get(stage);
   const nextTeam=option&&!overlap(option.job,last.job).length?option.job.team:otherPreset(last.job);
   const preset=paired?other.job.team:nextTeam;
@@ -73,7 +90,9 @@ function floorSummary(){
     </div>
     ${!paired&&stage==="yabuli"&&preset?.startsWith("nova")?"<small>The Himeko presets struggled against Yabuli’s barrier. Try Hoolay with Waveflair to leave Silver Wolf available.</small>":""}
     ${paired?`<small>Two independent simulations with eight distinct characters. ${complete?"Both teams cleared both waves under 150 AV each.":"At least one side still needs a clear."}</small>`:""}
-    ${floorComparison()}
+    ${sample?`<small>Four-star Light Cones · 35 useful rolls each. Both rotations use the same eight builds. You need two copies each of Today’s Good Luck (S3 + S4) and Mushy Shroomy’s Adventures (both S5).</small>
+    <div class="audit-actions"><button type="button" class="secondary" data-four-star="${alternate}">Try ${stages[alternate].name} + ${stages[stages[alternate].other].name}</button></div>`:""}
+    ${floorComparison(sample)}
   </div>`;
 }
 function activatePartner(){
@@ -88,7 +107,7 @@ function activatePartner(){
 // The full records are kept only for this browser session. Sharing a pair
 // saves two ordinary editable configurations, never search output.
 const floorReports=new WeakMap();
-function floorComparison(){
+function floorComparison(sample){
   const report=floorReports.get(last);
   const valid=last.result.status==="clear";
   const count=report?.pairs.length;
@@ -100,6 +119,8 @@ function floorComparison(){
   return `<details id="floor-options"><summary>${summary} ${icon("chevron")}</summary>
     <p>${intro} New searches keep your off-team passive switches and elite Energy setting. Each preset gets 32 planning seeds and 2,000 fresh replays for a clear.</p>
     ${actions}
+    ${sample?"":`<p>Try both sides with Waveflair and Silver Wolf, four-star Light Cones and 35 useful rolls per character. This replaces both setups with the example builds and account settings.</p>
+    <button type="button" class="secondary" data-four-star="${last.job.stage}">Try four-star cones</button>`}
     <div id="pair-output" aria-live="polite">${report?pairRows(report):""}</div>
   </details>`;
 }

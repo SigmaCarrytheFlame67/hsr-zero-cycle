@@ -118,6 +118,14 @@ Try [Silver Wolf with Sparxie](https://sigmacarrytheflame67.github.io/hsr-zero-c
 
 [The Evanescia team](../solver/engine/pompom/MOC.md) deals full Elation damage to Yabuli’s barrier. Ordinary damage is reduced there. The Himeko Nova team can fall short of the second bar. The shield, enemy AI and several action priorities remain experimental. Share copies both setups when there’s a valid pair. On a shared link, press the other side’s Run button to search it too.
 
+### Clear both rotations with one roster
+
+Open [Hoolay + Yabuli](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&example=fourstar) or [Swarm Nightmare + Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare&example=fourstar). From any Floor 12 result, **Compare Floor 12 teams → Try four-star cones** replaces both sides with the example. Give the two searches a few seconds. **View 12-2** switches to the second team's steps and relics. The **Try** button with the other two boss names searches the next rotation with the same eight builds.
+
+Each character gets 35 useful rolls. Waveflair E2 and Silver Wolf LV.999 E2 use two copies of Today’s Good Luck at S3 and S4 respectively. Yao Guang E1 and Pearl E1 each need an S5 Mushy Shroomy’s Adventures. All four remaining characters are E0. These are generated relics and assumed cone ranks. Check your inventory before trying a route.
+
+The example searches 16 seeds per side and ranks on another 128. It checks each selected sequence on 2,000 more seeds. The [larger replay check](../solver/engine/teams/MOC.md#one-roster-for-both-rotations) shows how often those same buttons worked on another 10,000 seeds per fight.
+
 ## Builds and relics
 
 For Himeko Nova with Welt, **Roll Imprisonment on Shadow attacks** uses the common Decaying Shadow script on Hoolay. Leave it off to reproduce the archived model. Silver Wolf’s protection begins after the first successful control. The original delay still applies. Castorice can rescue the team once across both waves. Aha’s off-team speed setting changes the neutral clock only when the stage supplies Punchline. See [account passive examples](../solver/engine/hoolay/GLOBALS.md).

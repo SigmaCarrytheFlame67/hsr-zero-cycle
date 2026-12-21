@@ -50,6 +50,34 @@ The table uses fixed regression seeds. The site's automatic ranking uses a diffe
 
 Nova on Yabuli is selectable. The tested default search did not find a clear. Many attacks struggle against the second barrier. A negative search result does not prove the team cannot clear.
 
+## One roster for both rotations
+
+Open [Hoolay + Yabuli](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=hoolay&example=fourstar) or [Swarm Nightmare + Lance of Fury](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?stage=swarm-nightmare&example=fourstar). These examples use [fourStarFloor](../../../browser/profiles.js) to supply build targets and search limits. The engine generates the equipment and discovers each path. Neither a route nor a winning seed is stored in the preset.
+
+| Character | Rank | Four-star Light Cone | Built SPD |
+|---|---|---|---:|
+| Waveflair | E2 | Today’s Good Luck S3 | 145 |
+| Robin • Summeretto | E0 | Sweat Now, Cry Less S5 | 162.032 |
+| The Dahlia | E0 | Resolution Shines As Pearls of Sweat S5 | 148.032 |
+| Aeon ★ Aha | E0 | Tomorrow, Together S5 | 162.012 |
+| Silver Wolf LV.999 | E2 | Today’s Good Luck S4 | 181 |
+| Yao Guang | E1 | Mushy Shroomy’s Adventures S5 | 200.992 |
+| Sparxie | E0 | A Little Getaway S5 | 140 |
+| Pearl | E1 | Mushy Shroomy’s Adventures S5 | 178 |
+
+Both teams keep all 48 pieces across rotations. Each character uses 35 useful rolls. This requires two copies each of Today’s Good Luck and Mushy Shroomy’s Adventures. Both account passives for Silver Wolf and Aha are enabled, with off-team Aha at 94 base SPD, Castorice off and 15 Energy per elite defeat.
+
+| Encounter | Team | Winning seed | Wave 1 AV | Wave 2 AV | Site wins / 2,000 | Additional seeds | Wins / 10,000 |
+|---|---|---:|---:|---:|---:|---|---:|
+| Hoolay | Waveflair | 14 | 138.143 | 137.147 | 108 | 200001–210000 | 461 |
+| Yabuli | Silver Wolf | 15 | 71.429 | 137.460 | 99 | 210001–220000 | 547 |
+| Swarm Nightmare | Silver Wolf | 14 | 71.429 | 121.434 | 365 | 220001–230000 | 1,669 |
+| Lance of Fury | Waveflair | 15 | 139.254 | 149.627 | 47 | 230001–240000 | 220 |
+
+Search used seeds 1–16 and ranked routes on 17–144. The site reports 145–2144. We saw those site counts while comparing builds, so the final column checks the chosen sequences on separate seeds after fixing both teams. The counts measure strict replay of one sequence per fight in the simulator. A player can change the next move on a different roll. These trials cannot establish an in-game clear rate or a minimum cost.
+
+The [regression test](../../../browser/check-four-star.cjs) compares complete panels and relic pieces across rotations, checks the equipment and account settings, and replays the selected path event by event.
+
 ## Combat implementation and limits
 
 * The [adapter](src/moc/mod.rs) plugs the same party queue into the [shared enemy board](../hoolay/src/bridge.rs). The board supplies the formation, enemy clocks, incoming hits, stage status effects, barriers, Toughness, elemental Breaks and kill rewards. It borrows the party's RNG. The [party](src/moc/party.rs) applies each incoming packet once with its own DEF, shields, healing and survival mechanics. Enemy and player actions use the same random stream.

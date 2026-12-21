@@ -187,7 +187,9 @@ async function init(){
   const shared=new URLSearchParams(location.hash.slice(1)).get("setup");
   const stage=Object.hasOwn(stages,qs.get("stage"))?qs.get("stage"):"pompom";
   const team=Object.hasOwn(teamOptions(stage),qs.get("team"))?qs.get("team"):undefined;
-  config=team==="party"?starterSetup(db,stage,qs.get("example")):defaults(stage,team);
+  const sample=!shared&&!team&&stages[stage].other&&qs.get("example")==="fourstar";
+  config=sample?fourStarFloor(db,stage).find(c=>c.job.stage===stage):
+    team==="party"?starterSetup(db,stage,qs.get("example")):defaults(stage,team);
   if(stage==="yabuli"&&config.job.team==="evanescia"&&qs.get("example")==="pace"){
     config.gear.mode="pace";config.goal="first";
   }
@@ -212,7 +214,8 @@ async function init(){
   if(shared&&(largeSetup(config)||$("error").hidden===false)){
     $("activity").textContent="Review the setup and run the search when ready.";
     $("activity").hidden=false;
-  }else search(false);
+  }else if(sample)searchFourStar(stage,true);
+  else search(false);
 }
 // A pasted setup can change only the fragment of an already open page.
 // Start a fresh session for that link, leaving normal #results navigation alone.

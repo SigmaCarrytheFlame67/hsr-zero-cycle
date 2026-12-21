@@ -190,6 +190,33 @@ function starterSetup(db,stage,id){
   }
   return c;
 }
+// Both rotations use this one roster with identical investment, panel
+// targets and main locks. Never include a path or preselected winning seed.
+function fourStarFloor(db,stage){
+  if(!stages[stage]?.other)throw new Error("Choose a Floor 12 encounter.");
+  const pair=stages[stage].rotation===1036?["hoolay","yabuli"]:["swarm-nightmare","lance-of-fury"];
+  return pair.map(side=>{
+    const wave=side==="hoolay"||side==="lance-of-fury";
+    const c=setupFor(db,side,wave?"waveflair":"silver-wolf");
+    const slots=wave?[
+      [2,"21065",3,{cr:98,cd:195,be:24,relic_mains:{rope:"err",sphere:"atk"}}],
+      [0,"21052",5,{hp:6500,relic_mains:{body:"cd",feet:"spd"}}],
+      [0,"21015",5,{be:225,relic_mains:{rope:"err",feet:"spd"}}],
+      [0,"22007",5,{cr:75,cd:215,relic_mains:{rope:"atk",sphere:"atk"}}],
+    ]:[
+      [2,"21065",4],[1,"21064",5],[0,"21066",5],[1,"21064",5],
+    ];
+    slots.forEach(([eidolon,cone_id,superimposition,preferences],i)=>{
+      Object.assign(c.job.units[i],{eidolon,cone_id,superimposition},preferences);
+    });
+    // Aha and Silver Wolf are both on the account. Aha uses a four-star cone.
+    Object.assign(c.job,{global_sw:true,global_aha:true,global_aha_base_spd:94});
+    Object.assign(c.gear,{mode:"target",max_subs:35});
+    c.attempts=16;
+    return c;
+  });
+}
+
 // Both sides use the very same planning, selection and reporting blocks.
 // Each team needs just one search even when several partners are compatible.
 function floorSettings(job,from){
@@ -240,4 +267,4 @@ function compatiblePairs(stage,records){
   // Fresh replay rates are displayed only. They never choose a pair.
   return results.sort((a,b)=>b.score-a.score||b.sum-a.sum||a.cost-b.cost||a.worst-b.worst);
 }
-if(typeof module==="object")module.exports={keepSets,setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};
+if(typeof module==="object")module.exports={fourStarFloor,keepSets,setupFor,starterSetup,startingTeams,startersFor,dimensionSlots,floorSetups,floorSettings,compatiblePairs,stages,teamOptions,overlap,putMember,partner,partnerPreset,panelOptions,gearModes,lockable,labels,moa};

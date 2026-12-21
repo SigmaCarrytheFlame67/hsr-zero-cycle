@@ -342,6 +342,7 @@ $("output").addEventListener("click",e=>{
   if(button.dataset.branch!==undefined)showOpening(Number(button.dataset.branch),Number(button.dataset.trial),button.hasAttribute("data-single"));
   if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);
   if(button.dataset.audit)runAudit(button.dataset.audit==="more");
+  if(button.dataset.fourStar)searchFourStar(button.dataset.fourStar);
   if(button.dataset.scan)scanFloor(button.dataset.scan==="lock");
   if(button.dataset.match!==undefined)selectFloorPair(Number(button.dataset.match));
   if(button.dataset.compare)compareInvestment(button.dataset.compare,!!button.dataset.more);
