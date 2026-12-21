@@ -85,6 +85,7 @@ impl State {
             self.nova_mods(i, t, tag)
         };
         self.cone_mods(&mut mods, i, tag);
+        mods.atk += self.city.attack(i);
         mods
     }
     fn crit_stats(&self, i: usize) -> (f64, f64) {

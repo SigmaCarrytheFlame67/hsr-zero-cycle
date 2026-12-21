@@ -1,11 +1,40 @@
 use super::*;
 use combat::Hit;
 
+#[test]
+fn fox_triggers_city_but_emanator_rider_is_not_an_attack() {
+    for stage in ["pompom", "yabuli"] {
+        let mut c = Config::new(&json!({"stage":stage})).unwrap();
+        c.u[E].planar = 326;
+        c.u[A].planar = 326;
+        let mut s = Sim::new(&c, 1, false, false);
+        // Sim::new already resolved opening attacks. Isolate a fresh
+        // off-turn Emanator call from any opening Fox grant.
+        s.city = Default::default();
+        s.normal = NONE;
+        s.emanator = E;
+        s.emanator();
+        assert_eq!(s.city.attack(E), 0.);
+        assert_eq!(s.city.attack(A), 0.24);
+        s.fox = 240.;
+        s.fox();
+        assert_eq!(s.city.attack(E), 0.24);
+        s.end_turn(E, true);
+        s.end_turn(E, false);
+        assert_eq!(s.city.attack(E), 0.24);
+        s.end_turn(E, false);
+        assert_eq!(s.city.attack(E), 0.);
+    }
+}
+
 impl Sim<'_> {
     pub(super) fn fox(&mut self) {
         self.fox -= 240.;
         self.fox_vuln = 3;
         self.tag("fox");
+        if self.unit(E).planar == 326 {
+            self.city.trigger(E, self.normal);
+        }
         self.board_debuff(E, self.fox_vuln);
         let e = self.unit(E);
         let v = self.live();
@@ -45,6 +74,9 @@ impl Sim<'_> {
     }
     pub(super) fn emanator(&mut self) {
         self.tag("emanator");
+        if self.unit(A).planar == 326 {
+            self.city.trigger(A, self.normal);
+        }
         let v = self.live();
         let aha = self.unit(A);
         let cb = self.cb(A);

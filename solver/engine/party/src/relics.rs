@@ -5,6 +5,7 @@ use super::*;
 
 #[derive(Clone, Default)]
 pub(super) struct Relics {
+    pub(super) city: hsr_common::planars::City,
     umbra: [u8; 4],
     insert: [u8; 4],
     counted: [bool; 4],
@@ -65,6 +66,7 @@ impl State {
                 actor: i,
                 extra: false,
             } => {
+                self.gear.city.end_turn(i);
                 if self.gear.umbra[i] > 0 {
                     self.gear.umbra[i] -= 1;
                     if self.gear.umbra[i] == 0 {
@@ -130,6 +132,7 @@ impl State {
         let u = self.u(i);
         let speed = self.spd[i];
         if self.cfg.timed_gear {
+            m.atk += self.gear.city.attack(i);
             if self.gear.umbra[i] > 0 {
                 m.atk += u.cone.umbra_atk;
             }
@@ -218,6 +221,6 @@ impl State {
 #[cfg(feature = "parity")]
 impl Relics {
     pub(super) fn snapshot(&self) -> Value {
-        json!({"umbra":self.umbra,"insert":self.insert,"navigator":self.navigator,"scholar":self.scholar,"messenger":self.messenger,"sacred":self.sacred})
+        json!({"city":self.city.turns,"umbra":self.umbra,"insert":self.insert,"navigator":self.navigator,"scholar":self.scholar,"messenger":self.messenger,"sacred":self.sacred})
     }
 }

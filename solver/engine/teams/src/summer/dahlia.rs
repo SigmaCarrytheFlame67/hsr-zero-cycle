@@ -343,6 +343,7 @@ impl State {
                 self.adv(j, adv);
             }
         }
+        self.city_followup(DAHLIA);
         let mut targets = Vec::new();
         for _ in 0..count {
             let t = self.bounce(&live);

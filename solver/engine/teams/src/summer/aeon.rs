@@ -89,6 +89,7 @@ impl State {
         self.wish(self.p(AHA, 4, 6));
     }
     pub(super) fn aha_emanator(&mut self) {
+        self.city_followup(AHA);
         let live = self.live();
         let cb = self.cb(AHA);
         for &t in &live {

@@ -169,6 +169,7 @@ impl State {
         let live = self.live();
         if !live.is_empty() {
             let tag = if self.summer.aha.ascend > 0 {
+                self.city_followup(WAVE);
                 "fua"
             } else {
                 "elation"

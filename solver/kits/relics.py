@@ -25,7 +25,7 @@ class RelicEngine(DreamlitEngine, KitEngine):
                                           for j, ally in enumerate(self.units))
             for i, u in enumerate(self.units)
         )
-        self._timed_sets = any(u.cavern_id in TIMED for u in self.units)
+        self._timed_sets = any(u.cavern_id in TIMED or u.planar_id == "326" for u in self.units)
         # Values are immutable, so the clone needs only one shallow copy.
         self._gear = {("navigator", i): 1 for i, u in enumerate(self.units) if u.cavern_id == "131"}
         super()._init_kits()
@@ -58,6 +58,8 @@ class RelicEngine(DreamlitEngine, KitEngine):
         if event == "turn_start" and not kw["extra"] and u.cavern_id == "131":
             g[nav] = max(0, g[nav] - 1)
         elif event == "turn_end" and not kw["extra"]:
+            if g.get(("city", i)):
+                g["city", i] -= 1
             key = ("messenger", i)
             if g.get(key):
                 g[key] -= 1
@@ -96,6 +98,8 @@ class RelicEngine(DreamlitEngine, KitEngine):
         cav, pl = u.cavern_id, u.planar_id
         speed = self.spd[actor]
         if self._timed_sets:
+            if self._gear.get(("city", actor)):
+                m["atk"] = m.get("atk", 0.) + .24
             if self._gear.get(("messenger", actor)):
                 m["spd"] = m.get("spd", 0.) + .12
             sacred = sum(self._gear.get(("sacerdos", actor, j), (0, 0))[0] for j in range(4))

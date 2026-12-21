@@ -19,6 +19,32 @@ def squad(cav="mixed", pl="mixed", *, cr=60, spd=135, support="mixed"):
 
 
 class GearTests(unittest.TestCase):
+    def test_city_follow_up_first_packet_refresh_and_extra_turn(self):
+        s = squad(pl="326")
+        s.init_battle()
+        copy = s.clone()
+        baseline = s.live_stat(0, "atk")
+        peer = s.live_stat(1, "atk")
+        bonus = .24 * s.units[0].base_atk
+        control = copy._deal_hit(0, "boss", .01, kind="ordinary", tag="basic", can_crit=False)
+        hit = s._deal_hit(0, "boss", .01, kind="ordinary", tag="fua", can_crit=False)
+        self.assertGreater(control, 0.)
+        self.assertAlmostEqual(hit / control, (baseline + bonus) / baseline)
+        self.assertAlmostEqual(s.live_stat(1, "atk"), peer)
+        self.assertAlmostEqual(copy.live_stat(0, "atk"), baseline)
+        copy._deal_hit(0, "boss", .01, kind="elation", tag="fua", attack_owner=1)
+        self.assertNotIn(("city", 0), copy._gear)
+        s.emit("turn_end", actor=0, extra=True, kind="extra")
+        self.assertEqual(s._gear["city", 0], 2)
+        s.emit("turn_end", actor=0, extra=False, kind="")
+        self.assertEqual(s._gear["city", 0], 1)
+        s._deal_hit(0, "boss", .01, kind="ordinary", tag="fua", can_crit=False)
+        self.assertEqual(s._gear["city", 0], 2)
+        self.assertAlmostEqual(s.live_stat(0, "atk"), baseline + bonus)
+        for _ in range(2):
+            s.emit("turn_end", actor=0, extra=False, kind="")
+        self.assertAlmostEqual(s.live_stat(0, "atk"), baseline)
+
     def test_manual_keel_res(self):
         for res, expected in ((None, 1), (0, 0), (29.99, 0), (30, 1)):
             raw = dict(char_id="1306", cone_id="21018", cavern_id="mixed", planar_id="310",

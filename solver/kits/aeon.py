@@ -162,7 +162,7 @@ class AeonEngine:
         if ally >= 0 and self.ally_hp[ally] > 0:
             for t in live:
                 self._deal_hit(ally, t, skill_data.trace("1511", 101), kind="elation",
-                               points=self.cb(ally), tag="fua")
+                               points=self.cb(ally), tag="fua", attack_owner=i)
         self.spend_sp(i, int(skill_data.trace("1511", 101, 2)))
         # The preceding Skill spent an SP. The insert starts its own attack.
         self._post_attack_procs(i, live, elation_atk=True, tag="fua")

@@ -311,6 +311,9 @@ impl State {
         if !self.alive(t) {
             return;
         }
+        if h.tag == "fua" && self.u(i).planar == 326 {
+            self.gear.city.trigger(i, self.normal_owner);
+        }
         if h.tag == "fua" && self.u(i).cone.umbra_count > 0. {
             self.umbra_attack(i);
         }

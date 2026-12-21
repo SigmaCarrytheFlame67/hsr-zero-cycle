@@ -1005,13 +1005,17 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         tough_dmg: float = 0.0,
         include_limbo: bool = False,
         tag: str | None = None, stat: str | None = None, mods: dict | None = None,
-        flat: float = 0., can_crit: bool = True,
+        flat: float = 0., can_crit: bool = True, attack_owner: int | None = None,
     ) -> float:
         if self.punk_pending:
             self._observe_planars()
         su = unit if stat_unit is None else stat_unit
         u = self.units[su]
         el = self.units[unit].element if elem is None else elem
+        # Ability53261 triggers on the wearer's attack before its first hit.
+        # An Emanator rider borrows damage stats without starting an attack.
+        if tag == "fua" and u.planar_id == "326" and unit == su and attack_owner in (None, unit):
+            self._gear["city", unit] = 2 + int(self.normal_owner == unit)
         tag = tag or ("ult" if is_ult else "skill" if is_skill else self._current_tag or
                       ("elation" if kind == "elation" else "fua"))
         if unit in self._umbra and unit == su and tag == "fua":
@@ -1058,7 +1062,9 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             if not self._mirage_seen[su] & bit and self.apply_debuff(su, target, key, 1, float("inf")):
                 self._mirage_seen[su] |= bit
             marked = self.debuffs.get((code, key), 0) > 0
-        m = self.modifiers(su, target, tag) if self.listeners else {}
+        # Evanescia’s legacy team has no kit listeners, but Master Fox can
+        # still activate the wearer’s ATK buff before its ordinary packet.
+        m = self.modifiers(su, target, tag) if self.listeners or self._timed_sets else {}
         if mods:
             for key, val in mods.items():
                 m[key] = m.get(key, 0.) + val

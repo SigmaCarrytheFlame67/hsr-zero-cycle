@@ -137,7 +137,8 @@ def resources(k, s):
 
 def equipment(s):
     g = s._gear
-    return dict(umbra=[g.get(("umbra", j), 0) for j in range(4)],
+    return dict(city=[g.get(("city", j), 0) for j in range(4)],
+                umbra=[g.get(("umbra", j), 0) for j in range(4)],
                 insert=[g.get(("umbra_count", j), 0) for j in range(4)],
                 navigator=[g.get(("navigator", j), 0) for j in range(4)],
                 scholar=[g.get(("scholar", j), False) for j in range(4)],

@@ -373,7 +373,9 @@ impl Sim<'_> {
             let stat = if i == P {
                 self.defense(i)
             } else {
-                u.atk + stage.as_ref().map_or(0., |s| s.atk_bonus * u.base_atk)
+                u.atk
+                    + stage.as_ref().map_or(0., |s| s.atk_bonus * u.base_atk)
+                    + self.city.attack(i) * u.base_atk
             };
             if before.is_some() {
                 factors = Some(json!({"base":stat,"mult":h.mult,"boost":boost}));

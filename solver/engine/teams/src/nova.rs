@@ -815,6 +815,7 @@ impl State {
             .find(|&t| code(t) == arg)
             .unwrap_or_else(|| self.rng.choice(&targets));
         self.nova.e2_used = true;
+        self.city_followup(MARCH);
         self.path_hit(
             t,
             &[0.4, 0.6],
@@ -858,6 +859,7 @@ impl State {
         if live.is_empty() {
             return;
         }
+        self.city_followup(TRI);
         for &t in &live {
             self.hit(TRI, t, Hit::new("fua", self.p(TRI, 4, 0), 5.));
         }

@@ -373,9 +373,10 @@ impl Config {
         }
         let city = actors.iter().any(|a| a.planar == 326);
         let fleet = actors.iter().any(|u| u.planar == 302);
-        let timed_gear = actors
-            .iter()
-            .any(|u| matches!(u.cavern, 114 | 121 | 122 | 131) || u.cone.umbra_count > 0.);
+        let timed_gear = city
+            || actors
+                .iter()
+                .any(|u| matches!(u.cavern, 114 | 121 | 122 | 131) || u.cone.umbra_count > 0.);
         let izumo = std::array::from_fn(|i| {
             actors[i].planar == 314 && (0..4).any(|j| i != j && actors[j].path == actors[i].path)
         });

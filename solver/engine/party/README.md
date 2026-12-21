@@ -143,7 +143,7 @@ The planner already applies unconditional properties from the pinned [4.7 relic 
 | 308, 310, 312, 317 | Vonwacq’s opening advance, Keel’s party CD, Penacony’s damage for other same-type allies and Lushaka’s 12% of slot 0 base ATK per wearer outside that slot |
 | 314, 319, 320, 328 | Izumo checks another character’s Path, Bone Collection checks current Max HP, Giant Tree checks SPD for outgoing healing and Cosmic Life Sciences checks Max Energy. |
 
-City of Converging Stars (326) currently gives the party CD after an enemy falls. Its personal follow-up ATK effect remains unmodeled. Punklorde (325) has no activation on these 17 non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
+[City of Converging Stars](../../../docs/RELICS_WASM.md#relics-that-depend-on-combat) (326) gives the wearer 24% ATK from the first follow-up packet for two turns. A refresh replaces that grant. An enemy defeat separately enables 12% party CD once. Punklorde (325) has no activation on these 17 non-Elation units. Other sets contribute panel stats only. The first-turn and duration rules are model assumptions where the public data does not settle exact timing.
 
 ## Extend and verify
 

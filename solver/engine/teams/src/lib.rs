@@ -152,6 +152,7 @@ struct State {
     pommy: i32,
     pending_pommy: bool,
     bliss: [bool; 4],
+    city: hsr_common::planars::City,
     converging: bool,
     credits: Vec<(usize, usize)>,
     refills_pending: bool,
@@ -246,6 +247,7 @@ impl State {
             pommy: 0,
             pending_pommy: false,
             bliss: [false; 4],
+            city: Default::default(),
             converging: false,
             credits: Vec::new(),
             refills_pending: false,
@@ -386,6 +388,13 @@ impl State {
         if before > EPS && self.gauge[i] <= EPS {
             self.zero_tick += 1;
             self.zero_at[i] = self.zero_tick;
+        }
+    }
+    // Only the actual follow-up owner triggers City. Aha's borrowed
+    // Emanator damage has no separate OnBeforeAttack.
+    fn city_followup(&mut self, i: usize) {
+        if self.u(i).planar == 326 {
+            self.city.trigger(i, self.normal_owner);
         }
     }
     fn raw_atk(&self, i: usize) -> f64 {

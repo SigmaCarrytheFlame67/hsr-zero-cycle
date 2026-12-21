@@ -405,6 +405,7 @@ impl Sim<'_> {
             }
         }
         self.dream.end_turn(i);
+        self.city.end_turn(i);
         self.aha_cd[i] = (self.aha_cd[i] - 1).max(0);
         self.respen[i] = (self.respen[i] - 1).max(0);
         if i == self.c.fortune {

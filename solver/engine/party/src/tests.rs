@@ -262,6 +262,36 @@ fn packet(s: &State, i: usize, t: usize, tag: &'static str) -> Mods {
 }
 
 #[test]
+fn city_is_personal_and_the_party_cd_requires_a_defeat() {
+    let mut s = set_squad("mixed", "326", 60., 135.);
+    let before = s.mods(Query::panel(0)).atk;
+    let cd = s.crit_stats(1).1;
+    let other = s.mods(Query::panel(1)).atk;
+    for _ in 0..4 {
+        s.hit(0, KING, Hit::new("fua", 0., 0.));
+    }
+    assert!((s.mods(Query::panel(0)).atk - before - 0.24).abs() < 1e-9);
+    assert_eq!(s.mods(Query::panel(1)).atk, other);
+    assert_eq!(s.crit_stats(1).1, cd);
+    s.emit(Event::TurnEnd {
+        actor: 0,
+        extra: true,
+    });
+    s.emit(Event::TurnEnd {
+        actor: 0,
+        extra: false,
+    });
+    assert!((s.mods(Query::panel(0)).atk - before - 0.24).abs() < 1e-9);
+    s.emit(Event::TurnEnd {
+        actor: 0,
+        extra: false,
+    });
+    assert_eq!(s.mods(Query::panel(0)).atk, before);
+    s.converging = true;
+    assert!((s.crit_stats(1).1 - cd - 0.12).abs() < 1e-9);
+}
+
+#[test]
 fn genius_checks_target_and_rutilant_checks_current_crit() {
     let mut s = set_squad("108", "309", 69.99, 140.);
     assert_eq!(packet(&s, 0, KING, "basic").ignore, 0.20);

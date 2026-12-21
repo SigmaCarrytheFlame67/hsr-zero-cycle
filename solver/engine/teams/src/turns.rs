@@ -191,6 +191,7 @@ impl State {
             self.normal_owner = NO_ACTOR;
             self.dream.end_turn(turn.i);
             self.gear.end_turn(turn.i);
+            self.city.end_turn(turn.i);
             if !self.is_nova() {
                 self.end_revels(turn.i);
             }
