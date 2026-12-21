@@ -1,0 +1,114 @@
+// Integration tests for the files about to be published. No network, video
+// inputs or Python runtime are available to the worker under test.
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const {join} = require("node:path");
+const {createHash} = require("node:crypto");
+const root = join(__dirname,"dist");
+const read = name => fs.readFileSync(join(root,name), "utf8");
+const rev = JSON.parse(read("version.json"));
+const site = read("index.html");
+const bytes = fs.readFileSync(join(root,"engine.wasm"));
+assert.equal(rev.wasm_sha256,createHash("sha256").update(bytes).digest("hex"));
+assert.equal(rev.commit,process.env.GITHUB_SHA||null);
+assert.match(site,/beta\.js/);
+assert(!site.includes("pyodide") && !read("planner-worker.js").includes("pyodide"));
+if (rev.commit) assert(site.includes("beta.js?v="+rev.commit));
+const engine = new WebAssembly.Module(bytes);
+assert.deepEqual(WebAssembly.Module.imports(engine), []);
+const run = require("./dist/engine.js")(new WebAssembly.Instance(engine));
+const plan = require("./dist/planner.js")(req=>{
+  if(req.op==="search") for(const key of ["path","route","condition","carry"]) {
+    assert(!(key in req), "Search received playback inputs");
+  }
+  return run(req);
+});
+const db=JSON.parse(read("beta.json"));
+for(const u of [...Object.values(db.presets).flat(),...db.moc.card]){
+  assert(db.names[u.char_id] && db.cones[u.cone_id]);
+  assert(fs.statSync(join(root,"icons",u.char_id+".png")).size>1024);
+}
+const eva={stage:"pompom",team:"evanescia",buff:"banana",max_av:0,width:48,
+  units:db.presets.evanescia,tech_starter:0,use_tech:[true,true,true,true]};
+const baseline=plan({task:"plan",job:{...eva,path:[["wait",-1,-1]]},first:1,attempts:32,trials:500});
+const a=baseline.result;
+assert.equal(a.status,"clear");
+assert.equal(a.av,0);
+assert.equal(a.seed,21);
+assert.equal(a.path.length,34);
+assert.equal(a.events.filter(e=>e.input).length,18);
+assert.equal(a.verification.first,33);
+assert.deepEqual(a.verification.by_opening,[0,13,0,0]);
+assert.equal(a.verification.clears,13);
+assert.equal(baseline.stats.checked,21);
+assert.equal(baseline.stats.expanded,31666);
+const testPin=plan({task:"verify",job:{...eva,forced:[1]},path:a.path,first:33,count:500});
+assert.equal(testPin.clears,33);
+for(const seed of a.verification.wins) {
+  const replay=plan({task:"replay",job:eva,path:a.path,seed});
+  assert.equal(replay.status,"clear");
+  assert.equal(replay.av,0);
+}
+assert.equal(plan({task:"replay",job:eva,path:a.path,seed:1}).status,"stopped");
+console.log("Evanescia · 0 AV from seed 1 · 13/500 natural · 33/500 pinned · "+baseline.stats.elapsed.toFixed(1)+" ms");
+
+const gear={mode:"nearby",active:[true,true,true,true],max_subs:40,initial_substats:4,speed_tier:-1,substat_tier:1};
+const generated=plan({task:"plan",job:eva,gear});
+assert.equal(generated.result.status,"clear");
+assert.equal(generated.result.av,0);
+assert.equal(generated.builds[1].spd,176.892);
+assert.equal(generated.builds[1].speed_rolls,14);
+assert(generated.stats.panels>1);
+for(const b of generated.builds){
+  assert.equal(b.pieces.length,6);
+  assert(b.useful<=b.budget);
+  for (const piece of b.pieces) {
+    assert.equal(piece.lines.length,4);
+    assert.equal(new Set(piece.lines.map(l=>l.key)).size,4);
+    for(const line of piece.lines) {
+      assert.notEqual(piece.main_key,line.key);
+      assert(line.count<=6);
+    }
+  }
+}
+console.log("Tuned 0 AV · 24 pieces · "+generated.stats.elapsed.toFixed(1)+" ms");
+
+function checkJob(job,attempts,mustClear){
+  const {result,stats}=plan({task:"plan",job,attempts,goal:"repeat",trials:job.stage==="pompom"?500:2000});
+  const replay=plan({task:"replay",job,path:result.path,seed:result.seed});
+  assert.deepEqual(replay.events,result.events);
+  assert.deepEqual(replay.waves,result.waves);
+  assert.equal(result.events.some(e=>e.input),true);
+  if(mustClear)assert.equal(result.status,"clear",job.stage+" · "+job.team);
+  if(result.status==="clear"){
+    assert.equal(replay.status,"clear");
+    assert.equal(result.verification.first,1+attempts+128);
+    assert.equal(result.verification.count,job.stage==="pompom"?500:2000);
+    if(job.stage==="pompom")assert(result.av<=job.max_av);
+    else assert(result.waves.length===2&&result.waves.every(n=>n<150));
+  }else{
+    assert.equal(result.status,"incomplete");
+    assert.equal(result.verification.count,0);
+    assert(result.remaining>0);
+  }
+  console.log(job.stage,job.team,result.status,result.seed,result.waves,result.verification.clears+"/"+result.verification.count,stats.elapsed.toFixed(1)+" ms");
+}
+for(const team of ["silver-wolf","nova","waveflair"]){
+  checkJob({stage:"pompom",team,units:db.presets[team],buff:"banana",max_av:300,width:48,
+    ...(team==="waveflair"?{active_dim_slot:3}:{})},8,true);
+}
+for(const [stage,gear,eidolon,width] of [
+  ["hoolay","card",0,10], ["swarm-nightmare","card",2,24],
+  ["lance-of-fury","hands",2,10], ["yabuli","card",2,10],
+]){
+  const units=structuredClone(db.moc[gear]);
+  units[0].eidolon=eidolon;
+  checkJob({stage,team:"nova-moc",units,gear,width,elite_energy:15,max_traces:true,
+    finish_assists:true,avoid_rage:true,...(stage==="swarm-nightmare"?{nemesis:0}:{})},32,stage!=="yabuli");
+}
+assert.match(run({stage:"moc-11",op:"search"}).error,/stage/);
+assert(run({op:"replay",path:[["ult",99,99]]}).error);
+assert(run({op:"verify",path:[],verify:10001}).error);
+assert.throws(()=>plan({task:"plan",first:1,job:eva,attempts:-1}),/seeds/);
+console.log("Packaged Rust engine and planning worker passed. "+bytes.length+" bytes.");

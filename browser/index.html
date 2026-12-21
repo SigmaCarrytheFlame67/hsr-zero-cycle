@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e111a">
+  <meta name="description" content="Find a Honkai: Star Rail rotation for King Pom-Pom IV or Memory of Chaos floor 12. Test the same moves on fresh RNG rolls in your browser.">
+  <title>HSR 0-Cycle Optimizer · 4.7</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="beta.css">
+  <script defer src="beta.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.6c0-1.5 1.55-2.32 2.8-1.58l12 7.38a1.84 1.84 0 0 1 0 3.2l-12 7.38C7.55 21.72 6 20.9 6 19.4Z"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.58.1.79-.25.79-.55v-2.16c-3.22.7-3.9-1.36-3.9-1.36-.53-1.33-1.29-1.69-1.29-1.69-1.05-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.03 1.76 2.71 1.25 3.37.96.1-.75.4-1.26.73-1.55-2.57-.29-5.27-1.28-5.27-5.72 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .97-.32 3.19 1.19a10.9 10.9 0 0 1 5.81 0c2.21-1.51 3.18-1.19 3.18-1.19.65 1.6.24 2.78.12 3.08.75.82 1.2 1.85 1.2 3.12 0 4.45-2.71 5.42-5.29 5.71.42.36.79 1.07.79 2.16v3.16c0 .31.21.66.8.55A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 .8 6M3 4v6h6"/></symbol>
+    <symbol id="adjust" viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="chain" viewBox="0 0 24 24"><path d="m10 6 2-2a5.66 5.66 0 1 1 8 8l-3 3m-7 3-1 1a5.66 5.66 0 0 1-8-8l4-4m4 8 6-6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4M4 16l4 4"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8l1-7Z"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M4 20V9m8 11V4m8 16v-7"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l3 2"/></symbol>
+    <symbol id="up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="mark.svg" width="35" height="35" alt="">HSR 0-Cycle Optimizer <span class="beta">Beta</span></a>
+      <nav aria-label="Project">
+        <a href="advanced.html" title="All characters and the reference solver">Advanced</a>
+        <a href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/blob/main/browser/GUIDE.md" target="_blank" rel="noopener">Guide</a>
+        <a class="github" href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle" target="_blank" rel="noopener" aria-label="View GitHub repository"><svg><use href="#github"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Enable JavaScript to run the optimizer. Searches run on this device.</noscript>
+    <div class="context">
+      <div class="segments modes" role="group" aria-label="Game mode">
+        <button type="button" data-stage="pompom" aria-pressed="true">Apocalyptic Shadow</button>
+        <button type="button" data-stage="hoolay" aria-pressed="false">Memory of Chaos</button>
+      </div>
+      <div class="version">Patch 4.7 <i></i> Rust / Wasm</div>
+    </div>
+    <div class="workspace">
+      <aside>
+        <form id="setup" class="panel">
+          <div class="head"><h2>Setup</h2><a class="jump" id="jump" hidden href="#results">View results ↓</a><button class="quiet" type="button" id="reset"><svg><use href="#refresh"/></svg>Reset</button></div>
+          <fieldset id="controls" disabled>
+            <label for="stage">Encounter</label>
+            <select id="stage" name="stage"></select>
+            <div id="team-select"></div>
+            <div class="subhead"><h3>Team builds</h3><div id="build-mode"></div></div>
+            <div id="party"></div>
+            <div id="relic-controls"></div>
+            <div id="options"></div>
+            <details id="advanced">
+              <summary><svg><use href="#adjust"/></svg>Search settings <svg class="caret"><use href="#chevron"/></svg></summary>
+              <div id="settings"></div>
+            </details>
+          </fieldset>
+          <div class="runbox">
+            <button class="primary" id="run" disabled><svg><use href="#play"/></svg>Run search</button>
+            <button type="button" id="stop" hidden>Stop search</button>
+          </div>
+        </form>
+        <div class="side-note">Looking for a different lineup? <a href="advanced.html">Open Advanced <svg><use href="#up-right"/></svg></a></div>
+      </aside>
+      <section id="results" aria-label="Simulation results" tabindex="-1">
+        <div id="activity" role="status" aria-live="polite">Loading the combat engine…</div>
+        <progress id="progress" hidden></progress>
+        <div id="error" role="alert" hidden></div>
+        <div id="output"></div>
+      </section>
+    </div>
+    <section class="join">
+      <div><h2>Help model the next clear</h2>
+        <p>Have a recording that disagrees with a run? Share the seed, builds and first action that differs. Character kits and boss mechanics also need contributors.</p>
+      </div>
+      <a class="secondary" href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/blob/main/contributors.md" target="_blank" rel="noopener">Contribute <svg><use href="#up-right"/></svg></a>
+    </section>
+  </main>
+  <footer class="wrap"><span>Independent fan project · Experimental combat model</span><a href="credits.html">Sources and licenses</a></footer>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form">
+      <div id="edit-body"></div>
+      <div class="dialog-actions"><button type="button" class="quiet" id="cancel-edit">Cancel</button><button class="primary">Apply build</button></div>
+    </form>
+  </dialog>
+  <dialog id="preview-modal" aria-labelledby="preview-title">
+    <form method="dialog" class="head">
+      <h2 id="preview-title">Relic preview</h2>
+      <button class="icon-button" aria-label="Close preview"><svg><use href="#x"/></svg></button>
+    </form>
+    <p class="hint">Nearest builds to the requested SPD. Tuning also tests alternatives when you run the search.</p>
+    <div id="preview-body"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

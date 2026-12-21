@@ -16,7 +16,7 @@ globalThis.getSignal = () => 0;
 async function check() {
   const revision = JSON.parse(readFileSync(join(root, 'version.json'), 'utf8')).commit;
   assert.equal(revision, process.env.GITHUB_SHA || null, 'Unexpected source revision');
-  const page = readFileSync(join(root, 'index.html'), 'utf8');
+  const page = readFileSync(join(root, 'advanced.html'), 'utf8');
   assert(page.includes('/blob/main/solver/README.md'));
   if (revision) {
     assert(page.includes('client.js?v=' + revision));

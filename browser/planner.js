@@ -1,0 +1,118 @@
+"use strict";
+
+// The UI schedules complete Rust jobs. No combat or RNG runs in JavaScript.
+// The same functions run in the Web Worker and the packaged-site tests.
+function createPlanner(engine, notify = () => {}) {
+  const invoke = req => {
+    const result = engine(req);
+    if (result.error) throw new Error(result.error);
+    return result;
+  };
+  const integer = (n, name, min, max) => {
+    if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(name+" must be between "+min+" and "+max+".");
+    return n;
+  };
+  function verify(job, path, first, count, report) {
+    const sample = {first, count:0, wins:[], clears:0};
+    while (sample.count < count) {
+      const size = Math.min(500, count - sample.count);
+      const {verification: batch} = invoke({...job, op:"verify", path, first:first+sample.count, verify:size});
+      if (batch.count !== size || batch.wins.length !== batch.clears) throw new Error("Incomplete verification sample.");
+      sample.count += size;
+      sample.wins.push(...batch.wins);
+      sample.clears += batch.clears;
+      for (const key of ["openings", "by_opening"]) {
+        if (!batch[key]) continue;
+        if (!sample[key]) sample[key] = [0, 0, 0, 0];
+        batch[key].forEach((n,i) => sample[key][i] += n);
+      }
+      if (report) notify({type:"progress", phase:"verify", now:sample.count, total:count});
+    }
+    return sample;
+  }
+
+  function compareMiss(a, b) {
+    const wave = x => x.phase || x.waves?.length || 1;
+    if (wave(a) !== wave(b)) return wave(b) - wave(a);
+    return (a.remaining ?? a.hp ?? Infinity) - (b.remaining ?? b.hp ?? Infinity);
+  }
+
+  function explore(job, gear) {
+    if (!gear || gear.mode==="fixed") return [{units:job.units}];
+    const {pool, teams} = invoke({op:"variants",stage:job.stage,units:job.units,gear});
+    return teams.map(ids => ({
+      units:ids.map(id=>pool[id].unit),
+      builds:ids.map(id=>pool[id].build),
+      notes:ids.flatMap(id=>pool[id].notes)
+    }));
+  }
+  function plan({job, first = 1, attempts = 32, trials = 500, goal = "first", gear}) {
+    const start = performance.now();
+    integer(first, "First seed", 0, 2147483647);
+    integer(attempts, "Planning seeds", 1, 10000);
+    integer(trials, "Fresh trials", 1, 10000);
+    if (!["first","fast","repeat"].includes(goal)) throw new Error("Unknown search goal.");
+    const tuning = goal === "repeat" ? 128 : 0;
+    const sampleStart = first + attempts + tuning;
+    integer(sampleStart+trials-1, "Final seed", 0, 2147483647);
+    const buffs = job.buff === "auto" ? ["banana","magic","empire"] : [job.buff];
+    const panels = explore(job, gear);
+    const total = attempts * buffs.length * panels.length;
+    let best = null, expanded = 0, checked = 0, solved = 0, limited = false, lastUpdate = -Infinity;
+    if (!total) throw new Error("No legal equipment candidates in this range.");
+    search: for (let i=0; i<attempts; i++) {
+      for (const panel of panels) {
+        for (const buff of buffs) {
+          const request = {...job, units:panel.units, seed:first+i, op:"search", verify:0};
+          if (buff) request.buff = buff;
+          // Even a reused request object cannot feed inputs to a new search.
+          for (const key of ["path","route","condition","carry","trace","first"]) delete request[key];
+          const result = invoke(request);
+          const ok = result.status === "clear";
+          limited ||= result.status === "incomplete";
+          expanded += result.expanded;
+          checked++;
+          if (performance.now() - lastUpdate > 75) {
+            lastUpdate = performance.now();
+            notify({type:"progress", phase:"plan", now:checked, total, expanded, solved});
+          }
+          if (!ok && best && (best.result.status === "clear" || compareMiss(best.result, result) <= 0)) continue;
+          let score = -Infinity;
+          if (ok) {
+            solved++;
+            // The ranking sample is disjoint from both planning and evaluation.
+            score = tuning ? verify(request,result.path,first+attempts,tuning,false).clears : 0;
+            if (best?.result.status === "clear" &&
+                (best.score > score || (best.score === score && best.result.av <= result.av))) continue;
+          }
+          best = {job:request, result, score, builds:panel.builds, notes:panel.notes};
+          if (ok && (goal === "first" || (goal === "fast" && result.av === 0))) break search;
+        }
+      }
+    }
+    const {job: winner, result, builds} = best;
+    if (best.notes) result.notes=[...(result.notes || []), ...best.notes];
+    const planningMs = performance.now() - start;
+    if (result.status === "clear") {
+      const replay = invoke({...winner, op:"replay", path:result.path});
+      if (replay.status !== "clear" || Math.abs(replay.av - result.av) > 1e-8 ||
+          (replay.used ?? replay.executed ?? result.path.length) !== result.path.length) {
+        throw new Error("The candidate did not reproduce its own planning run.");
+      }
+      result.verification = verify(winner, result.path, sampleStart, trials, true);
+    } else if (limited) result.status = "incomplete";
+    return {job:winner, result, builds, stats:{expanded, checked, solved, goal, first, attempts,
+      planningMs, elapsed:performance.now()-start, tuning, panels:panels.length}};
+  }
+  return ({task, ...data}) => {
+    switch(task) {
+      case "preview": return explore(data.job, {...data.gear, mode:"target", compare_eagle:false})[0];
+      case "plan": return plan(data);
+      case "verify": return verify(data.job, data.path, data.first, data.count, true);
+      case "replay": return invoke({...data.job, op:"replay", path:data.path, seed:data.seed, verify:0});
+      default: throw new Error("Unknown worker request.");
+    }
+  };
+}
+
+if (typeof module === "object") module.exports = createPlanner;

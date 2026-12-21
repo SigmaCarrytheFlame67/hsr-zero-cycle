@@ -5,10 +5,12 @@ import base64
 from hashlib import sha512
 from html import escape
 import io
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 import sys
 import tarfile
@@ -31,9 +33,9 @@ INTEGRITY = "RUSVJlhQdfWfgO9hVHCiXoG+nVZQRS5D9FzgpLJ/VcgGBLSAKoPL8kTiOikxbHQm1kR
 def write(name, data):
     path = DIST / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    if REV and name in {"index.html", "moc.html", "credits.html", "original.html"}:
+    if REV and name in {"index.html", "advanced.html", "moc.html", "credits.html", "original.html"}:
         # Keep cached clients, workers and their solver on the same release.
-        for asset in ("site.css", "client.js", "app.js", "moc.js"):
+        for asset in ("site.css", "client.js", "app.js", "moc.js", "beta.css", "beta.js"):
             data = data.replace(f'"{asset}"', f'"{asset}?v={REV}"')
     path.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
 
@@ -103,13 +105,50 @@ def icon(char_id):
     write(f"icons/{char_id}.png", path.read_bytes())
 
 
-def pages():
+def compile_engine():
+    """Build the same pinned engine on developer machines and in Pages CI."""
+    crate = SRC / "solver/engine"
+    target = Path(os.environ.get("CARGO_TARGET_DIR", crate / "target")).resolve()
+    subprocess.run(["cargo", "build", "--manifest-path", str(crate / "Cargo.toml"),
+                    "--target-dir", str(target), "--locked", "--release",
+                    "--target", "wasm32-unknown-unknown"], cwd=SRC, check=True)
+    wasm = (target / "wasm32-unknown-unknown/release/hsr_engine.wasm").read_bytes()
+    if wasm[:4] != b"\x00asm":
+        raise ValueError("The Rust build did not produce valid WebAssembly")
+    write("engine.wasm", wasm)
+    return hashlib.sha256(wasm).hexdigest()
+
+
+def beta(cat):
+    """Only data used by the beta goes into the initial download."""
+    units = {key: cat["presets"][index]["units"]
+             for key, index in (("evanescia", 1), ("silver-wolf", 0), ("nova", 2), ("waveflair", 3))}
+    moc = json.loads((SRC / "solver/engine/hoolay/defaults.json").read_text(encoding="utf-8"))
+    ids = {r["char_id"] for team in [*units.values(), *moc.values()] for r in team}
+    data = {
+        "presets": units, "moc": moc,
+        "names": {x["id"]: x["name"] for x in cat["characters"] if x["id"] in ids},
+        "cones": {x["id"]: x["name"] for x in cat["light_cones"]},
+        "caverns": {x["id"]: x["name"] for x in cat["cavern_sets"]},
+        "planars": {x["id"]: x["name"] for x in cat["planar_sets"]},
+        "buffs": cat["encounters"][0]["buffs"],
+    }
+    write("beta.json", json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+    write("beta.js", "\n".join((ROOT / f"{name}.js").read_text(encoding="utf-8")
+                               for name in ("beta", "gear", "results", "session")))
+    for name in ("index.html", "beta.css", "engine.js", "planner.js", "planner-worker.js"):
+        write(name, (ROOT / name).read_text(encoding="utf-8"))
+
+
+def pages(wasm_sha):
     solver = SRC / "solver"
     sys.path.insert(0, str(solver))
     import roster
     write(".nojekyll", b"")
-    write("version.json", json.dumps({"commit": REV or None}) + "\n")
+    write("version.json", json.dumps({"commit": REV or None, "engine": "Rust/Wasm",
+                                    "wasm_sha256": wasm_sha}) + "\n")
     cat = roster.catalog_payload()
+    beta(cat)
     with ThreadPoolExecutor(6) as executor:
         list(executor.map(icon, [c["id"] for c in cat["characters"] if c["full_kit"]]))
     write("catalog.json", json.dumps(cat, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
@@ -145,6 +184,7 @@ def pages():
     shell = shell.replace('<header>\n  <div>', '<header>\n  <div class="brand"><img alt="" src="mark.svg" width="44" height="44"><div>')
     shell = shell.replace('  <div class="shortcuts">', '  </div><div class="shortcuts">')
     shell = shell.replace('    <button type="button" id="eva-demo" disabled>Reset Evanescia 0 AV preset</button>',
+                          '<a href="./">Rust beta</a>'
                           f'<a href="{REPO}/blob/main/solver/README.md" rel="noopener" target="_blank">Guide</a>'
                           f'<a class="repo" href="{REPO}" rel="noopener" target="_blank">GitHub</a>')
     shell = shell.replace('<div class="controls">', (ROOT/"toolbar.html").read_text(encoding="utf-8") + '\n<div class="controls">')
@@ -162,7 +202,7 @@ def pages():
     shell = re.sub(r'<div class="spd-disclaimer".*?</div>', '<p class="speed-note">Exact SPD matters. Two characters showing 167 SPD can act in a different order at 167.2 and 167.3. Check decimals in <a href="https://fribbels.github.io/hsr-optimizer/" target="_blank" rel="noopener">Fribbels</a>.</p>', shell, flags=re.S)
     shell = shell.replace("</main>", '</main>\n<footer>Independent fan project · Experimental combat model · <a href="credits.html">Sources and licenses</a></footer>')
     script = script.replace("function runSearch() {\n  if (running) return;", "function runSearch() {\n  if (running || !DB || !pageReady) return;")
-    write("index.html", shell + '<script src="client.js"></script><script src="app.js"></script></body></html>\n')
+    write("advanced.html", shell + '<script src="client.js"></script><script src="app.js"></script></body></html>\n')
     write("app.js", script)
     for name in ("site.css", "client.js", "solver-worker.js", "moc.html", "moc.js", "mark.svg", "credits.html"):
         content = (ROOT / name).read_text(encoding="utf-8")
@@ -182,6 +222,7 @@ def pages():
 
 
 if __name__ == "__main__":
+    digest = compile_engine()
     runtime()
     solver_archive()
-    pages()
+    pages(digest)

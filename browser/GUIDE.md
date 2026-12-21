@@ -1,0 +1,60 @@
+# Using the HSR 0-Cycle Optimizer
+
+[Open the beta](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/) · [Report a mismatch](https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/issues/new) · [Help build the simulator](../contributors.md)
+
+The page starts a search when you open it. **Inputs** shows the buttons to press in order. **All events** also shows passes, attacks and automatic triggers. Click a row for its combat state.
+
+## First experiment
+
+1. Open [King Pom-Pom IV](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/). Keep the Evanescia team and **Strict 0 AV**. The search receives the four builds, encounter and simulated rolls. It has no list of player inputs.
+2. The reference result is a simulated win on seed 21, with 18 player inputs and 2,000 AV remaining. The search tested seeds in order from 1. The same decisions clear 13 times on seeds 33–532.
+3. Open **RNG & replay**. All 13 wins in this sample began with a hit on Yao Guang. Of the 500 natural openings, 137 hit her. That gives 13/137 among those runs. Each character has 25% modeled initial targeting probability here.
+4. Choose Yao Guang and **Test hit**. With the first target forced across all 500 trials, the route clears 33 times. Other rolls still vary. These two measurements use different samples. Neither proves that no other opening can ever work.
+5. Click a winning seed to inspect its replay. Try a losing seed to see where an input became unavailable. **Back to plan** restores the planning seed.
+
+## Choose the fight
+
+| Control | Effect |
+| --- | --- |
+| Apocalyptic Shadow | King Pom-Pom IV. Select the [Evanescia](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/), [Silver Wolf LV.999](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=silver-wolf), [Himeko Nova](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=nova) or [Waveflair](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair) lineup. |
+| Memory of Chaos | Both 4.7 rotations, floor 12 only. Select a side. Each of its two waves must end before 150 AV. The wave change resets the clock. A boss HP bar change keeps the same clock. |
+| Encounter or team preset | Loads that example's builds and search defaults, then starts a new search. Reset restores the selected preset. |
+| Stage buff | Go Banana, Magic Time, Empire of Wealth, or compare all three. The winning buff appears on the result. |
+| Nemesis target | Chooses the ally marked in the Swarm Nightmare fight. |
+| Showcase relics or alternate hands | Loads a complete MoC equipment variant. Check the four E/S labels and SPD before comparing runs. |
+| Run search | Searches again with your edits. An old result is marked when your setup changes. |
+| Stop search | Terminates the worker. It leaves the last finished result available. |
+
+The four [floor 12 encounters](../docs/moc/STAGES_47.md) initially use Himeko Nova, Welt, Remembrance Trailblazer and Tingyun. These are independent tests of each side. A full floor clear requires two legal, non-overlapping parties. The Yabuli demo is a work in progress. Its barrier and remaining HP make it useful for comparing failed attempts.
+
+## Builds and relics
+
+Click a character to edit eidolons, Light Cone rank and exact SPD. Each preset uses its listed cone and lineup. MoC uses the selected gear and supports a max-traces toggle. King Pom-Pom also offers four-piece and planar choices plus editable panel stats. Enter percentages in points, such as 70 for 70% CRIT Rate. Use decimal SPD where possible.
+
+| Build mode | How gear is handled |
+| --- | --- |
+| Fixed SPD | Manual out-of-combat stats. Keep them consistent with the character, cone, relics and traces you intend to test. A what-if panel can exceed what real pieces provide. |
+| Build relics | Generate the nearest equippable six-piece build to the SPD target. Other numbers are preferences. |
+| Tune SPD | Test the baseline builds and neighboring ±0.1 SPD targets for each enabled slot. Duplicate builds are skipped. |
+| Wide tuning | Also probe ±0.3 and ±2.3 SPD and pairs of opposing changes. This is a bounded search. |
+
+**Useful rolls per unit** is the budget for stats valued by that character. The rest are filler. **Starting lines** controls upgrade capacity. **Relic options** lets you lock roll tiers, leave selected slots on manual panels and try Eagle. Edit a character to lock body, feet, sphere and rope mains. **Preview six pieces** shows the nearest builds before tuning. **Generated builds** in the results shows the exact pieces used in the displayed replay.
+
+A four-line piece has at most six rolls on any one substat. A three-line piece has at most five. SPD boots cannot also roll SPD as a substat. The [relic planner](../docs/RELICS_WASM.md) rebuilds the stats after each change. It does not check account ownership or claim every attainable combination was tried.
+
+## Search settings
+
+- **Strict 0 AV** ends at the first replayable win before the clock moves. **First 0-cycle clear** does the same for MoC's two wave deadlines.
+- **Lowest AV** compares winning paths within the chosen budget. **Most repeatable** ranks winning paths by wins on a common 128-seed sample, then by AV. The final evaluation starts after all reserved planning and ranking seeds. A zero count on the final sample can occur for rare wins.
+- **First seed** starts the simulated RNG sequence. **Planning seeds** sets how many consecutive seeds may be explored. **Beam width** limits simultaneous paths. Higher limits cost time and can uncover a new route. They do not guarantee an optimum.
+- **Fresh trials** replays the selected path on up to 10,000 new seeds. A run stops at an illegal input. The verifier never inserts a more convenient action. Earlier victory also counts.
+- **First enemy hit** pins the first single target before planning. With a pin, the rate is conditional. **Initiator**, **Techniques**, **Active Dimension** and **Global passives** set battle entry. A character already in the lineup supplies their own global effect. Only one Dimension can be active.
+- **Explore more target combinations** widens the choice of Himeko targeting masks or Sparxie clicks. **Base Energy per elite defeat**, **Use remaining assists**, **Max traces** and **Avoid Moon Rage** expose assumptions specific to the MoC model. Turning off avoidance can reach attack branches that still need modeling.
+
+## Follow and share
+
+**Queue Ultimate** means press during the indicated input window. The action resolves later. An instruction to **hold** counts earlier offered Ultimate windows to pass. Check **All events** to locate the exact prompt. For Evanescia, expanding a resolving Ultimate shows held and effective Certified Banger, the enhancement and any overflow refund.
+
+**Copy** copies the visible rotation. **Share** copies a link to the setup, which runs a new search. The download button saves a JSON report with the setup, seed, decisions, events and evaluation. Include it with the earliest disagreement and a timestamp when filing a bug. The game backend is private. This simulator can be internally consistent and still predict an incorrect in-game event.
+
+[Advanced](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/advanced.html) retains the [broader Python roster, exhaustive experiments and legacy controls](../solver/README.md). The [recorded Pom-Pom inputs](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/original.html) and [Hoolay playback](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186) are separate from the beta's blind searches.

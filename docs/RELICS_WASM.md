@@ -1,0 +1,99 @@
+# Auto SPD and equippable relics
+
+The [Rust relic planner](../solver/engine/relics) constructs six five-star +15 pieces per unit. It rebuilds the panel from those pieces, character stats, the selected Light Cone and unconditional relic-set bonuses. The solver can then simulate that panel. Conditional effects such as Eagle's action advance stay in the combat engine.
+
+All 99 characters, 172 Light Cones, 34 cavern sets and 30 planar sets in the local 4.7 roster have static data. Combat support is narrower. Use an encounter's supported team, cones and set combinations when passing the generated panels into a fight.
+
+## What a speed target means
+
+A four-line piece has nine total rolls at +15. At least three rolls go to the other lines, leaving at most six on SPD. A three-line piece has eight rolls and can put at most five on SPD. A substat cannot repeat the piece's main stat. SPD boots therefore contribute their 25.032 main stat and zero SPD substat rolls.
+
+| Initial lines | Total rolls on six pieces | Max SPD rolls with SPD boots | Max SPD rolls with other boots |
+| --- | ---: | ---: | ---: |
+| 3 | 48 | 25 | 30 |
+| 4 | 54 | 30 | 36 |
+
+The `max_subs` budget counts useful rolls, including SPD, across one character's six pieces. A budget of 40 never permits 40 SPD rolls. Filler rolls occupy the remaining lines and upgrades, and their stats affect the final panel. For example, a four-line build with 40 useful rolls still has 14 filler rolls.
+
+The planner evaluates allowed boots and all discrete SPD roll totals under that budget. SPD rolls add 2.0, 2.3 or 2.6. It chooses the closest attainable total, breaking ties by fewer SPD rolls, a tier sum closer to medium and then higher speed. It allocates useful upgrades across pieces using a bounded knapsack and picks stats by the character's priorities and the requested panel. It checks all six pieces before returning any build.
+
+The resulting build is an equippable suggestion. The planner does not know which pieces an account owns, estimate drop probability or prove global damage optimality. A desired CRIT or ATK panel is a preference. A particular speed target may change several other stats.
+
+## Request a build
+
+```json
+{
+  "op": "build",
+  "max_subs": 40,
+  "grid": true,
+  "units": [
+    {
+      "char_id": "1505",
+      "cone_id": "23058",
+      "eidolon": 1,
+      "superimposition": 1,
+      "cavern_id": "110",
+      "planar_id": "325",
+      "spd_target": 111,
+      "cr": 70.356,
+      "cd": 277.184,
+      "atk": 3206,
+      "hp": 2821,
+      "defense": 1020,
+      "dmg_bonus": 0,
+      "err": 140.23940078
+    }
+  ]
+}
+```
+
+Each request accepts one to four records. `op` can be `build` or `tune`. Both construct legal gear. The host may change `spd_target` for another simulation. If omitted, the target comes from `spd` or the roster default.
+
+| Setting | Values |
+| --- | --- |
+| `max_subs` | 0–54 useful rolls. Default 40, with per-unit overrides. |
+| `initial_substats` | 3 or 4 per unit. Default 4. |
+| `substat_tier` | 0 low, 1 medium, 2 high for useful non-SPD rolls. Default 1. |
+| `speed_tier` | −1 permits mixed individual tiers. Use 0, 1 or 2 to lock quality. Default −1. |
+| `relic_mains` | Per-unit object with optional `body`, `feet`, `sphere` and `rope` locks. `boots` and `orb` are aliases. Examples include `cr`, `cd`, `atk`, `SPD`, `element`, `err` and `be` when legal on that slot. |
+| `grid` | Include all distinct attainable speed totals in ascending order. Default off. |
+| `compact` | Omit piece details during repeated trials. All piece checks still run. Default off. |
+
+Supply CRIT Rate, CRIT DMG, ERR, DMG bonus, Effect Hit Rate, Effect RES, Break Effect and healing in **percentage points**. A 70% CRIT Rate is `70`, a 119.44% ERR is `119.44`. The original small-ratio convention for CRIT, ERR and DMG bonus is also accepted.
+
+## Use the response
+
+- `units` contains solver-ready panels in percentage points with the original set and cone IDs. `generated` is true and `auto_spd` is false so the host can pass the fixed panel directly to combat.
+- `builds` contains the actual speed, target, delta, speed range, roll counts, budget and optional `speed_grid`. Detailed mode includes six `pieces` with main stat, substat tiers and values. The diagnostic `panel` uses fractional ratios to match [the Python reports](../solver/relic_builds.py).
+- `notes` calls out mismatched Light Cone Paths, Broken Keel below 30% Effect RES and Vonwacq below 120 SPD before combat. A Path mismatch keeps base stats and disables the cone passive.
+
+For a speed sweep, request `grid: true` once. Sample selected values with `compact: true` and the original preferences. Request the selected target again with compact mode off to display the exact pieces. Reusing a generated panel as new preferences can alter the allocation.
+
+## A counterintuitive speed breakpoint
+
+An Evanescia example illustrates why nearby speeds deserve a second look. Start with the [Evanescia preset](../solver/engine/pompom/src/data.json), 40 useful rolls, four starting lines and medium quality. Change only Yao Guang's requested speed. These are two separate builds generated from those preferences.
+
+| Yao Guang target | Equipped SPD | SPD rolls | ATK% rolls | CRIT DMG rolls | CRIT DMG |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 177.0 | 176.992 | 16 | 4 | 10 | 108.320% |
+| 176.9 | 176.892 | 14 | 5 | 11 | 114.152% |
+
+Choosing the slightly slower point frees two useful rolls. With seed 21, width 48 and the Banana buff, the second team found a 0 AV route from scratch against King Pom-Pom. Replaying that route on seeds 1001–2000 succeeded 11 times. The first build ran out of search budget. This is one simulated example, and its result can change as combat mechanics are refined.
+
+## Verify or update the planner
+
+Run from the repository root with Python 3.12, Node and Rust.
+
+```sh
+python tools/relics_data.py --check
+rustup target add wasm32-unknown-unknown
+cargo test --manifest-path solver/engine/relics/Cargo.toml --release --test contracts
+cargo build --manifest-path solver/engine/relics/Cargo.toml --target wasm32-unknown-unknown --release --example relics_wasm
+python tools/relics_parity.py --samples 1000
+```
+
+The parity script checks the four preset teams, all roster characters and cones, starting-line limits, both boot types, quality locks, varied budgets, invalid requests and mixed planars. It reconstructs the returned pieces in Python, validates them and compares every report field and speed grid. Pass `--wasm path/to/hsr_engine.wasm` to test the integrated site build. The native runner is the `relics_cli` release example.
+
+Add `--pipeline` when checking the combined Wasm to build both Yao Guang variants, search the resulting teams and verify the winning plan on 1,000 trials.
+
+After updating the roster, run `python tools/relics_data.py` to regenerate [the embedded data](../solver/engine/relics/data.json). Recheck the parity tests before publishing.

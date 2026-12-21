@@ -365,6 +365,22 @@ class WaveflairTests(unittest.TestCase):
         s.emit("instant_end", points=25, fixed=0)
         self.assertEqual(s.aha_spd, original)
 
+    def test_waveflair_bonus_survives_spd_recalculation_until_instant_end(self):
+        s, k = _battle("1513", allies=("1511", "1105", "1002"))
+        s.ascend = 1
+        s.refresh_stats()
+        for _ in range(8):
+            _attack(s, 1)
+        self.assertEqual(k.aha_bonus, 200)
+        s.ascend = 0
+        s.refresh_stats()
+        speeds = sorted((s.spd[0], s.spd[1]), reverse=True)
+        base = s._aeon_base_spd() + .2 * speeds[0] + .1 * speeds[1]
+        self.assertAlmostEqual(s.aha_spd, base + 200)
+        s.emit("instant_end", points=25, fixed=0)
+        self.assertAlmostEqual(s.aha_spd, base)
+        self.assertEqual(k.aha_bonus, 0)
+
     def test_three_card_monte_requires_ascension_and_only_aha(self):
         for eidolon, speed, extra in ((0, .15, 1), (2, .25, 2)):
             s, k = _battle("1513", allies=("1511", "1105", "1002"), ally_e=eidolon)

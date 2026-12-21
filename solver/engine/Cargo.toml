@@ -1,0 +1,20 @@
+[package]
+name = "hsr_engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+resolver = "2"
+members = ["common", "pompom", "teams", "hoolay", "stages", "relics"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hsr_pompom = {path="pompom"}
+hsr_teams = {path="teams"}
+hsr_hoolay = {path="hoolay"}
+hsr_stages = {path="stages"}
+hsr_relics = {path="relics"}
+serde_json = {version="1",features=["float_roundtrip"]}

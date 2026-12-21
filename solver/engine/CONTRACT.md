@@ -1,0 +1,54 @@
+# Beta combat engine protocol
+
+The public entry point in `src/lib.rs` exports `pub fn dispatch(req: &serde_json::Value) -> Result<serde_json::Value, String>`. Use serde_json with the float_roundtrip feature. Unknown stages, operations, unsupported options or invalid bounds return a readable error. The host isolates calls in a Web Worker. No file access, timers, network, threads or host imports in the simulation. Each job is deterministic.
+
+## Try a full search
+
+After [building the site](../../browser/README.md), pipe one JSON request per line to the browser binary.
+
+```sh
+echo '{"op":"search","stage":"pompom","team":"evanescia","seed":21,"width":48,"buff":"banana","max_av":0,"first":33,"verify":500}' | node tools/engine_run.cjs browser/dist/engine.wasm
+```
+
+The browser's [planner](../../browser/planner.js) starts on seed 1 by default. It never passes a recorded path to search. The seed above isolates one successful case for regression testing. The ABI accepts at most 1 MiB of request JSON. `reserve` allocates its buffer, `execute` returns the length of the response and `output` gives its address until the next request.
+
+## Requests
+
+The host supplies one planning seed per call. It can call the engine with another seed if the current search does not win. It can call verify in chunks to show progress and support cancellation.
+
+```json
+{"op":"search","stage":"pompom","team":"evanescia","seed":21,"width":48,"buff":"banana","max_av":0,"first":33,"verify":0}
+```
+
+- `stage` is `pompom` for Apocalyptic Shadow IV. [4.7 MoC Floor 12](../../docs/moc/STAGES_47.md) accepts `hoolay`, `yabuli`, `swarm-nightmare` or `lance-of-fury`. Run each side separately.
+- `team` is `evanescia`, `silver-wolf`, `nova` for Himeko/March, `waveflair`, or `nova-moc` for Himeko/Welt. Omission selects the stage default. A preset carries all its equipment, techniques and team order. If supported, `units` overrides the preset with four unit records from solver/roster.py. Reject overrides that cannot be modeled faithfully.
+- `seed` is an integer in 0–2147483647. `width` bounds search. `buff` is banana, magic or empire. `max_av` is AV spent in AS (0 for strict 0 AV). MoC uses a strict 150 AV per wave. `forced` is an optional ordered list of targets, zero-based ally slots or null for natural targeting.
+- MoC settings are `gear` (card or hands), `elite_energy` (10 or 15), `finish_assists`, `avoid_rage`. For Hoolay video playback support `condition` and `carry` as in the current site.
+- `op` search plans without a rotation, then independently replays the best path. The request may include `verify` fresh trials from `first`. Use 0 as default verification count.
+- `op` replay takes `path` from a prior run. Hoolay also accepts `op` saved and `route` (186, 1, 16, 28, 181) or `op` showcase for explicit playback. Never use saved inputs in search.
+- `op` verify takes `path`, `first` (first verification seed), `verify` (number of seeds, 1–10000). Return just `{"verification":{"first":33,"count":500,"wins":[...], "clears":13}}`, with all winning seeds and no combat log. No new planning. Count a win only when the requested objective holds.
+
+## Equipment
+
+The [relic engine](../../docs/RELICS_WASM.md) provides `build` and `tune`. For King Pom-Pom, `variants` takes four `units` and the `gear` controls from the planner. It returns a pool of unit panels and their individual pieces, plus a list of four-index combinations. The planner searches with the actual generated panels and returns the selected builds. Imported fixed panels do not prove that such pieces exist.
+
+## Search and replay responses
+
+```json
+{
+  "status":"clear",
+  "reason":"Both waves cleared",
+  "seed":186,
+  "av":149.847,
+  "waves":[147.688,149.847],
+  "path":[["wait",-1,-1],["ult",1,0]],
+  "expanded":1716,
+  "events":[
+    {"wave":1,"av":0.0,"actor":"Welt","action":"Ultimate","target":"Hoolay","input":true,"energy":[101,5,130,42],"sp":2,"damage":1000,"hp":6240196}
+  ],
+  "verification":{"first":1001,"count":0,"wins":[],"clears":0},
+  "notes":["Experimental encounter mechanics"]
+}
+```
+
+Numbers in this example illustrate types. `av` is the final wave's AV spent. `waves` holds AV spent per reached wave. `status` is `clear`, `incomplete` (limited search), `none` (exhaustion of the modeled choices), or `stopped` (failed playback). Never label a partial path a clear. `reason` explains success, limitation or first unavailable input. Use an array of compact JSON actions for `path` including passes, understood by that engine. `expanded` is zero for playback. The UI shows `input:true` actions as the player instructions and has a toggle for automatic events. Include attack targets and explicit timing cues where applicable. Omit unavailable fields. `energy` is an ordered 4-slot array. `hp` is remaining enemy HP, `damage` is damage of this event. Include extra resource fields as desired. `notes` contains short, plain text findings. HTML is not required.

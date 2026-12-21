@@ -8,11 +8,12 @@ We’re building a solver for those questions. The goal is to cover **Memory of 
 
 ## Try it first
 
-1. Click **Try seed 21**. The solver takes the Evanescia team into King Pom-Pom IV and searches for a rotation. The seed sets the simulated rolls. The solver gets no list of button presses.
-2. Turn on **Inputs only** and expand **Opening hit and 0 AV replays**. Compare the planning win with the 500 fresh seeds.
-3. Set **Hit #1** to **Yao Guang**. Compare the same inputs with the opening target fixed. Return to **Any** to see unforced results.
+1. [Open the beta](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/). The search starts at seed 1 and reaches the Evanescia win on seed 21 without a recorded path.
+2. Use **Inputs** to follow the rotation or **All events** to inspect automatic actions. Click an event to see its resources. **RNG & replay** shows the fresh verification results.
+3. Select **Yao Guang** under **First enemy hit** in the results and click **Test hit**. Compare the same inputs with the opening target fixed. **Natural RNG** removes the pin.
+4. If the simulation disagrees with a clip, download the JSON from the rotation toolbar. Share the earliest action that diverges, the patch and a link with a timestamp.
 
-In the [4.7 reference build](docs/SEARCH_CHECKS.md), the route clears **13/500** fresh seeds with natural targeting and **33/500** when Yao Guang takes the opening hit. The second count measures what happens *given* that hit. The difference is worth investigating even if you never write Python.
+In the [4.7 reference build](docs/SEARCH_CHECKS.md), the route clears **13/500** fresh seeds with natural targeting and **33/500** when Yao Guang takes the opening hit. The second count measures what happens *given* that hit. The difference is worth investigating even if you never write code.
 
 ## What needs help
 
@@ -20,11 +21,19 @@ We don’t have access to the game’s combat backend. Public data gives us skil
 
 | Mode | What you can try today | A useful next contribution |
 | --- | --- | --- |
-| Memory of Chaos | [4.7 floor 12, Hoolay side](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/moc.html?mode=plan186) with one team and two waves | Capture the sixth enemy attack and the first legal Ult window around Moon Rage. See [why an earlier route failed](docs/moc/SEARCH.md#why-route-9-was-rejected). |
+| Memory of Chaos | [Both sides of both 4.7 floor 12 rotations](docs/moc/STAGES_47.md) with one party and two waves per side | Capture the sixth enemy attack and the first legal Ult window around Moon Rage. See [why an earlier route failed](docs/moc/SEARCH.md#why-route-9-was-rejected). |
 | Apocalyptic Shadow | [King Pom-Pom IV](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/) with selectable buffs, fixed speeds and automatic relic builds | Check whether Pearl’s extra turn lets Aha select Evanescia twice in succession. Record both target menus and the SP cost. |
 | Anomaly Arbitration | [An experimental Asat Pramad model](archive/asat/FULL.md) is available in the archive. The public site doesn’t offer this fight yet. | Map one phase with the AV of each move, its legal targets, the stage buff, and what changes at the HP gate. |
 
 Each mode needs its own clock, scoring rule and wave transitions. The King Pom-Pom example spends **0 AV**. For the Hoolay example, each wave must finish **before 150 AV**.
+
+## Working on the beta
+
+The [Rust workspace](solver/engine) powers the main page. The [browser guide](browser/README.md) covers local builds, native tests and Wasm checks. The [Python simulator](solver/) is the reference for differential tests and still runs in Advanced. Reproduce an error with one small input, then add a test for the mechanic you change. If the reference is wrong too, document the evidence and update both engines.
+
+- **Character kits** can start with a single passive, trigger or rank upgrade. Include the source coefficient and test the state immediately before and after the trigger.
+- **Encounters** need enemy data, timings, phase changes, targeting and a replayable test. The [stage notes](docs/moc/STAGES_47.md) distinguish data from inferred timings.
+- **Optimization** needs a blind search, independent replay and a disjoint evaluation sample. Try a changed investment or RNG branch as a second test.
 
 ## Your first contribution
 

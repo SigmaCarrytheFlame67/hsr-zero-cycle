@@ -1,0 +1,472 @@
+//! Fixed-party 4.7 data and panel validation. See tools/teams_data.py.
+use super::*;
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Elem {
+    Fire,
+    Physical,
+    Quantum,
+    Imaginary,
+    Ice,
+    Lightning,
+    Wind,
+}
+impl Elem {
+    fn read(raw: &Value) -> Result<Self, String> {
+        match raw.as_str() {
+            Some("Fire") => Ok(Self::Fire),
+            Some("Physical") => Ok(Self::Physical),
+            Some("Ice") => Ok(Self::Ice),
+            Some("Imaginary") => Ok(Self::Imaginary),
+            Some("Quantum") => Ok(Self::Quantum),
+            Some("Lightning") => Ok(Self::Lightning),
+            Some("Wind") => Ok(Self::Wind),
+            _ => Err("Invalid roster element".into()),
+        }
+    }
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Fire => "Fire",
+            Self::Physical => "Physical",
+            Self::Quantum => "Quantum",
+            Self::Imaginary => "Imaginary",
+            Self::Ice => "Ice",
+            Self::Lightning => "Lightning",
+            Self::Wind => "Wind",
+        }
+    }
+    pub(super) fn weak(self) -> bool {
+        matches!(
+            self,
+            Self::Fire | Self::Physical | Self::Quantum | Self::Imaginary
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Buff {
+    Magic,
+    Banana,
+    Empire,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Team {
+    SilverWolf,
+    Nova,
+    Waveflair,
+}
+
+struct Row {
+    name: String,
+    preset: Value,
+    element: Elem,
+    max_energy: f64,
+    aggro: f64,
+    trace_elation: f64,
+    base_spd: f64,
+    base_atk: f64,
+    base_def: f64,
+    base_hp: f64,
+    trace_be: f64,
+    cone: [Vec<f64>; 5],
+    ranks: [Vec<f64>; 6],
+    traces: HashMap<usize, Vec<f64>>,
+    skills: HashMap<usize, HashMap<usize, Vec<f64>>>,
+}
+
+struct Panel {
+    char_id: String,
+    cone_id: String,
+    eidolon: usize,
+    superimposition: usize,
+    cavern_id: String,
+    planar_id: String,
+    atk: f64,
+    hp: f64,
+    defense: f64,
+    spd: f64,
+    dmg_bonus: f64,
+    cr: f64,
+    cd: f64,
+    err: f64,
+    generated: bool,
+    healing: f64,
+    res: f64,
+    auto_spd: bool,
+    be: Option<f64>,
+}
+
+fn field<T: serde::de::DeserializeOwned>(v: &Value, key: &str) -> Result<T, String> {
+    serde_json::from_value(v[key].clone()).map_err(|e| format!("Invalid {key}: {e}"))
+}
+impl Row {
+    fn read(v: &Value) -> Result<Self, String> {
+        Ok(Self {
+            name: field(v, "name")?,
+            preset: v["preset"].clone(),
+            element: Elem::read(&v["element"])?,
+            max_energy: field(v, "max_energy")?,
+            aggro: field(v, "aggro")?,
+            trace_elation: field(v, "trace_elation")?,
+            base_spd: field(v, "base_spd")?,
+            base_atk: field(v, "base_atk")?,
+            base_def: field(v, "base_def")?,
+            base_hp: field(v, "base_hp")?,
+            trace_be: field(v, "trace_be")?,
+            cone: field(v, "cone")?,
+            ranks: field(v, "ranks")?,
+            traces: field(v, "traces")?,
+            skills: field(v, "skills")?,
+        })
+    }
+}
+impl Panel {
+    fn read(v: &Value) -> Result<Self, String> {
+        Ok(Self {
+            char_id: field(v, "char_id")?,
+            cone_id: field(v, "cone_id")?,
+            eidolon: field(v, "eidolon")?,
+            superimposition: field(v, "superimposition")?,
+            cavern_id: field(v, "cavern_id")?,
+            planar_id: field(v, "planar_id")?,
+            atk: field(v, "atk")?,
+            hp: field(v, "hp")?,
+            defense: field(v, "defense")?,
+            spd: field(v, "spd")?,
+            dmg_bonus: field(v, "dmg_bonus")?,
+            cr: field(v, "cr")?,
+            cd: field(v, "cd")?,
+            err: field(v, "err")?,
+            generated: parse(v, "generated", false)?,
+            healing: parse(v, "healing", 0.)?,
+            res: parse(v, "res", 0.)?,
+            auto_spd: parse(v, "auto_spd", false)?,
+            be: parse(v, "be", None)?,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Unit {
+    pub name: String,
+    pub elem: Elem,
+    pub max_energy: f64,
+    pub aggro: f64,
+    pub base_atk: f64,
+    pub base_def: f64,
+    pub base_spd: f64,
+    pub base_hp: f64,
+    pub be: f64,
+    pub atk: f64,
+    pub hp: f64,
+    pub defense: f64,
+    pub spd: f64,
+    pub healing: f64,
+    pub keel_active: bool,
+    pub cr: f64,
+    pub cd: f64,
+    pub bonus: f64,
+    pub err: f64,
+    pub elation: f64,
+    pub eid: usize,
+    pub cone: Vec<f64>,
+    pub cavern: usize,
+    pub planar: usize,
+    skills: [Vec<f64>; 47],
+    traces: [Vec<f64>; 4],
+    ranks: [Vec<f64>; 6],
+}
+impl Unit {
+    pub(super) fn p(&self, k: usize, index: usize) -> f64 {
+        self.skills[k][index]
+    }
+    pub(super) fn t(&self, k: usize, index: usize) -> f64 {
+        self.traces[k % 100][index]
+    }
+    pub(super) fn rank(&self, k: usize, index: usize) -> f64 {
+        self.ranks[k - 1][index]
+    }
+    fn build(mut row: Row, raw: Option<&Value>) -> Result<Self, String> {
+        let mut panel = row.preset.clone();
+        if let Some(overrides) = raw {
+            let pairs = overrides
+                .as_object()
+                .ok_or("Each slot needs a unit record")?;
+            for (k, v) in pairs {
+                panel[k] = v.clone();
+            }
+        }
+        let p = Panel::read(&panel).map_err(|e| format!("{} panel: {e}", row.name))?;
+        if p.char_id != row.preset["char_id"] || p.cone_id != row.preset["cone_id"] {
+            return Err(format!(
+                "Keep {} and their preset Light Cone in this slot",
+                row.name
+            ));
+        }
+        if p.eidolon > 6 || !(1..=5).contains(&p.superimposition) {
+            return Err(format!("{} needs E0–6 and S1–5", row.name));
+        }
+        if p.auto_spd || !(1.0..=400.0).contains(&p.spd) {
+            return Err(format!(
+                "{} needs a fixed panel SPD from 1 to 400",
+                row.name
+            ));
+        }
+        if ![p.atk, p.defense, p.hp]
+            .iter()
+            .all(|v| (1.0..=50000.0).contains(v))
+            || ![p.cr, p.cd, p.dmg_bonus, p.err, p.res, p.healing]
+                .iter()
+                .all(|v| (0.0..=2000.0).contains(v))
+        {
+            return Err(format!("{} has an invalid panel stat", row.name));
+        }
+        let cavern = match p.cavern_id.as_str() {
+            "mixed" => 0,
+            "110" => 110,
+            "127" => 127,
+            "129" => 129,
+            "130" => 130,
+            "133" => 133,
+            _ => return Err(format!("Unsupported four-piece set for {}", row.name)),
+        };
+        let planar = match p.planar_id.as_str() {
+            "mixed" => 0,
+            "308" => 308,
+            "310" => 310,
+            "312" => 312,
+            "317" => 317,
+            "325" => 325,
+            "326" => 326,
+            "329" => 329,
+            _ => return Err(format!("Unsupported planar set for {}", row.name)),
+        };
+        let curve = if p.eidolon >= 5 {
+            5
+        } else if p.eidolon >= 3 {
+            3
+        } else {
+            0
+        };
+        let mut levels = row
+            .skills
+            .remove(&curve)
+            .ok_or("Missing skill coefficients")?;
+        let percent = |v: f64, threshold: f64| {
+            if p.generated || v > threshold {
+                v / 100.
+            } else {
+                v
+            }
+        };
+        let cone = row.cone[p.superimposition - 1].clone();
+        let base_spd = row.base_spd + if p.cone_id == "23065" { cone[0] } else { 0. };
+        let be = p.be.map(|v| v / 100.).unwrap_or_else(|| {
+            row.trace_be
+                + if p.cone_id == "23050" {
+                    0.60 + 0.15 * (p.superimposition - 1) as f64
+                } else {
+                    0.
+                }
+        });
+        if !(0.0..=20.0).contains(&be) {
+            return Err("Invalid Break Effect".into());
+        }
+        let elation = row.trace_elation
+            + if p.cone_id == "21064" {
+                0.12 + 0.02 * (p.superimposition - 1) as f64
+            } else {
+                0.
+            };
+        Ok(Unit {
+            name: row.name,
+            elem: row.element,
+            max_energy: row.max_energy,
+            aggro: row.aggro,
+            base_atk: row.base_atk,
+            base_def: row.base_def,
+            base_spd,
+            base_hp: row.base_hp,
+            be,
+            atk: p.atk,
+            defense: p.defense,
+            hp: p.hp,
+            spd: p.spd,
+            healing: p.healing / 100.,
+            keel_active: !p.generated || p.res / 100. >= 0.30 - 1e-8,
+            bonus: percent(p.dmg_bonus, 2.),
+            cr: percent(p.cr, 1.5),
+            cd: percent(p.cd, 10.),
+            err: percent(p.err, 10.),
+            elation,
+            cone,
+            cavern,
+            planar,
+            eid: p.eidolon,
+            skills: std::array::from_fn(|i| levels.remove(&i).unwrap_or_default()),
+            traces: std::array::from_fn(|i| row.traces.remove(&(100 + i)).unwrap_or_default()),
+            ranks: row.ranks,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Config {
+    pub actors: [Unit; 4],
+    pub team: Team,
+    pub dimension: i32,
+    pub tech: [bool; 4],
+    pub starter: usize,
+    pub all_targets: bool,
+    pub max_av: f64,
+    pub buff: Buff,
+    pub forced: Vec<Option<usize>>,
+    pub castorice: bool,
+    pub aha_base: f64,
+    pub keel: f64,
+    pub lushaka: f64,
+    pub diviner: bool,
+    pub city: bool,
+}
+
+pub(super) fn parse<T: serde::de::DeserializeOwned>(
+    v: &Value,
+    key: &str,
+    default: T,
+) -> Result<T, String> {
+    match v.get(key) {
+        Some(raw) => serde_json::from_value(raw.clone()).map_err(|e| format!("Invalid {key}: {e}")),
+        None => Ok(default),
+    }
+}
+
+impl Config {
+    pub(super) fn new(req: &Value) -> Result<Rc<Self>, String> {
+        if req.get("stage").is_some_and(|x| x != "pompom") {
+            return Err("Expected the Pom-Pom stage".into());
+        }
+        let name = req["team"].as_str().ok_or("Supply a team")?;
+        let team = match name {
+            "silver-wolf" => Team::SilverWolf,
+            "nova" => Team::Nova,
+            "waveflair" => Team::Waveflair,
+            _ => return Err("Expected silver-wolf, nova or waveflair".into()),
+        };
+        let buff = match req.get("buff") {
+            None => Buff::Banana,
+            Some(v) => match v.as_str() {
+                Some("banana") => Buff::Banana,
+                Some("magic") => Buff::Magic,
+                Some("empire") => Buff::Empire,
+                _ => return Err("Choose magic, banana or empire".into()),
+            },
+        };
+        let data: Value =
+            serde_json::from_str(include_str!("../data.json")).map_err(|e| e.to_string())?;
+        let preset = data[name].as_array().ok_or("Team data is missing")?;
+        let custom = match req.get("units") {
+            None => None,
+            Some(v) => Some(
+                v.as_array()
+                    .filter(|a| a.len() == 4)
+                    .ok_or("Expected four unit records")?,
+            ),
+        };
+        let mut units = Vec::new();
+        for (i, row) in preset.iter().enumerate() {
+            units.push(Unit::build(Row::read(row)?, custom.map(|a| &a[i]))?);
+        }
+        let actors: [Unit; 4] = units
+            .try_into()
+            .map_err(|_| "Expected exactly four actors")?;
+        let mut globals = Value::Object(Default::default());
+        for key in [
+            "global_aha",
+            "global_sw",
+            "global_castorice",
+            "global_aha_base_spd",
+        ] {
+            if let Some(v) = req.get(key).or_else(|| custom.and_then(|a| a[0].get(key))) {
+                globals[key] = v.clone()
+            }
+        }
+        let global_aha = parse(&globals, "global_aha", false)?;
+        // Neither phase currently applies crowd control, so Firewall cannot fire.
+        let _: bool = parse(&globals, "global_sw", false)?;
+        let castorice = parse(&globals, "global_castorice", false)?;
+        let base_speed: usize = parse(&globals, "global_aha_base_spd", 94)?;
+        if ![94, 106, 108, 110, 112, 114].contains(&base_speed) {
+            return Err("Invalid off-team Aha SPD".into());
+        }
+        let aha_base = if team == Team::Waveflair {
+            actors[AHA].base_spd.max(80.)
+        } else if global_aha {
+            base_speed as f64
+        } else {
+            80.
+        };
+        let forced: Vec<Option<usize>> = if req["forced"].is_null() {
+            Vec::new()
+        } else {
+            parse(req, "forced", Vec::new())?
+        };
+        if forced.iter().flatten().any(|&n| n > 3) || forced.len() > 512 {
+            return Err("Forced hits are ally slots 0–3 or null, up to 512 entries".into());
+        }
+        let tech = parse(req, "use_tech", [true; 4])?;
+        let starter: usize = parse(req, "tech_starter", 0)?;
+        let dimension: i32 = parse(req, "active_dim_slot", -1)?;
+        if !(-1..=3).contains(&dimension) {
+            return Err("Invalid active dimension slot".into());
+        }
+        // Only one Special Dimension survives the opener. The browser can
+        // select either when both Techniques are enabled.
+        let dimension = if team == Team::Waveflair && tech[AHA] && tech[DAHLIA] {
+            match dimension {
+                -1 | 3 => 3,
+                2 => 2,
+                _ => return Err("Choose The Dahlia or Aha for the active Dimension".into()),
+            }
+        } else if team == Team::Waveflair {
+            -1
+        } else {
+            dimension
+        };
+        if starter > 3 {
+            return Err("Technique starter must be a slot from 0 to 3".into());
+        }
+        let all_targets = parse(req, "all_targets", false)?;
+        let max_av = parse(req, "max_av", 300.)?;
+        if !(0.0..=2000.0).contains(&max_av) {
+            return Err("Choose an AV budget from 0 to 2000".into());
+        }
+        let count = |planar| actors.iter().filter(|a| a.planar == planar).count() as f64;
+        let keel = actors
+            .iter()
+            .filter(|a| a.planar == 310 && a.keel_active)
+            .count() as f64
+            * 0.10;
+        let lushaka = count(317) * 110.;
+        let city = count(326) > 0.;
+        let diviner = actors.iter().any(|u| u.cavern == 130);
+        Ok(Rc::new(Config {
+            actors,
+            team,
+            dimension,
+            all_targets,
+            forced,
+            buff,
+            max_av,
+            tech,
+            starter,
+            aha_base,
+            castorice,
+            keel,
+            lushaka,
+            city,
+            diviner,
+        }))
+    }
+}

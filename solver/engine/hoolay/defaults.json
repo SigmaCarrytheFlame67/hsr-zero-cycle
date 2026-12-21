@@ -1,0 +1,94 @@
+{
+  "card": [
+    {
+      "char_id": "1510",
+      "cone_id": "21034",
+      "name": "Himeko Nova",
+      "cone": "Today Is Another Peaceful Day",
+      "eidolon": 0,
+      "superimposition": 5,
+      "spd": 104.9,
+      "min_spd": 98,
+      "max_spd": 191.6
+    },
+    {
+      "char_id": "1004",
+      "cone_id": "21061",
+      "name": "Welt",
+      "cone": "Holiday Thermae Escapade",
+      "eidolon": 4,
+      "superimposition": 5,
+      "spd": 176.532,
+      "min_spd": 127.032,
+      "max_spd": 205.032
+    },
+    {
+      "char_id": "8008",
+      "cone_id": "22006",
+      "name": "Trailblazer",
+      "cone": "Fly Into a Pink Tomorrow",
+      "eidolon": 6,
+      "superimposition": 5,
+      "spd": 159.932,
+      "min_spd": 128.032,
+      "max_spd": 206.032
+    },
+    {
+      "char_id": "1202",
+      "cone_id": "21018",
+      "name": "Tingyun",
+      "cone": "Dance! Dance! Dance!",
+      "eidolon": 6,
+      "superimposition": 5,
+      "spd": 182.852,
+      "min_spd": 143.752,
+      "max_spd": 221.752
+    }
+  ],
+  "hands": [
+    {
+      "char_id": "1510",
+      "cone_id": "21034",
+      "name": "Himeko Nova",
+      "cone": "Today Is Another Peaceful Day",
+      "eidolon": 0,
+      "superimposition": 5,
+      "spd": 104.9,
+      "min_spd": 98,
+      "max_spd": 191.6
+    },
+    {
+      "char_id": "1004",
+      "cone_id": "21061",
+      "name": "Welt",
+      "cone": "Holiday Thermae Escapade",
+      "eidolon": 4,
+      "superimposition": 5,
+      "spd": 176.532,
+      "min_spd": 127.032,
+      "max_spd": 205.032
+    },
+    {
+      "char_id": "8008",
+      "cone_id": "22006",
+      "name": "Trailblazer",
+      "cone": "Fly Into a Pink Tomorrow",
+      "eidolon": 6,
+      "superimposition": 5,
+      "spd": 159.932,
+      "min_spd": 128.032,
+      "max_spd": 206.032
+    },
+    {
+      "char_id": "1202",
+      "cone_id": "21018",
+      "name": "Tingyun",
+      "cone": "Dance! Dance! Dance!",
+      "eidolon": 6,
+      "superimposition": 5,
+      "spd": 180.852,
+      "min_spd": 143.752,
+      "max_spd": 221.752
+    }
+  ]
+}

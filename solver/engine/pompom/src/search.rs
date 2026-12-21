@@ -1,0 +1,390 @@
+//! Every child is simulated before ranking. A branch may explicitly pass
+//! multiple Ultimate windows without losing a layer of the input budget.
+use super::*;
+use std::collections::HashMap;
+
+#[derive(PartialEq, Eq, Hash)]
+struct Bucket {
+    phase: usize,
+    active: usize,
+    extra: bool,
+    pending: bool,
+    emanator: usize,
+    future: u8,
+    boost: bool,
+    fox: i32,
+    bank: i32,
+    broken: bool,
+    ready: u8,
+    stacks: i32,
+    queued: Vec<usize>,
+}
+
+impl Sim<'_> {
+    fn future(&self) -> u8 {
+        let mut mask = 0;
+        for i in ALL {
+            if self.gauge[i] == 0.
+                && (self.active != i || self.extra)
+                && !self.suspended.contains(&(i, false))
+            {
+                mask |= 1 << i
+            }
+        }
+        mask
+    }
+    fn bucket(&self) -> Bucket {
+        Bucket {
+            phase: self.phase,
+            active: self.active,
+            extra: self.extra,
+            pending: !self.q.after.is_empty(),
+            emanator: self.emanator,
+            future: self.future(),
+            boost: self.boost,
+            fox: (self.fox / 100.).floor() as i32,
+            bank: (self.overflow / 80.).floor() as i32,
+            broken: self.broken,
+            ready: self.ready_mask(),
+            stacks: self.stacks,
+            queued: self
+                .q
+                .actions
+                .iter()
+                .filter_map(|a| match a {
+                    Insert::Buffered(Move(_, i, _)) => Some(*i),
+                    _ => None,
+                })
+                .collect(),
+        }
+    }
+    fn score(&self) -> f64 {
+        let rem = (self.hp
+            + if self.phase == 1 {
+                self.c.data.boss[1]
+            } else {
+                0.
+            })
+            * 1e-6;
+        let fields = self
+            .adds
+            .iter()
+            .filter(|a| a.field && !a.dead)
+            .map(|a| (16 - a.tally) as i32)
+            .sum::<i32>();
+        let alive = self.adds.iter().filter(|a| !a.dead).count();
+        let progress = -(rem + 0.28 * self.av)
+            - 0.012 * self.tough
+            - 1.8 * self.stacks as f64
+            - 0.12 * fields as f64
+            - 0.8 * alive as f64
+            + if self.broken { 4. } else { 0. };
+        let pearl = self
+            .q
+            .iter()
+            .filter(|a| matches!(a, Insert::Extra(_)))
+            .count();
+        let instant = self
+            .q
+            .iter()
+            .filter(|a| matches!(a, Insert::Instant(..)))
+            .count();
+        let economy = 0.015 * self.pommy as f64
+            + 0.008 * sum(self.energy)
+            + 0.010 * self.pl.min(200) as f64
+            + 1.6 * pearl as f64
+            + 1.8 * instant as f64;
+        let adds = sum(self
+            .adds
+            .iter()
+            .map(|a| if a.dead { 1. } else { 1. - a.hp / a.max }));
+        let reserve = self.energy[E]
+            + self.overflow
+            + 0.32 * self.fox
+            + 0.30 * self.party
+            + if self.boost { 480. } else { 0. };
+        let free = self.future().count_ones() as usize
+            + usize::from(self.active != NONE)
+            + pearl
+            + instant;
+        self.phase as f64 * 25.
+            + (progress + economy)
+            + self.hp * 7.5e-7
+            + adds * 0.45
+            + reserve * 0.012
+            + free as f64 * 2.2
+            + if self.ascend > 0 { 1.3 } else { 0. }
+            + if self.emanator != NONE { 1.4 } else { 0. }
+            + self.pl as f64 * 0.009
+    }
+    fn won(&self) -> bool {
+        self.cleared && !self.wiped && self.av <= self.c.max_av
+    }
+}
+
+#[derive(Default)]
+struct Stats {
+    expanded: usize,
+    waits: usize,
+    discarded: usize,
+    layers: usize,
+    limited: bool,
+}
+struct Plan {
+    path: Vec<Move>,
+    found: bool,
+    stats: Stats,
+}
+struct Candidate<'a> {
+    score: f64,
+    sim: Box<Sim<'a>>,
+    path: Vec<Move>,
+}
+
+fn plan(c: &Config, seed: u64, width: usize, depth: usize) -> Plan {
+    let initial = Box::new(Sim::new(c, seed, false, false));
+    let mut stats = Stats::default();
+    if initial.won() {
+        return Plan {
+            path: vec![],
+            found: true,
+            stats,
+        };
+    }
+    let mut frontier = vec![(initial, Vec::new())];
+    let mut best = Vec::new();
+    let mut best_score = f64::NEG_INFINITY;
+    let mut won_at = f64::INFINITY;
+    let mut winner = None;
+    for _ in 0..depth {
+        stats.layers += 1;
+        let mut candidates = vec![];
+        for (mut state, mut path) in frontier {
+            loop {
+                if state.av >= won_at || state.done || state.wiped {
+                    break;
+                }
+                let actions = state.legal();
+                let wait = actions.last() == Some(&PASS);
+                if state.active == E && !wait && state.live().len() > 2 {
+                    stats.limited = true
+                }
+                for m in actions {
+                    if m == PASS {
+                        continue;
+                    }
+                    let mut sim = state.clone();
+                    sim.step(m);
+                    sim.settle();
+                    stats.expanded += 1;
+                    if sim.wiped || sim.av >= won_at {
+                        continue;
+                    }
+                    if sim.won() {
+                        let mut path = path.clone();
+                        path.push(m);
+                        if sim.av == 0. {
+                            return Plan {
+                                path,
+                                found: true,
+                                stats,
+                            };
+                        }
+                        won_at = sim.av;
+                        winner = Some(path);
+                        continue;
+                    }
+                    // A dropped strict-zero branch must never compete with a
+                    // legal input. Keep a partial replay for diagnosing misses.
+                    let score = sim.score();
+                    if score > best_score {
+                        best_score = score;
+                        best = path.clone();
+                        best.push(m)
+                    }
+                    if sim.done {
+                        continue;
+                    }
+                    let mut next = path.clone();
+                    next.push(m);
+                    candidates.push(Candidate {
+                        score,
+                        sim,
+                        path: next,
+                    })
+                }
+                if !wait {
+                    break;
+                }
+                state.step(PASS);
+                state.settle();
+                path.push(PASS);
+                stats.waits += 1;
+                if state.won() && state.av < won_at {
+                    if state.av == 0. {
+                        return Plan {
+                            path,
+                            found: true,
+                            stats,
+                        };
+                    }
+                    won_at = state.av;
+                    winner = Some(path.clone());
+                    break;
+                }
+                if path.len() > 512 {
+                    stats.limited = true;
+                    break;
+                }
+            }
+        }
+        candidates.retain(|x| x.sim.av < won_at);
+        if candidates.is_empty() {
+            return Plan {
+                found: winner.is_some(),
+                path: winner.unwrap_or(best),
+                stats,
+            };
+        }
+        candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
+        let mut counts = HashMap::<Bucket, usize>::new();
+        for x in &mut candidates {
+            let n = counts.entry(x.sim.bucket()).or_default();
+            x.score -= *n as f64 * 3.;
+            *n += 1;
+        }
+        candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
+        stats.discarded += candidates.len().saturating_sub(width);
+        frontier = candidates
+            .into_iter()
+            .take(width)
+            .map(|x| (x.sim, x.path))
+            .collect();
+    }
+    stats.limited = true;
+    Plan {
+        found: winner.is_some(),
+        path: winner.unwrap_or(best),
+        stats,
+    }
+}
+
+fn replay<'a>(
+    c: &'a Config,
+    seed: u64,
+    path: &[Move],
+    record: bool,
+    trace: bool,
+) -> (Sim<'a>, usize) {
+    let mut s = Sim::new(c, seed, record, trace);
+    s.snapshot();
+    let mut used = 0;
+    for &m in path {
+        if !s.legal().contains(&m) {
+            break;
+        }
+        s.step(m);
+        s.settle();
+        used += 1;
+        s.snapshot()
+    }
+    (s, used)
+}
+fn verify(c: &Config, path: &[Move], first: usize, count: usize) -> Value {
+    let mut wins = vec![];
+    let mut opening = [0usize; 4];
+    let mut first_wins = [0usize; 4];
+    for seed in first..first + count {
+        let (s, _) = replay(c, seed as u64, path, false, false);
+        if let Some(&i) = s.hit_seq.first() {
+            opening[i] += 1;
+            if s.won() {
+                first_wins[i] += 1
+            }
+        }
+        if s.won() {
+            wins.push(seed)
+        }
+    }
+    json!({"first":first,"count":count,"wins":wins,"clears":wins.len(),
+        "openings":opening,"by_opening":first_wins})
+}
+fn parse_path(req: &Value) -> Result<Vec<Move>, String> {
+    let seq = req["path"]
+        .as_array()
+        .ok_or("Supply a path of legal inputs")?;
+    if seq.len() > 1024 {
+        return Err("Maximum replay length is 1024 inputs".into());
+    }
+    seq.iter().map(Move::parse).collect()
+}
+
+pub fn dispatch(req: &Value) -> Result<Value, String> {
+    if !matches!(req.get("team"), None | Some(Value::String(_)))
+        || req["team"].as_str().unwrap_or("evanescia") != "evanescia"
+    {
+        return Err("Unknown King Pom-Pom preset".into());
+    }
+    let c = Config::new(req)?;
+    let op = req["op"].as_str().unwrap_or("search");
+    let seed = number(req, "seed", 1, 0, i32::MAX as usize)?;
+    let first = number(req, "first", 1001, 0, i32::MAX as usize)?;
+    let count = number(req, "verify", 0, usize::from(op == "verify"), 10000)?;
+    let trace = read(req, "trace", false)?;
+    let Plan { path, found, stats } = match op {
+        "verify" => return Ok(json!({"verification":verify(&c,&parse_path(req)?,first,count)})),
+        "search" => {
+            let width = number(req, "width", 48, 1, 256)?;
+            let depth = number(req, "depth", if c.max_av == 0. { 48 } else { 96 }, 1, 256)?;
+            plan(&c, seed as u64, width, depth)
+        }
+        "replay" => Plan {
+            path: parse_path(req)?,
+            found: false,
+            stats: Stats::default(),
+        },
+        _ => return Err("Select search, replay or verify".into()),
+    };
+    let (mut s, used) = replay(&c, seed as u64, &path, true, trace);
+    if found && (!s.won() || used != path.len()) {
+        return Err("Candidate failed its independent replay".into());
+    }
+    let (status, reason) = if s.won() {
+        ("clear", format!("Both phases cleared in {:.3} AV", s.av))
+    } else if op == "replay" {
+        (
+            "stopped",
+            if s.wiped {
+                "A party member fell".into()
+            } else if s.done {
+                "AV limit reached".into()
+            } else if used == path.len() {
+                "Path ended before the boss fell".into()
+            } else {
+                format!("Decision {} unavailable", used + 1)
+            },
+        )
+    } else if stats.discarded > 0 || stats.limited {
+        (
+            "incomplete",
+            "Search limit reached. Other choices or seeds may clear.".into(),
+        )
+    } else {
+        (
+            "none",
+            "No modeled clear on this seed and AV budget.".into(),
+        )
+    };
+    let r = s.rec.take().unwrap();
+    let mut out = json!({"status":status,"reason":reason,"seed":seed,"av":s.av,"phase":s.phase,
+        "path":path.iter().map(|m|m.value()).collect::<Vec<_>>(),"used":used,
+        "expanded":stats.expanded,"waits":stats.waits,"discarded":stats.discarded,"layers":stats.layers,
+        "events":r.events,"targets":s.hit_seq,"damage":s.damage,"hp":s.hp,
+        "notes":["Encounter timing and damage use the current community model. A successful replay is a prediction."],
+        "verification":verify(&c,&path,first,if s.won(){count}else{0})});
+    if trace {
+        out["states"] = json!(r.states);
+        out["packets"] = json!(r.packets)
+    }
+    Ok(out)
+}

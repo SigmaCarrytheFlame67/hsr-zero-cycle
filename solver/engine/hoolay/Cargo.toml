@@ -1,0 +1,15 @@
+[package]
+name = "hsr_hoolay"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+hsr_common = { path = "../common" }
+serde = { package = "serde_core", version = "1" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[[example]]
+name = "wasm"
+crate-type = ["cdylib"]

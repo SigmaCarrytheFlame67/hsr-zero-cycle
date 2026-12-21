@@ -33,7 +33,7 @@ jobs:
       - run: python solver/test_clone.py
 
   browser:
-    name: Build and test the browser solver
+    name: Rust, Wasm and browser replay checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -46,7 +46,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+      - name: Check the Rust workspace and frozen inputs
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo test --workspace --locked --release --manifest-path solver/engine/Cargo.toml
+          python -B tools/engine_data.py --check
+          python -B tools/relics_data.py --check
+          python -B tools/teams_data.py --check
       - run: python -B browser/build.py
+      - name: Verify the shipped WebAssembly
+        run: |
+          node browser/check-beta.cjs
+          python -B tools/engine_parity.py --wasm browser/dist/engine.wasm --trials 50
+          python -B tools/relics_parity.py --wasm browser/dist/engine.wasm --pipeline
+          python -B tools/hoolay_parity.py --wasm browser/dist/engine.wasm
+          cargo build --manifest-path solver/engine/teams/Cargo.toml --locked --release --target wasm32-unknown-unknown --example teams_wasm --features parity
+          python -B tools/teams_parity.py --runner wasm --varied --count 20
       - run: node browser/check.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

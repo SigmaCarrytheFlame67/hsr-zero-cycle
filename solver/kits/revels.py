@@ -73,6 +73,10 @@ class RevelsEngine:
         speeds = sorted((self.spd[i] for i in self.elation_slots), reverse=True)
         self.aha_spd = self._aeon_base_spd() + sum(
             w * speed for w, speed in zip((.20, .10, .05, .025), speeds))
+        # Waveflair's flat bonus lasts through a team SPD recalculation.
+        # Dropping it here and subtracting it again on Instant end could
+        # turn the clock negative. The first refresh precedes kit setup.
+        self.aha_spd += sum(getattr(kit, "aha_bonus", 0.) for kit in getattr(self, "kits", ()))
 
     def _set_zone(self, turns):
         self.zone = int(turns)

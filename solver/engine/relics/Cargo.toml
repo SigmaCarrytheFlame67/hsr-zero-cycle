@@ -1,0 +1,19 @@
+[package]
+name = "hsr_relics"
+version = "0.1.0"
+edition = "2021"
+publish = false
+autoexamples = false
+
+[dependencies]
+serde_core = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[[example]]
+name = "relics_wasm"
+path = "examples/wasm.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "relics_cli"
+path = "examples/cli.rs"

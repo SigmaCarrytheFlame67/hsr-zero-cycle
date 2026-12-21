@@ -1,0 +1,228 @@
+"use strict";
+
+function resultView(){
+  const r=viewing||last.result;
+  const as=last.job.stage==="pompom";
+  return {r, as, setup:last.job, won:r.status==="clear", v:last.result.verification,
+    inputs:r.events.filter(e=>e.input), wave:as?"Phase":"Wave", name:stages[last.job.stage].name};
+}
+function resultsBanner() {
+  const {r,as,won,v,inputs,name,setup}=resultView();
+  const stats=last.stats;
+  const checked=!!v?.count;
+  const estimate=checked?pct(v.clears/v.count):"—";
+  const status=won?"Simulated clear":r.status==="none"?"No clear in range":viewing?"Replay stopped":"Search incomplete";
+  const result=won?(as?`${fmt(r.av,3)} <small>AV used</small>`:"0 <small>cycles</small>"):("— <small>"+(as?"AV":"cycles")+"</small>");
+  const avs=as?(won?fmt(2000-r.av,3)+" AV remaining":"Limit · "+fmt(setup.max_av,3)+" AV"):
+    (r.waves||[]).map((av,i)=>`W${i+1} · ${fmt(av,3)}`).join(" / ")+" AV";
+  const target=r.targets?.[0];
+  const onTeam=setup.units.map(u=>shortName(nameOf(u)));
+  const opening=target===undefined||!onTeam[target]?"":`<span>First hit <strong>${escapeText(onTeam[target])}</strong></span>`;
+  const buff=as?db.buffs.find(b=>b.id===setup.buff)?.name.split(" (")[0]:null;
+  let detail="";
+  if(!won){
+    const hp=r.enemy_hp??r.hp;
+    detail=`<div class="notice">${escapeText(r.reason)}
+    ${hp>0?`<br>${as?"Phase "+r.phase:"Wave "+r.waves?.length} · ${fmt(hp,0)} HP remaining${r.barrier>0?" + "+fmt(r.barrier,0)+" barrier":""}.`:""}
+    ${!viewing&&r.status!=="none"?"Try more seeds, a wider beam or a different build.":""}</div>`;
+  }
+  return `<div class="panel outcome ${won?"success":"warning"}">
+    <div class="head">
+      <h1>${escapeText(name)}<span class="stage-kind">${as?" IV":" · "+stages[setup.stage].label.split(" · ")[0]}</span></h1>
+      <div class="status-chip">${won?icon("check"):icon("clock")}${status}</div>
+    </div>
+    <div class="metrics">
+      <div><strong>${result}</strong><span class="av-values">${avs}</span></div>
+      <div><strong>${estimate}</strong><span>${checked?`${fmt(v.clears)} / ${fmt(v.count)} ${setup.forced?.length?"pinned":"fresh"} trials`:"No winning plan to test"}</span></div>
+      <div><strong>${fmt(inputs.length)}</strong><span>Player inputs</span></div>
+    </div>
+    <div class="run-meta">
+      <span>Seed <strong>${r.seed}</strong></span>${opening}
+      ${buff?`<span>${escapeText(buff)}</span>`:""}
+      <span>${fmt(stats.expanded)} actions explored</span>
+      <span>${fmt(stats.elapsed,0)} ms</span>
+    </div>
+    ${detail}
+  </div>`;
+}
+
+function diagnostics(){
+  const {setup,v,as,won,r}=resultView();
+  const stats=last.stats, tested=!!v?.count;
+  const names=setup.units.map(u=>shortName(nameOf(u)));
+  const disabled=dirty?' disabled':'';
+  const pins=tested&&as&&v.openings?.some(Number)?`<h4>First enemy hit</h4>
+    <div class="rolls">${v.openings.map((n,i)=>{
+      const success=v.by_opening[i];
+      const rate=n?success/n:0;
+      return `<div><span>${escapeText(names[i])}</span><meter min="0" max="1" value="${rate}" aria-label="${escapeText(names[i])} conditional clear rate"></meter>
+        <b>${success} / ${n}</b><span>${n?pct(rate):"—"}</span></div>`;
+    }).join("")}</div>
+    <p class="hint">Rows group the trials by who took the hit. Pinning a target repeats the sample with only that draw overridden.</p>
+    <div class="inline"><select id="pin" aria-label="First-hit test">${list({"":"Natural RNG",...Object.fromEntries(names.map((n,i)=>[i,n]))},setup.forced[0]??r.targets?.[0]??"")}</select>
+      <button class="secondary" id="test-pin" type="button"${disabled}>Test hit</button></div>
+    <p class="hint" id="pin-stats" aria-live="polite"></p>`:"";
+  const sample=tested?`<p>Same inputs on seeds <b>${v.first}–${v.first+v.count-1}</b>.
+    ${v.clears?"Exact replays stop if the next input is unavailable.":"No fresh win in this sample. A rare planning clear can still be valid."}</p>
+    ${v.clears?`<div class="sample-seeds">Replay a win ${v.wins.slice(0,6).map(seed=>`<button type="button" class="seed" data-seed="${seed}"${disabled}>${seed}</button>`).join("")}</div>`:""}`:"";
+  return `<details id="rng" class="panel inspect">
+    <summary>${icon("bars")}<b>RNG &amp; replay</b>
+      <span>${tested?fmt(v.clears)+" fresh clear"+(v.clears===1?"":"s"):fmt(stats.checked)+" searches"}</span>
+      ${icon("chevron")}</summary>
+    <div class="inner">
+      <p>Planned from scratch on ${fmt(stats.checked)} ${stats.checked===1?"attempt":"attempts"} starting at seed ${stats.first}. ${stats.tuning?`Winning candidates were ranked on a separate ${stats.tuning}-seed sample.`:""}
+      ${stats.goal==="fast"?"The lowest AV found is shown. A faster route may exist.":""}</p>
+      ${sample}
+      <form id="replay-form" class="inline"><input id="replay-seed" required aria-label="Replay seed" type="number" min="0" max="2147483647" step="1" value="${r.seed}">
+        <button class="secondary"${disabled}>Replay seed</button></form>
+      ${pins}
+      <p class="hint">${tested?"Rates describe this modeled path and sample. ":""}Timings, targeting and damage may differ in game.</p>
+    </div></details>`;
+}
+
+function fightNotes() {
+  const {as,setup,r}=resultView();
+  const tech=as?setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", "):"";
+  const opening=as?
+    `<p><b>Initiate with ${escapeText(shortName(nameOf(setup.units[setup.tech_starter])))}.</b> Techniques · ${escapeText(tech||"None")}.</p>`:
+    `<p>Floor 12 · Rotation ${stages[setup.stage].rotation}. Each wave starts with 150 AV. ${escapeText(r.encounter?.turbulence||"")}</p>`;
+  return `<details class="panel inspect"><summary>${icon("target")}<b>Setup &amp; model notes</b>${icon("chevron")}</summary>
+  <div class="inner">${opening}
+  <p>${setup.units.map(u=>escapeText(shortName(nameOf(u)))+" E"+u.eidolon+"S"+u.superimposition).join(" · ")}</p>
+  ${(r.notes||[]).map(n=>`<p>${escapeText(n)}</p>`).join("")}
+  <p>${as?"Fixed SPD refers to the displayed panel. Buffs and action advances change the actual turn order.":"Each side is tested independently. A complete floor needs two non-overlapping teams."}</p>
+  <a href="https://github.com/SigmaCarrytheFlame67/hsr-zero-cycle/blob/main/docs/HELP_WANTED.md" target="_blank" rel="noopener">Report a mismatch ${icon("up-right")}</a></div>
+  </details>`;
+}
+
+function timing(e) {
+  return e.cue||e.timing||"";
+}
+function detailFor(e,units) {
+  const resources=[
+    ["SP",e.sp],["Punchline",e.pl??e.punchline],["Wishpower",e.wish],["Fox",e.fox],["Party Trick",e.party],
+    ["Overflow",e.overflow],["Pommy",e.pommy],["MMR",e.mmr],["Mem",e.mem],["Assist",e.assist],
+    ["Damage",e.damage||undefined],["Enemy HP",e.enemy_hp??e.hp],["Toughness",e.tough??e.toughness],
+    ["Barrier",e.barrier||undefined],["Antibac",e.stacks],
+  ].filter(([,v])=>typeof v==="number");
+  const numbers=resources.map(([k,v])=>`<span>${k} <b>${fmt(v,2)}</b></span>`).join("");
+  const ult=e.ultimate;
+  const tags=[];
+  if(ult)tags.push(`Evanescia · ${fmt(ult.held,2)} CB held · ${ult.effective} effective · ${ult.boost}× · ${ult.bounces} bounces`);
+  if(e.refund)tags.push(`Overflow refund +${fmt(e.refund,2)} Energy`);
+  if(e.break)tags.push("Weakness Break");
+  if(e.boost)tags.push("Party Trick ready");
+  return `<div class="step-info">
+    <div class="numbers">${numbers}</div>
+    ${Array.isArray(e.energy)?`<div class="energies">${units.map((u,i)=>{
+      const resource=u.char_id==="1511"&&e.wish!==undefined?e.wish+" Wish":fmt(e.energy[i],2)+" Energy";
+      return `<div><small>${escapeText(shortName(nameOf(u)))}</small><b>${resource}</b>${e.cb?`<small>${fmt(e.cb[i],2)} CB</small>`:""}</div>`;
+    }).join("")}</div>`:""}
+    ${tags.map(t=>`<p>${escapeText(t)}</p>`).join("")}
+  </div>`;
+}
+function findUnit(actor,units){
+  return units.find(u=>shortName(nameOf(u))===shortName(actor)||
+    (u.char_id==="8008"&&actor.includes("Trailblazer"))||(u.char_id==="1511"&&actor==="Aeon Aha"));
+}
+function stepsHtml() {
+  const {r,setup,wave,won}=resultView();
+  const units=setup.units;
+  let n=0, phase=0, html="",held=0;
+  for (let idx=0; idx<r.events.length;idx++){
+    const e=r.events[idx];
+    if(!e.input&&e.action==="Pass")held++;
+    if(!allEvents&&!e.input)continue;
+    const actor=shortName(e.actor||"Stage");
+    if(e.input)n++;
+    if(e.wave!==phase){
+      phase=e.wave;
+      html+=`<div class="phase">${wave} ${phase}</div>`;
+    }
+    const unit=findUnit(e.actor||"",units);
+    const title=`<span class="cmd"><strong>${escapeText(actor)}</strong>
+        <span>${escapeText(e.action)}</span>${e.target?`<span class="target-name"> → ${escapeText(shortName(e.target))}</span>`:""}</span>`;
+    const cue=timing(e);
+    const description=[held&&e.input&&(!allEvents)?"Hold "+held+" prompt"+(held>1?"s":""):"",cue].filter(Boolean).join(" · ");
+    if(e.input)held=0;
+    html+=`<details class="step ${e.input?"":"auto"}" data-event="${idx}"><summary>
+      <span class="ordinal">${e.input?String(n).padStart(2,"0"):"·"}</span>
+      ${unit?portrait(unit):`<span class="other">${icon("bolt")}</span>`}
+      <span class="step-text">${title}${description?`<span class="cue">${escapeText(description)}</span>`:""}</span>
+      <span class="time">${fmt(e.av,3)} AV</span>${icon("chevron")}</summary></details>`;
+  }
+  if(!html)html='<p class="empty">No player input is available in this window. Switch to All events to inspect the opening.</p>';
+  if(won)html+=`<div class="finish">${icon("check")} Both ${wave.toLowerCase()}s cleared</div>`;
+  return html;
+}
+function renderSteps(){
+  $("timeline").innerHTML=stepsHtml();
+  for (const b of document.querySelectorAll("[data-display]")) b.setAttribute("aria-pressed",String((b.dataset.display==="all")===allEvents));
+}
+function copySteps(){
+  const {r,as,setup,wave,won,name}=resultView();
+  const text=[`HSR 4.7 · ${name} · seed ${r.seed} · ${won?(as?fmt(r.av,3)+" AV":"0 cycles"):"partial replay"}`,
+    setup.units.map(u=>`${shortName(nameOf(u))} E${u.eidolon}S${u.superimposition} (${fmt(u.spd,3)})`).join(" / ")];
+  if(as){
+    text.push(`${setup.buff} · initiate with ${nameOf(setup.units[setup.tech_starter])} · techniques ${setup.units.filter((u,i)=>setup.use_tech[i]).map(u=>shortName(nameOf(u))).join(", ")||"none"}`);
+    if(r.targets?.length)text.push(`First hit → ${nameOf(setup.units[r.targets[0]])}`);
+  }
+  let phase=0,n=0,held=0;
+  for(const e of r.events){
+    if(!e.input&&e.action==="Pass")held++;
+    if(!e.input&&!allEvents)continue;
+    if(phase!==e.wave){phase=e.wave;text.push("",wave+" "+phase)}
+    const desc=[held&&e.input&&!allEvents?"hold "+held:"",timing(e)].filter(Boolean).join(", ");
+    if(e.input)held=0;
+    text.push(`${e.input?++n+".":"·"} [${fmt(e.av,3)} AV] ${e.actor} ${e.action}${e.target?" → "+e.target:""}${desc?" ("+desc+")":""}`);
+  }
+  copyText(text.join("\n"),"Rotation copied");
+}
+
+function renderResults(){
+  const {inputs,won,r}=resultView();
+  const inspecting=$("rng")?.open;
+  const oldScroll=window.scrollY;
+  $("output").innerHTML=`
+    ${viewing?`<div class="replay-banner">Replaying seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
+    ${resultsBanner()}
+    ${generatedResults()}
+    ${diagnostics()}
+    <div class="panel rotation">
+      <div class="head"><h2>${won?"Rotation":"Partial rotation"}</h2>
+        <div class="tools">
+          <button type="button" class="quiet" id="copy-steps" title="Copy the visible rotation">${icon("copy")}Copy</button>
+          <button type="button" class="quiet" id="share" title="Copy a link to reproduce this search">${icon("chain")}Share</button>
+          <button type="button" class="icon-button" id="download" aria-label="Download result JSON" title="Download result JSON">${icon("down")}</button>
+        </div>
+      </div>
+      <div class="filters"><div role="group" aria-label="Show events" class="segments">
+        <button data-display="inputs">Inputs · ${inputs.length}</button>
+        <button data-display="all">All events · ${r.events.length}</button>
+      </div><small>Expand for stats</small></div>
+      <div id="timeline"></div>
+    </div>
+    ${fightNotes()}`;
+  renderSteps();
+  $("jump").hidden=false;
+  $("jump").textContent=won?("View clear ↓"):"View attempt ↓";
+  $("rng").open=!!inspecting;
+  $("replay-form").onsubmit=e=>{e.preventDefault();replay(Number($("replay-seed").value))};
+  if($("test-pin"))$("test-pin").onclick=()=>testPin($("pin").value===""?null:Number($("pin").value));
+  $("copy-steps").onclick=copySteps;
+  $("share").onclick=share;
+  $("download").onclick=download;
+  $("timeline").addEventListener("toggle",event=>{
+    const el=event.target;
+    if(el.open&&el.dataset.event&&!el.querySelector(".step-info")){
+      el.insertAdjacentHTML("beforeend",detailFor(r.events[Number(el.dataset.event)],last.job.units));
+    }
+  },true);
+  if(viewing===null&&oldScroll===0)window.scrollTo(0,0);
+}
+$("output").addEventListener("click",e=>{
+  const button=e.target.closest("button");
+  if(!button)return;
+  if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
+  if(button.dataset.seed)replay(Number(button.dataset.seed));
+});
