@@ -80,6 +80,15 @@ An Evanescia example illustrates why nearby speeds deserve a second look. Start 
 
 Choosing the slightly slower point frees two useful rolls. With seed 21, width 48 and the Banana buff, the second team found a 0 AV route from scratch against King Pom-Pom. Replaying that route on seeds 1001–2000 succeeded 11 times. The first build ran out of search budget. This is one simulated example, and its result can change as combat mechanics are refined.
 
+## Relics that depend on combat
+
+The six-piece panel includes always-on properties. Conditional effects run during the search and replay, so a fixed panel must exclude those bonuses. Changing a fixed panel's set keeps its other numbers unchanged. Use **Build relics** to recalculate them.
+
+* [Punklorde Stage Zero](https://www.prydwen.gg/star-rail/relic-sets/punklorde-stage-zero) adds 8% Elation. The wearer gains 20% CRIT DMG at 40% Elation and a total of 32% at 80%. Each search branch remembers the highest tier per wearer, including after a buff expires. A lower tier can push Evanescia over the second threshold through her talent. The model checks entry, hits and action boundaries. An effect that starts and ends entirely between those checks may need another listener. [Equip41 activation flags](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Equip/Equip41.json#L700-L1144)
+* [God's Moment of Joy](https://amphoreus.info/en/relic-set/329) checks at least 40% Elation for 40% action advance at battle entry. Later increases cannot grant it. The 6% SPD belongs to the equipment panel. [Equip47 entry check](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Equip/Equip47.json#L415-L494)
+* Lushaka buffs the leader by 12% of that character's base ATK per other wearer. Penacony gives 10% DMG to other allies of the wearer's element. [Relic ability data](https://github.com/DimbreathBot/TurnBasedGameData/blob/957e082a26122ad5a9f41d7b7746a363c7fcef25/Config/ConfigAbility/Equip/RelicAbility.json)
+* The [custom party table](../solver/engine/party/README.md) documents the supported conditional cavern and planar bonuses. The featured teams have separate combat models.
+
 ## Verify or update the planner
 
 Run from the repository root with Python 3.12, Node and Rust.

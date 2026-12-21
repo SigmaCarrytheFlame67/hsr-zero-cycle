@@ -56,6 +56,36 @@ class Revels(unittest.TestCase):
         s._elation_cones(0)
         self.assertTrue(s.diviner)
 
+    def test_punklorde_remembers_peak_per_branch(self):
+        s = battle(panels={1: {"planar_id": "325", "spd": 80}})
+        self.assertAlmostEqual(s.elation_stat(1), .38)
+        self.assertEqual(s.punk_cd[1], 0.)
+        # An Elation increase can unlock the first tier before a critical hit.
+        s.dream_turns[1] = 1
+        s._observe_planars()
+        self.assertEqual(s.punk_cd[1], .20)
+        later = s.clone()
+        later.spd[1] = 180.
+        later._observe_planars()
+        self.assertEqual(later.punk_cd[1], .32)
+        self.assertEqual(s.punk_cd[1], .20)
+        later.spd[1] = 80.
+        later.dream_turns[1] = 0
+        later._observe_planars()
+        self.assertLess(later.elation_stat(1), .40)
+        self.assertEqual(later.punk_cd[1], .32)
+
+    def test_joy_checks_actual_entry_elation_once(self):
+        slow = battle(panels={1: {"planar_id": "329", "spd": 80}})
+        fast = battle(panels={1: {"planar_id": "329", "spd": 130}})
+        self.assertEqual(slow.gauge[1], 10000.)
+        self.assertEqual(fast.gauge[1], 6000.)
+        slow.spd[1] = 180.
+        slow.init_battle()
+        fast.init_battle()
+        self.assertEqual(slow.gauge[1], 10000.)
+        self.assertEqual(fast.gauge[1], 6000.)
+
     def test_ascension_and_ranks(self):
         self.assertEqual(coefficients("1505", 2).ult[:3], (1.6, 5, 1.2))
         self.assertEqual(coefficients("1505", 3).ult[:3], (1.76, 5, 1.296))

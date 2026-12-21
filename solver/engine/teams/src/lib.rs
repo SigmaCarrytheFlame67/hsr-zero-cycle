@@ -129,6 +129,7 @@ struct State {
     halted: bool,
     timed_out: bool,
     spd: [f64; 4],
+    punk: hsr_common::planars::Punklorde,
     gauge: [f64; 4],
     zero_tick: u32,
     zero_at: [u32; 4],
@@ -189,8 +190,7 @@ impl State {
         });
         let gauge = std::array::from_fn(|i| {
             let a = &actors[i];
-            let advance = (a.planar == 308 && spd[i] >= 120.)
-                || (a.planar == 329 && (sw || wave && matches!(i, WAVE | AHA)));
+            let advance = a.planar == 308 && spd[i] >= 120.;
             let mut g = if advance { 6000_f64 } else { 10000. };
             if wave && i == ROBIN {
                 if cfg.tech[ROBIN] {
@@ -204,6 +204,9 @@ impl State {
             g.max(0.)
         });
         let mut s = Self {
+            punk: hsr_common::planars::Punklorde::new(std::array::from_fn(|i| {
+                actors[i].planar == 325
+            })),
             rng: PyRng::new(seed),
             av: 0.,
             phase: 1,
@@ -277,6 +280,15 @@ impl State {
             s.summer_entry();
         }
         s.refresh();
+        s.observe_planars();
+        for i in 0..4 {
+            if s.u(i).planar == 329 {
+                let advance = hsr_common::planars::joy_advance(s.equipment_elation(i));
+                if advance > 0. {
+                    s.adv(i, advance);
+                }
+            }
+        }
         if sw {
             if s.cfg.tech[YG] {
                 s.q.enqueue(Act::new("yg_tech", YG, -1))
@@ -320,6 +332,25 @@ impl State {
     }
     fn is_nova(&self) -> bool {
         self.cfg.team == Team::Nova
+    }
+    fn observe_planars(&mut self) {
+        let mut pending = self.punk.pending();
+        while pending != 0 {
+            let i = pending.trailing_zeros() as usize;
+            pending &= pending - 1;
+            if self.punk.observe(i, self.equipment_elation(i)) {
+                self.punk.observe(i, self.equipment_elation(i));
+            }
+        }
+    }
+
+    fn equipment_elation(&self, i: usize) -> f64 {
+        if self.is_nova() {
+            // No Elation conversion or matching stage grants in the March party.
+            self.u(i).elation + if self.u(i).planar == 325 { 0.08 } else { 0. }
+        } else {
+            self.elation(i)
+        }
     }
     fn u(&self, i: usize) -> &Unit {
         &self.cfg.actors[i]

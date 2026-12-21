@@ -112,9 +112,7 @@ impl State {
                 0.
             };
         }
-        if u.planar == 325 {
-            cd += 0.32;
-        }
+        cd += self.punk.crit_damage(i);
         if self.sw() {
             if i == SW {
                 (cr, cd) = self.sw_crit(cr, cd);
@@ -135,6 +133,7 @@ impl State {
         value
     }
     pub(super) fn hit(&mut self, i: usize, t: usize, h: Hit) -> f64 {
+        self.observe_planars();
         let su = h.owner.unwrap_or(i);
         let elem = h.elem.unwrap_or_else(|| self.u(i).elem);
         let is_true = h.flat_true.is_some();

@@ -216,6 +216,7 @@ impl Sim<'_> {
     // started extra turn owns its input before an ability can preempt it.
     pub(super) fn settle(&mut self) {
         while !self.done && !self.cleared && !self.wiped {
+            self.observe_planars();
             if self.extra {
                 return;
             }

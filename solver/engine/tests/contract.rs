@@ -45,6 +45,22 @@ fn opening_energy_and_small_percentage_inputs() {
 }
 
 #[test]
+fn march_squad_cannot_activate_elation_thresholds_from_its_path() {
+    let simulate = |planar: &str| {
+        run(json!({"op":"search","stage":"pompom","team":"nova","seed":1,
+            "width":10,"max_av":300,"buff":"empire",
+            "units":[{"planar_id":planar},{},{"planar_id":planar},{}]}))
+    };
+    let baseline = simulate("mixed");
+    assert!(!baseline["events"].as_array().unwrap().is_empty());
+    for set in ["325", "329"] {
+        let actual = simulate(set);
+        assert_eq!(actual["events"], baseline["events"]);
+        assert_eq!(actual["path"], baseline["path"]);
+    }
+}
+
+#[test]
 fn no_auto_completed_or_illegal_replays() {
     for path in [
         json!([]),

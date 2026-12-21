@@ -102,9 +102,7 @@ impl Sim<'_> {
                 0.
             }
         }
-        if u.planar == 325 {
-            cd += 0.32
-        }
+        cd += self.punk.crit_damage(i);
         match i {
             Y => {
                 cd += 0.60;
@@ -205,6 +203,7 @@ impl Sim<'_> {
         self.rng.choice(pool)
     }
     pub(super) fn hit(&mut self, attacker: usize, t: usize, h: Hit) {
+        self.observe_planars();
         let i = if h.borrow != NONE { h.borrow } else { attacker };
         let u = self.unit(i);
         let element = ELEMENT[attacker];

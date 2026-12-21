@@ -249,6 +249,7 @@ struct Sim<'a> {
     energy: [f64; 4],
     health: [f64; 4],
     bliss: [bool; 4],
+    punk: hsr_common::planars::Punklorde,
     gauge: [f64; 4],
     zero_at: [u32; 4],
     zero_tick: u32,
@@ -317,6 +318,7 @@ impl<'a> Sim<'a> {
         };
         let mut s = Self {
             c,
+            punk: hsr_common::planars::Punklorde::new(std::array::from_fn(|i| u[i].planar == 325)),
             rng: PyRng::new(seed),
             rec: record.then(|| {
                 Box::new(Recorder {
@@ -357,7 +359,7 @@ impl<'a> Sim<'a> {
             health: u.map(|x| x.hp),
             bliss: [false; 4],
             gauge: u.map(|x| {
-                if x.planar == 329 || x.planar == 308 && x.panel_spd + c.king(12.) >= 120. {
+                if x.planar == 308 && x.panel_spd + c.king(12.) >= 120. {
                     6000.
                 } else {
                     10000.
@@ -431,10 +433,30 @@ impl<'a> Sim<'a> {
         if s.moc.is_some() {
             s.start_board()
         }
+        s.observe_planars();
+        for i in 0..4 {
+            if s.unit(i).planar == 329 {
+                let advance = hsr_common::planars::joy_advance(s.elation(i));
+                if advance > 0. {
+                    s.advance(i, advance);
+                }
+            }
+        }
         s.enter();
         s.settle();
         s
     }
+    fn observe_planars(&mut self) {
+        let mut pending = self.punk.pending();
+        while pending != 0 {
+            let i = pending.trailing_zeros() as usize;
+            pending &= pending - 1;
+            if self.punk.observe(i, self.elation(i)) {
+                self.punk.observe(i, self.elation(i));
+            }
+        }
+    }
+
     fn unit(&self, i: usize) -> Unit {
         self.c.u[i]
     }

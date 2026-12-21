@@ -329,8 +329,6 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             g = 10000.0
             if u.planar_name == "Sprightly Vonwacq" and self.spd[i] >= 120.0:
                 g -= 4000.0
-            if u.planar_name == "God's Moment of Joy" and (u.path == "Elation" or u.trace_elation + u.cone_elation >= 0.40):
-                g -= 4000.0
             if i == self.robin_slot and self.use_tech[i]:
                 g -= 2000.0  # Technique: 20% AA
             if u.cone_name == "Rise and Sing":
@@ -392,6 +390,11 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         # Buffs / debuffs
         self.zone = 0  # Yao Guang Technique creates the Zone on execution
         self.diviner = False
+        # Immutable per-branch snapshots. Resolving an action on a child must
+        # never unlock the parent's or a sibling's Punklorde threshold.
+        self.punk_cd = (0., 0., 0., 0.)
+        self.punk_pending = tuple(i for i, u in enumerate(units)
+                                  if u.planar_id == "325" and self.n_elation)
         self.converging = False
         self.dream_cd_turns = [0] * 8  # four characters, then their memosprites
         self.dream_turns = [0, 0, 0, 0]
@@ -570,6 +573,10 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         for k in self.listeners:
             k.entry(self)
         self.refresh_stats()
+        self._observe_planars()
+        for i, u in enumerate(self.units):
+            if u.planar_id == "329" and self.elation_stat(i) + 1e-9 >= .40:
+                self._adv_gauge(i, 4000.)
         # Entry requests are made in lineup order. The initial Fox is an
         # ability, so it gets the next boundary before either extra action.
         self.p1_opening_pending = True
@@ -837,6 +844,20 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         return ((self.sw_slot >= 0 and self.units[self.sw_slot].eidolon >= 6)
                 or super().has_weakness(target, elem))
 
+    def _observe_planars(self):
+        # Equip41 MRelic_325_Main uses a per-wearer high-water mark. CD can
+        # itself raise Evanescia's Elation, so recheck after the lower tier.
+        for i in self.punk_pending:
+            for _ in range(2):
+                elation = self.elation_stat(i) + 1e-9
+                cd = .32 if elation >= .8 else (.20 if elation >= .4 else 0.)
+                if cd <= self.punk_cd[i]:
+                    break
+                self.punk_cd = self.punk_cd[:i] + (cd,) + self.punk_cd[i+1:]
+                if cd == .32:
+                    self.punk_pending = tuple(j for j in self.punk_pending if j != i)
+                    break
+
     def elation_stat(self, i: int) -> float:
         u = self.units[i]
         magic = 0.0
@@ -888,8 +909,7 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
             cd += self.kits[self.sp_slot].team_cd(self)
         if self.converging and any(x.planar_name == "City of Converging Stars" for x in self.units):
             cd += 0.12
-        if self.n_elation and u.planar_name == "Punklorde Stage Zero":
-            cd += 0.32
+        cd += self.punk_cd[i]
         if u.cavern_name == "Diviner of Distant Reach":
             cr += 0.18 if u.panel_spd >= 160.0 else (0.10 if u.panel_spd >= 120.0 else 0.0)
         if i == self.sw_slot:
@@ -935,6 +955,8 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         tag: str | None = None, stat: str | None = None, mods: dict | None = None,
         flat: float = 0., can_crit: bool = True,
     ) -> float:
+        if self.punk_pending:
+            self._observe_planars()
         su = unit if stat_unit is None else stat_unit
         u = self.units[su]
         el = self.units[unit].element if elem is None else elem
@@ -1675,6 +1697,8 @@ class UniversalSim(GlobalEngine, RevelsEngine, AeonEngine, SummerEngine, NovaEng
         self.init_battle()
         queue = self.inserts
         while not self.cleared and not self.wiped and self.av < max_av:
+            if self.punk_pending:
+                self._observe_planars()
             if self.summon_input:
                 return
             if self.active_extra:

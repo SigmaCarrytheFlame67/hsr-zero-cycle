@@ -457,6 +457,7 @@ impl State {
     pub(super) fn settle(&mut self) {
         // An explicit watchdog also bounds malformed, non-advancing states.
         for _ in 0..2048 {
+            self.observe_planars();
             if self.done() || self.active.is_some_and(|t| t.extra) {
                 return;
             }
