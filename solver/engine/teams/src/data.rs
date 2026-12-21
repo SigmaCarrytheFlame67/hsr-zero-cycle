@@ -467,8 +467,15 @@ impl Config {
         } else {
             parse(req, "forced", Vec::new())?
         };
-        if forced.iter().flatten().any(|&n| n > 3) || forced.len() > 512 {
-            return Err("Forced hits are ally slots 0–3 or null, up to 512 entries".into());
+        // Slot 4 is a conditional replay probe. Its public index is the same
+        // as the opening histogram. Never inject a summon into the search.
+        let probe_flock =
+            team == Team::Waveflair && matches!(req["op"].as_str(), Some("replay" | "diagnose"));
+        let max_slot = if probe_flock { 4 } else { 3 };
+        if forced.iter().flatten().any(|&n| n > max_slot) || forced.len() > 512 {
+            return Err(format!(
+                "Forced hits are ally slots 0–{max_slot} or null, up to 512 entries"
+            ));
         }
         if stage.is_some() && !forced.is_empty() {
             return Err("Memory of Chaos requires natural enemy targets".into());

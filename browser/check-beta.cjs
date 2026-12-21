@@ -144,6 +144,7 @@ const {setupFor,starterSetup,startingTeams,floorSetups,compatiblePairs,stages,te
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
 require("./check-pace.cjs")(run,db);
 require("./check-branches.cjs")(run,db);
+require("./check-targets.cjs")(run,db,baseline);
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
 assert.equal(hero.result.status,"clear");

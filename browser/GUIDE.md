@@ -20,6 +20,16 @@ Under **RNG & replay**, **Analyze 500 trials** checks the original sample. Each 
 
 The second test only adjusts passes after a command is unavailable. It can wait through an extra legal prompt or drop a missing pass. It never substitutes another skill, Ultimate or target. Both counts include an earlier kill that makes remaining commands unnecessary. This measures one policy on the same rolls. The headline keeps the original exact replay rate. Use more seeds to study rare runs and expect the sample rates to move.
 
+## Change one enemy hit
+
+Open **RNG & replay → Test every hit** on a winning King Pom-Pom search. Each row changes just one incoming single-target attack. Open a row to see each possible target, the original aggro odds, and the first missed input or winning AV. Choose **Miss** or **Win** to replay the change. **Adjusted** shows a second replay if changing only the passes keeps the same buttons and still wins. Choose **Back to plan** to return to that hit. **Share** copies the setup. Download the JSON to save your specific test.
+
+On the default seed 21, only Yao Guang taking the opener preserves the exact clear. Hitting Evanescia adds a prompt before input 3. Hitting Aha or Pearl leaves Yao Guang at 170.886 of 180 Energy at input 4.
+
+Try [Dan Heng PT and Archer](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=party&example=souldragon). In the 299.304 AV run on seed 4, Archer needs the first hit and Dan Heng needs the second. A different second target leaves Dan Heng at 133.150 of 135 Energy. At hit 3, Rin and Dan Heng keep the exact clear. The other two targets work if the player adjusts passes. Either of the last two hits can go to any ally when tested separately.
+
+The simulation consumes the original random draw before changing a target. Later reactions, kills and prompts can change how many rolls occur. The percentage on a row sums the original target chances that worked for this single change. It is specific to that seed and path. Combining these percentages does not give the run’s odds. Use fresh trials to measure how often the whole plan works.
+
 ## Plan by first hit
 
 1. Open [Waveflair on King Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair). Keep **Natural RNG**.

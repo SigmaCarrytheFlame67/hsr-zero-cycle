@@ -94,6 +94,7 @@ function diagnostics(){
       <form id="replay-form" class="inline"><input id="replay-seed" required aria-label="Replay seed" type="number" min="0" max="2147483647" step="1" value="${r.seed}">
         <button class="secondary"${disabled}>Replay seed</button></form>
       ${pins}
+      ${hitControls()}
       ${tested?auditControls():""}
       <p class="hint">${tested?"Rates describe this modeled path and sample. ":""}Timings, targeting and damage may differ in game.</p>
     </div></details>`;
@@ -229,6 +230,7 @@ function copySteps(){
   }
   if(viewing?.policy)text.splice(1,0,"Route "+r.policy.letter+" · "+openingName(r.policy.slot)+" · "+(r.policy.single?"fixed":"first-hit choice"));
   if(r.mismatch)text.push("Stopped at "+mismatchText(r));
+  if(viewing?.change)text.splice(1,0,"Target test · "+changeDescription(viewing.change));
   if(viewing?.adjusted)text.splice(1,0,"Replayed with adjusted passes and the original player inputs.");
   copyText(text.join("\n"),"Rotation copied");
 }
@@ -240,7 +242,7 @@ function renderResults(){
   const comparing=$("compare")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
-    ${viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
+    ${viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.change?escapeText(changeDescription(viewing.change))+" · ":""}${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
     ${floorSummary()}
     ${generatedResults()}
@@ -292,6 +294,8 @@ $("output").addEventListener("click",e=>{
   }
   if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
   if(button.dataset.seed)replay(Number(button.dataset.seed));
+  if(button.hasAttribute("data-hit-test"))testHits();
+  if(button.dataset.hit!==undefined)showTarget(Number(button.dataset.hit),Number(button.dataset.slot),button.hasAttribute("data-passes"));
   if(button.dataset.branches)tryOpenings(Number(button.dataset.branches));
   if(button.dataset.branch!==undefined)showOpening(Number(button.dataset.branch),Number(button.dataset.trial),button.hasAttribute("data-single"));
   if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);

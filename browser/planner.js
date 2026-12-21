@@ -56,6 +56,48 @@ function createPlanner(engine, notify = () => {}) {
     return audit;
   }
 
+  // Rewind to battle entry for each alternative. Preserve the prefix and
+  // ask Rust to consume its ordinary target draw before overriding one slot.
+  // New reactions can change the number of RNG draws later in the fight.
+  function hitTests({job,path,seed=job.seed}){
+    if(job.stage!=="pompom")throw new Error("Target tests require a King Pom-Pom rotation.");
+    integer(seed,"Replay seed",0,2147483647);
+    const base={...job,seed,path,op:"replay",verify:0,trace:false};
+    const original=invoke(base);
+    if(original.status!=="clear")throw new Error("The original rotation must clear on this seed.");
+    const list=r=>r.events.filter(e=>e.targeting);
+    const hits=list(original);
+    if(!hits.length||hits.length!==original.targets?.length||hits.length>512)
+      throw new Error("The replay needs a complete set of single-target events.");
+    const rows=hits.map((e,i)=>{
+      const t=e.targeting;
+      const options=t.chances.map((chance,slot)=>{
+        if(slot===t.slot)return {slot,chance,original:true,clear:true,av:original.av};
+        const forced=Array.from({length:Math.max(job.forced?.length||0,i+1)},(_,k)=>k===i?slot:job.forced?.[k]??null);
+        const changed={...job,forced};
+        const r=invoke({...base,forced});
+        const rolls=list(r),sample=rolls[i]?.targeting;
+        if(!sample?.pinned||sample.slot!==slot||sample.natural!==t.natural||
+           rolls[i].av!==e.av||rolls[i].action!==e.action||rolls[i].actor!==e.actor||
+           rolls.slice(0,i).some((a,k)=>a.targeting.slot!==hits[k].targeting.slot))
+          throw new Error("The target test diverged before the requested change.");
+        const result={slot,chance,clear:r.status==="clear",av:r.av,forced};
+        if(!result.clear){
+          const audit=diagnose({job:changed,path,first:seed,count:1});
+          if(audit.exact.length)throw new Error("Target verification and replay disagree.");
+          result.mismatch=audit.failures[0];
+          result.reason=r.reason||r.status;
+          if(audit.extra.length)result.adjusted=audit.examples[0].path;
+        }
+        return result;
+      });
+      notify({type:"progress",phase:"targets",now:i+1,total:hits.length});
+      const weight=options.filter(x=>x.clear).reduce((sum,x)=>sum+x.chance,0);
+      return {actor:e.actor,action:e.action,av:e.av,slot:t.slot,weight,options};
+    });
+    return {seed,rows};
+  }
+
   function compareMiss(a, b) {
     const wave = x => x.waves?.length || x.phase || 1;
     if (wave(a) !== wave(b)) return wave(b) - wave(a);
@@ -319,6 +361,7 @@ function createPlanner(engine, notify = () => {}) {
       case "compare": return compare(data);
       case "branches": return branches(data);
       case "floor": return floor(data);
+      case "hitTests": return hitTests(data);
       case "diagnose": return diagnose(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, notify);
       case "replay": return inspect(data.job,data.path,data.seed);

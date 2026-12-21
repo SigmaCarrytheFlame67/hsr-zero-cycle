@@ -534,7 +534,11 @@ impl State {
             std::array::from_fn(|i| self.u(i).aggro)
         };
         let flock = self.wave() && self.summer.robin.present;
-        let pin = self.cfg.forced.get(self.hit_index).copied().flatten();
+        let pin = match self.cfg.forced.get(self.hit_index).copied().flatten() {
+            Some(4) if flock => Some(11),
+            Some(4) => None,
+            other => other,
+        };
         let roll = hsr_common::targeting::TargetRoll::draw(&mut self.rng, weights, flock, pin);
         let slot = roll.slot;
         self.hit_index += 1;
