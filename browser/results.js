@@ -6,8 +6,22 @@ function resultView(){
   return {r, as, setup:last.job, won:r.status==="clear", v:last.result.verification,
     inputs:r.events.filter(e=>e.input), wave:as?"Phase":"Wave", name:stages[last.job.stage].name};
 }
+function mismatchText(r){
+  const f=r.mismatch;
+  if(!f)return r.reason;
+  let move;
+  if(r.policy){
+    const group=last.branches.rows[r.policy.row];
+    const id=r.policy.single?last.branches.fixed:group.plan;
+    const parts=last.branches.routes.find(x=>x.id===id)?.inputs[f.next-1];
+    if(parts)move={actor:parts[0],action:parts[1]};
+  }else move=last.result.events.filter(e=>e.input)[f.next-1];
+  const where=f.next==null?"End of plan":(f.pass?"Pass before ":"")+"#"+f.next+(move?" "+shortName(move.actor)+" "+move.action:"");
+  return where+" · "+f.reason+(f.example?" · "+f.example:"");
+}
 function resultsBanner() {
-  const {r,as,won,v,inputs,name,setup}=resultView();
+  const {r,as,won,inputs,name,setup,v:baseline}=resultView();
+  const v=r.policy||baseline;
   const stats=last.stats;
   const checked=!!v?.count;
   const estimate=checked?pct(v.clears/v.count):"—";
@@ -17,12 +31,12 @@ function resultsBanner() {
     (r.waves||[]).map((av,i)=>`W${i+1} · ${fmt(av,3)}`).join(" / ")+" AV";
   const target=r.targets?.[0];
   const onTeam=setup.units.map(u=>shortName(nameOf(u)));
-  const opening=!as||target===undefined||!onTeam[target]?"":`<span>First hit <strong>${escapeText(onTeam[target])}</strong></span>`;
+  const opening=!as||target===undefined?"":`<span>First hit <strong>${escapeText(onTeam[target]||openingName(target===11?4:target))}</strong></span>`;
   const buff=as?db.buffs.find(b=>b.id===setup.buff)?.name.split(" (")[0]:null;
   let detail="";
   if(!won){
     const hp=r.enemy_hp??r.hp;
-    detail=`<div class="notice">${escapeText(r.reason)}
+    detail=`<div class="notice">${escapeText(mismatchText(r))}
     ${hp>0?`<br>${as?"Phase "+r.phase:"Wave "+r.waves?.length} · ${fmt(hp,0)} HP remaining${r.barrier>0?" + "+fmt(r.barrier,0)+" barrier":""}.`:""}
     ${!viewing&&r.status!=="none"?"Try more seeds, a wider beam or a different build.":""}</div>`;
   }
@@ -33,14 +47,14 @@ function resultsBanner() {
     </div>
     <div class="metrics">
       <div><strong>${result}</strong><span class="av-values">${avs}</span></div>
-      <div><strong>${estimate}</strong><span>${checked?`${fmt(v.clears)} / ${fmt(v.count)} ${setup.forced?.length?"pinned":"fresh"} trials`:"No winning plan to test"}</span></div>
+      <div><strong>${estimate}</strong><span>${checked?`${fmt(v.clears)} / ${fmt(v.count)} ${r.policy?"with this opening":(setup.forced?.length?"pinned":"fresh")+" trials"}`:"No winning plan to test"}</span></div>
       <div><strong>${fmt(inputs.length)}</strong><span>Player inputs</span></div>
     </div>
     <div class="run-meta">
       <span>Seed <strong>${r.seed}</strong></span>${opening}
       ${buff?`<span>${escapeText(buff)}</span>`:""}
-      <span>${fmt(stats.expanded)} actions explored</span>
-      <span>${fmt(stats.elapsed,0)} ms</span>
+      ${r.policy?`<span>Route ${r.policy.letter} · ${r.policy.single?"fixed":"first-hit choice"}</span>`:`<span>${fmt(stats.expanded)} actions explored</span>
+      <span>${fmt(stats.elapsed,0)} ms</span>`}
     </div>
     ${detail}
   </div>`;
@@ -50,12 +64,13 @@ function diagnostics(){
   const {setup,v,as,won,r}=resultView();
   const stats=last.stats, tested=!!v?.count;
   const names=setup.units.map(u=>shortName(nameOf(u)));
+  if(r.policy)return "";
   const disabled=dirty?' disabled':'';
   const pins=tested&&as&&v.openings?.some(Number)?`<h4>First enemy hit</h4>
     <div class="rolls">${v.openings.map((n,i)=>{
       const success=v.by_opening[i];
       const rate=n?success/n:0;
-      return `<div><span>${escapeText(names[i])}</span><meter min="0" max="1" value="${rate}" aria-label="${escapeText(names[i])} conditional clear rate"></meter>
+      return `<div><span>${escapeText(names[i]||openingName(i))}</span><meter min="0" max="1" value="${rate}" aria-label="${escapeText(names[i]||openingName(i))} conditional clear rate"></meter>
         <b>${success} / ${n}</b><span>${n?pct(rate):"—"}</span></div>`;
     }).join("")}</div>
     <p class="hint">Rows group the trials by who took the hit. Pinning a target repeats the sample with only that draw overridden.</p>
@@ -203,6 +218,8 @@ function copySteps(){
     if(e.input)held=0;
     text.push(`${e.input?++n+".":"·"} [${fmt(e.av,3)} AV] ${e.actor} ${e.action}${e.target?" → "+e.target:""}${desc?" ("+desc+")":""}`);
   }
+  if(viewing?.policy)text.splice(1,0,"Route "+r.policy.letter+" · "+openingName(r.policy.slot)+" · "+(r.policy.single?"fixed":"first-hit choice"));
+  if(r.mismatch)text.push("Stopped at "+mismatchText(r));
   if(viewing?.adjusted)text.splice(1,0,"Replayed with adjusted passes and the original player inputs.");
   copyText(text.join("\n"),"Rotation copied");
 }
@@ -210,14 +227,16 @@ function copySteps(){
 function renderResults(){
   const {inputs,won,r}=resultView();
   const inspecting=$("rng")?.open;
+  const branches=$("opening-panel")?.open;
   const comparing=$("compare")?.open;
   const oldScroll=window.scrollY;
   $("output").innerHTML=`
-    ${viewing?`<div class="replay-banner">${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
+    ${viewing?.policy?openingBanner(r):viewing?`<div class="replay-banner">${viewing.adjusted?"Adjusted prompts on":"Replaying"} seed ${r.seed} · rates refer to the original plan. <button class="quiet" data-seed="${last.job.seed}">Back to plan</button></div>`:""}
     ${resultsBanner()}
     ${floorSummary()}
     ${generatedResults()}
     ${diagnostics()}
+    ${openingPanel()}
     ${investmentPanel()}
     <div class="panel rotation">
       <div class="head"><h2>${won?"Rotation":"Partial rotation"}</h2>
@@ -237,9 +256,10 @@ function renderResults(){
   renderSteps();
   $("jump").hidden=false;
   $("jump").textContent=won?("View clear ↓"):"View attempt ↓";
-  $("rng").open=!!inspecting;
+  if($("rng"))$("rng").open=!!inspecting;
+  if($("opening-panel"))$("opening-panel").open=!!branches&&!viewing?.policy;
   if($("compare"))$("compare").open=!!comparing&&!!last.comparisons;
-  $("replay-form").onsubmit=e=>{e.preventDefault();replay(Number($("replay-seed").value))};
+  if($("replay-form"))$("replay-form").onsubmit=e=>{e.preventDefault();replay(Number($("replay-seed").value))};
   if($("test-pin"))$("test-pin").onclick=()=>testPin($("pin").value===""?null:Number($("pin").value));
   if($("other-side"))$("other-side").onclick=activatePartner;
   $("copy-steps").onclick=copySteps;
@@ -263,6 +283,8 @@ $("output").addEventListener("click",e=>{
   }
   if(button.dataset.display){allEvents=button.dataset.display==="all";renderSteps()}
   if(button.dataset.seed)replay(Number(button.dataset.seed));
+  if(button.dataset.branches)tryOpenings(Number(button.dataset.branches));
+  if(button.dataset.branch!==undefined)showOpening(Number(button.dataset.branch),Number(button.dataset.trial),button.hasAttribute("data-single"));
   if(button.dataset.adjusted)replay(Number(button.dataset.adjusted),true);
   if(button.dataset.audit)runAudit(button.dataset.audit==="more");
   if(button.dataset.scan)scanFloor(button.dataset.scan==="lock");

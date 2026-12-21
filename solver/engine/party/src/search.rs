@@ -54,7 +54,7 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         None => "search",
         Some(v) => v.as_str().ok_or("Invalid operation")?,
     };
-    if !matches!(op, "search" | "replay" | "verify" | "diagnose") {
+    if !matches!(op, "search" | "replay" | "verify" | "diagnose" | "openings") {
         return Err("Unknown team operation".into());
     }
     let width: usize = parse(req, "width", 48)?;
@@ -64,11 +64,16 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
     let first: u64 = parse(req, "first", (seed + 1) % (MAX_SEED + 1))?;
     let count: u64 = parse(req, "verify", 0)?;
     if count > 10000
-        || matches!(op, "verify" | "diagnose") && count == 0
+        || matches!(op, "verify" | "diagnose" | "openings") && count == 0
         || first > MAX_SEED
         || first + count > MAX_SEED + 1
     {
         return Err("Verify 1–10000 seeds in range 0–2147483647".into());
+    }
+    if op == "openings" {
+        return hsr_common::audit::openings(first, count, cfg.moc.is_some(), &cfg.forced, |test| {
+            replay(cfg.clone(), test, &[], false).0.first_hit
+        });
     }
     let mut expanded = 0;
     let mut exhaustive = false;

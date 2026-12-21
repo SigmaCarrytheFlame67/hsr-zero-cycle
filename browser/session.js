@@ -50,6 +50,10 @@ function send(payload, message, accept, progress) {
     worker.onmessage=({data:d})=>{
       if(d.type==="progress"){
         $("progress").value=d.now/d.total;
+        if(d.phase==="branches"){
+          $("activity").textContent=d.step+" · "+Math.floor(100*d.now)+"%";
+          return;
+        }
         if(d.phase==="floor"){
           const name=teamOptions(d.stage)[d.team].split(" · ")[0];
           $("activity").textContent=`Testing ${d.completed+1} of ${d.total} · ${stages[d.stage].name} · ${name}`;
@@ -90,7 +94,13 @@ function replay(seed,adjusted=false) {
   if(busy||!last||dirty)return;
   if(!Number.isInteger(seed)||seed<0||seed>2147483647){toast("Choose an integer seed between 0 and 2147483647.");return}
   if(!adjusted&&seed===last.job.seed){
-    viewing=null;renderResults();return;
+    const returnToOpening=!!viewing?.policy;
+    viewing=null;renderResults();
+    if(returnToOpening&&$("opening-panel")){
+      $("opening-panel").open=true;
+      $("opening-panel").scrollIntoView({block:"start"});
+    }
+    return;
   }
   const path=adjusted?last.audit?.examples.find(e=>e.seed===seed)?.path:last.result.path;
   if(!path)return;
@@ -132,7 +142,7 @@ function share() {
   const pair=floorState(last);
   if(pair?.paired)shared.set("other",serializeSetup(pair.other.config));
   url.hash=shared.toString();
-  copyText(url.href,"Setup link copied");
+  copyText(url.href,viewing?.policy?"Setup copied. Use Plan by first hit for the alternate routes.":"Setup link copied");
 }
 function download() {
   const pair=floorState(last);

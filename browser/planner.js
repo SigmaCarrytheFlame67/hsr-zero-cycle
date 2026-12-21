@@ -23,8 +23,8 @@ function createPlanner(engine, notify = () => {}) {
       sample.clears += batch.clears;
       for (const key of ["openings", "by_opening"]) {
         if (!batch[key]) continue;
-        if (!sample[key]) sample[key] = [0, 0, 0, 0];
-        batch[key].forEach((n,i) => sample[key][i] += n);
+        if (!sample[key]) sample[key] = [];
+        batch[key].forEach((n,i) => sample[key][i] = (sample[key][i]||0)+n);
       }
       if (report) report({type:"progress", phase:"verify", now:sample.count, total:count});
     }
@@ -102,6 +102,10 @@ function createPlanner(engine, notify = () => {}) {
       if(details.some(Boolean))r.details=details;
       delete r.states;delete r.packets;
     }
+    if(!expected&&path.length&&r.status!=="clear"){
+      const {audit}=invoke({...job,op:"diagnose",path,first:seed,verify:1});
+      if(audit?.failures?.length)r.mismatch=audit.failures[0];
+    }
     return r;
   }
   function plan({job, first = 1, attempts = 32, trials = 500, goal = "first", gear}, report=notify) {
@@ -176,6 +180,110 @@ function createPlanner(engine, notify = () => {}) {
     }
     return records;
   }
+  // Pick a single plan per observable opening. The solver sees RNG while
+  // constructing candidates. The policy may see only the first enemy target,
+  // recorded before any input. All ranking precedes the fresh comparison.
+  function branches({job,path,first,attempts=32,trials=2000}) {
+    if(job.stage!=="pompom"||job.buff==="auto"||job.forced?.length)
+      throw new Error("Use a settled Pom-Pom build with natural targeting.");
+    const tuning=512,rankFirst=first+attempts,testFirst=rankFirst+tuning;
+    integer(first,"First planning seed",0,2147483647);
+    integer(attempts,"Opening searches",1,128);
+    integer(trials,"Opening trials",1,10000);
+    integer(testFirst+trials-1,"Last opening trial",0,2147483647);
+    const base={...job,forced:[]},start=performance.now();
+    for(const k of ["path","route","condition","carry","trace","seed","first","verify","op"])delete base[k];
+    const update=(step,fraction)=>notify({type:"progress",phase:"branches",step,now:fraction,total:1});
+    const observe=(first,count)=>{
+      const r=invoke({...base,op:"openings",first,verify:count});
+      if(r.first!==first||r.slots.length!==count||r.slots.some(i=>i!==null&&(!Number.isInteger(i)||i<0||i>4)))
+        throw new Error("Missing opening observations.");
+      return r.slots;
+    };
+    // The route is chosen once using the target available on an empty
+    // prefix. No replay of a candidate can change which group it belongs to.
+    const rankSlots=observe(rankFirst,tuning);
+    const groups=[0,1,2,3];
+    if(rankSlots.includes(4)||job.team==="waveflair")groups.push(4);
+    groups.push(null);
+    const bank=[],seen=new Set();
+    const add=(moves,seed)=>{
+      const key=JSON.stringify(moves);
+      if(seen.has(key))return;
+      seen.add(key);
+      bank.push({path:moves,seed});
+    };
+    add(path,job.seed);
+    let expanded=0,found=0;
+    for(let j=0;j<attempts;j++){
+      update("Finding rotations",0.5*j/attempts);
+      const candidate=invoke({...base,op:"search",seed:first+j,verify:0});
+      expanded+=candidate.expanded;
+      if(candidate.status==="clear"){
+        found++;
+        add(candidate.path,first+j);
+      }
+    }
+    for(const [i,c] of bank.entries()){
+      update("Choosing by opening hit",0.5+0.3*i/bank.length);
+      const v=verify(base,c.path,rankFirst,tuning,false);
+      const counts=new Map(groups.map(k=>[k,0]));
+      for(const seed of v.wins){
+        const slot=rankSlots[seed-rankFirst];
+        counts.set(slot,counts.get(slot)+1);
+      }
+      c.score=v.clears;
+      c.by=counts;
+    }
+    // Ties prefer the same plan for all targets, then the current plan.
+    let fixed=0;
+    bank.forEach((b,i)=>{if(b.score>bank[fixed].score)fixed=i});
+    const choices=new Map();
+    for(const slot of groups){
+      let best=fixed;
+      if(slot!==null)bank.forEach((b,i)=>{if(b.by.get(slot)>bank[best].by.get(slot))best=i});
+      choices.set(slot,best);
+    }
+    const keep=Array.from(new Set([0,fixed,...choices.values()]));
+    // Neither the opening labels nor the outcomes below inform selection.
+    const slots=observe(testFirst,trials);
+    const tested=new Map();
+    for(const [n,i] of keep.entries()){
+      update("Comparing on fresh seeds",0.8+0.2*n/keep.length);
+      tested.set(i,new Set(verify(base,bank[i].path,testFirst,trials,false).wins));
+    }
+    const rows=groups.map(slot=>({
+      slot,plan:choices.get(slot),count:0,original:0,fixed:0,wins:[],example:null,
+      training:bank[choices.get(slot)].by.get(slot)
+    }));
+    const bySlot=new Map(rows.map(row=>[row.slot,row]));
+    let gained=0,lost=0;
+    const examples={};
+    const wins=[];
+    slots.forEach((slot,i)=>{
+      const seed=testFirst+i,row=bySlot.get(slot);
+      if(!row)throw new Error("Unexpected opening target.");
+      row.count++;
+      row.original+=Number(tested.get(0).has(seed));
+      const once=tested.get(fixed).has(seed),ok=tested.get(row.plan).has(seed);
+      row.fixed+=Number(once);
+      if(ok){
+        if(!once){gained++;examples.gain??={seed,slot}}
+        row.wins.push(seed);wins.push(seed);
+      }else if(once){lost++;examples.loss??={seed,slot}}
+      if(row.example===null||ok&&row.wins.length===1)row.example=seed;
+    });
+    const routes=keep.map(id=>{
+      const c=bank[id];
+      const replay=invoke({...base,op:"replay",seed:c.seed,path:c.path,verify:0});
+      if(replay.status!=="clear")throw new Error("An opening route failed its own replay.");
+      const inputs=replay.events.filter(e=>e.input).map(e=>[e.actor,e.action,e.target]);
+      return {id,seed:c.seed,path:c.path,inputs,training:c.score,av:replay.av};
+    });
+    return {first,attempts,found,expanded,distinct:bank.length,rankFirst,tuning,testFirst,trials,fixed,
+      routes,rows:rows.filter(r=>r.count||r.slot!==null&&r.slot!==4),wins,gained,lost,
+      examples,original:tested.get(0).size,single:tested.get(fixed).size,elapsed:performance.now()-start};
+  }
   function compare({config,axis,start=0,limit=12}){
     // The input is the editable setup. Never pass a previous result, selected
     // panel, winning seed, path or diagnostic to the next optimization.
@@ -209,6 +317,7 @@ function createPlanner(engine, notify = () => {}) {
       case "preview": return explore(data.job, {...data.gear, mode:data.gear.mode==="pace"?"pace":"target", compare_eagle:false})[0];
       case "plan": return plan(data);
       case "compare": return compare(data);
+      case "branches": return branches(data);
       case "floor": return floor(data);
       case "diagnose": return diagnose(data);
       case "verify": return verify(data.job, data.path, data.first, data.count, notify);

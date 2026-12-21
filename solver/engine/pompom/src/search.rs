@@ -384,11 +384,26 @@ pub fn dispatch(req: &Value) -> Result<Value, String> {
         req,
         "verify",
         0,
-        usize::from(matches!(op, "verify" | "diagnose")),
+        usize::from(matches!(op, "verify" | "diagnose" | "openings")),
         10000,
     )?;
     if first + count > i32::MAX as usize + 1 {
         return Err("Verification range exceeds the seed limit".into());
+    }
+    if op == "openings" {
+        return hsr_common::audit::openings(
+            first as u64,
+            count as u64,
+            c.stage.is_some(),
+            &c.forced,
+            |test| {
+                replay(&c, test, &[], false, false)
+                    .0
+                    .hit_seq
+                    .first()
+                    .copied()
+            },
+        );
     }
     let trace = read(req, "trace", false)?;
     let Plan { path, found, stats } = match op {

@@ -20,6 +20,15 @@ Under **RNG & replay**, **Analyze 500 trials** checks the original sample. Each 
 
 The second test only adjusts passes after a command is unavailable. It can wait through an extra legal prompt or drop a missing pass. It never substitutes another skill, Ultimate or target. Both counts include an earlier kill that makes remaining commands unnecessary. This measures one policy on the same rolls. The headline keeps the original exact replay rate. Use more seeds to study rare runs and expect the sample rates to move.
 
+## Plan by first hit
+
+1. Open [Waveflair on King Pom-Pom](https://sigmacarrytheflame67.github.io/hsr-zero-cycle/?team=waveflair). Keep **Natural RNG**.
+2. Expand **Plan by first hit** and select **Try 32 searches**. The solver keeps the winning builds and stage buff. Each new search starts without any player commands. The original rotation also competes for selection.
+3. Compare **Original rotation**, **Best fixed in training** and **Choose after the first hit**. The third strategy uses only the target of the first Soulmend Shears before the first input. If no target is visible at that point, it uses the best fixed route. Subsequent inputs and passes are fixed.
+4. Pick **Gained** or **Lost** to open an example. Switch between the two plans on that seed. A stopped replay identifies the visible player input, including a missed pass where relevant. **Back to plan** restores the original run. Download the result JSON to keep all selected paths.
+
+For Waveflair, 32 searches found a first-hit strategy that cleared 1,812 of 2,000 fresh trials within **300 AV**. The best fixed route cleared 1,081 of those trials. The [independent check](../docs/OPENING_ROUTES.md) also covers teams where adapting did worse. All counts are simulation results.
+
 ## Choose the fight
 
 | Control | Effect |

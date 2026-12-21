@@ -4,6 +4,23 @@
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// Observe only targets visible before the very first input, including a
+/// possible Pass. An empty-action prefix can have no target. Preserve that
+/// outcome so that a later, unobservable roll cannot select a route.
+pub fn openings(
+    first: u64,
+    count: u64,
+    stage: bool,
+    forced: &[Option<usize>],
+    observe: impl Fn(u64) -> Option<usize>,
+) -> Result<Value, String> {
+    if stage || forced.iter().any(Option::is_some) {
+        return Err("Opening branches require natural targeting on King Pom-Pom".into());
+    }
+    let slots: Vec<_> = (first..first + count).map(observe).collect();
+    Ok(json!({"first":first,"slots":slots}))
+}
+
 pub struct Miss<A> {
     /// Number of original commands already accepted, including optional passes.
     pub used: usize,

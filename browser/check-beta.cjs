@@ -143,6 +143,7 @@ function checkJob(job,attempts,mustClear){
 const {setupFor,starterSetup,startingTeams,floorSetups,compatiblePairs,stages,teamOptions,overlap,partner,putMember,panelOptions,partnerPreset}=require("./profiles.js");
 assert(read("beta.js").includes(fs.readFileSync(join(__dirname,"profiles.js"),"utf8").trim().replaceAll("\r\n","\n")));
 require("./check-pace.cjs")(run,db);
+require("./check-branches.cjs")(run,db);
 const cfg=setupFor(db,"pompom","party");
 const hero=plan({task:"plan",...cfg});
 assert.equal(hero.result.status,"clear");
